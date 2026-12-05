@@ -1,3 +1,4 @@
+import { shareBackup } from "../lib/nativeBridge";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Download, Upload } from "lucide-react";
 import type { Bottle } from "../types";
@@ -34,12 +35,12 @@ export function BackupPage({ bottles, blocked, originalData, onRestore, onBack }
       if (request.current === token) setBusy(false);
     }
   }
-  function exportData() {
+  async function exportData() {
     setError(""); setMessage("");
     try {
       const date = new Date().toISOString().slice(0, 10);
-      downloadText("wine-wisky-backup-" + date + ".json", serializeBackup(bottles));
-      setMessage("백업 파일 다운로드를 요청했어요. 다운로드 폴더에서 확인해 주세요.");
+      const name="wine-wisky-backup-"+date+".json";const data=serializeBackup(bottles);
+      if(await shareBackup(name,data))setMessage("공유 메뉴에서 백업 파일을 외부에 보관해 주세요.");else{downloadText(name,data);setMessage("백업 파일 다운로드를 요청했어요. 다운로드 폴더에서 확인해 주세요.");}
     } catch (e) { setError(e instanceof Error ? e.message : "백업 파일을 만들지 못했어요."); }
   }
   return <main className="page backup-page">
@@ -49,8 +50,8 @@ export function BackupPage({ bottles, blocked, originalData, onRestore, onBack }
       <h2>내 술장 보관하기</h2>
       <p>{blocked ? "현재 표시된 예시 술장은 백업하지 않습니다." : "현재 " + bottles.length + "병 · 보유 " + bottles.filter(b => b.status === "owned").length + "병 · 기록 " + bottles.filter(b => b.status === "finished").length + "병"}</p>
       <button className="camera-button" disabled={blocked} onClick={exportData}><Download size={18} />백업 파일 저장</button>
-      {blocked && typeof originalData === "string" && <button className="secondary-button" onClick={() => {
-        try { downloadText("wine-wisky-unreadable-original.json", originalData); setMessage("원본 파일 다운로드를 요청했어요. 정상 백업 파일은 아닙니다."); }
+      {blocked && typeof originalData === "string" && <button className="secondary-button" onClick={async () => {
+        try { if(await shareBackup("wine-wisky-unreadable-original.json",originalData)){setMessage("공유 메뉴에서 원본 파일을 보관해 주세요.");return;} downloadText("wine-wisky-unreadable-original.json", originalData); setMessage("원본 파일 다운로드를 요청했어요. 정상 백업 파일은 아닙니다."); }
         catch { setError("원본 파일을 내려받지 못했어요."); }
       }}>읽지 못한 원본 파일 저장</button>}
       <p className="backup-help">파일에는 내 사진과 메모가 포함돼요. 브라우저 데이터를 지우기 전에 파일을 보관해 주세요. 자동 동기화는 아닙니다.</p>

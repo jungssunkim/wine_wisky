@@ -39,7 +39,8 @@ export function BottleJournal({ bottle, onUpdate }: { bottle: Bottle; onUpdate: 
     const today = new Date();
     const finishedAt = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join(".");
     const finished = bottle.status === "owned";
-    if (onUpdate({ ...bottle, status: finished ? "finished" : "owned", finishedAt: finished ? finishedAt : undefined, remainingMl: finished ? 0 : undefined })) {
+    if(finished&&(bottle.quantity??1)>1){if(onUpdate({...bottle,quantity:(bottle.quantity??1)-1,remainingMl:undefined,openedAt:undefined})){setConfirmFinish(false);setMessage("한 병을 차감했어요. 남은 병은 술장에 유지됩니다.");}return;}
+    if (onUpdate({ ...bottle, status: finished ? "finished" : "owned", finishedAt: finished ? finishedAt : undefined, remainingMl: finished ? 0 : undefined, quantity:finished?0:1 })) {
       setConfirmFinish(false);
       setMessage(finished ? "빈 병 기록에 남겼어요." : "보유 술장으로 되돌렸어요.");
     }
@@ -63,7 +64,7 @@ export function BottleJournal({ bottle, onUpdate }: { bottle: Bottle; onUpdate: 
     {!!bottle.tastings?.length && <section><h3>지난 시음 기록 ({bottle.tastings.length})</h3>{[...bottle.tastings].reverse().map(t => <div className="detail-section" key={t.id}><strong>{t.date} {t.rating === undefined ? "" : "★ " + t.rating}</strong><p>{t.flavors.join(" · ")} {t.serving}</p><p>{t.note}</p><button className="secondary-button" onClick={()=>{if(draftKey!==baseline.current&&!window.confirm("작성 중인 내용을 버릴까요?"))return;setEditId(t.id);setRating(t.rating===undefined?"":String(t.rating));setNote(t.note);setFlavors(t.flavors);setServing(t.serving??"");setDate(t.date);baseline.current=JSON.stringify([t.rating===undefined?"":String(t.rating),t.note,t.flavors,t.serving??"",t.date]);}}>시음 수정</button><button className="secondary-button" onClick={()=>setDeleteId(t.id)}>시음 삭제</button>{deleteId===t.id&&<div><p>이 시음 기록만 삭제할까요?</p><button className="secondary-button" onClick={()=>{const tastings=(bottle.tastings??[]).filter(x=>x.id!==t.id);const latest=tastings[tastings.length-1];if(onUpdate({...bottle,tastings,rating:latest?.rating,tastingNote:latest?.note})){setDeleteId(undefined);if(editId===t.id)resetDraft();}}}>시음 삭제 확인</button><button className="secondary-button" onClick={()=>setDeleteId(undefined)}>취소</button></div>}</div>)}</section>}
     <div className="status-actions">
       {bottle.status === "finished" ? <button className="secondary-button" onClick={changeStatus}>보유 술장으로 되돌리기</button>
-        : confirmFinish ? <div className="finish-confirm"><p>이 병을 다 마셨나요? 빈 병 기록에 남기고 페어링 추천에서는 제외합니다.</p><button className="camera-button" onClick={changeStatus}>네, 다 마셨어요</button><button className="secondary-button" onClick={() => setConfirmFinish(false)}>취소</button></div>
+        : confirmFinish ? <div className="finish-confirm"><p>한 병을 다 마셨나요? 보유 수량을 차감하며 마지막 병이면 완병 기록으로 이동합니다.</p><button className="camera-button" onClick={changeStatus}>네, 다 마셨어요</button><button className="secondary-button" onClick={() => setConfirmFinish(false)}>취소</button></div>
         : <button className="secondary-button" onClick={() => setConfirmFinish(true)}>다 마신 술로 기록</button>}
     </div>
     <p className="journal-message" role="status">{message}</p>

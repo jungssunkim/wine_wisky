@@ -9,6 +9,7 @@ export function validMetadata(value: unknown): boolean {
   return (b.purchaseDate === undefined || isPurchaseDate(b.purchaseDate))
     && (b.purchasePlace === undefined || typeof b.purchasePlace === "string" && b.purchasePlace.length <= 100)
     && (b.ageYears === undefined || typeof b.ageYears === "number" && Number.isInteger(b.ageYears) && b.ageYears >= 0 && b.ageYears <= 200)
+    && (b.quantity === undefined || (typeof b.quantity === "number" && Number.isInteger(b.quantity) && b.quantity >= 0 && b.quantity <= 999))
     && (b.openedAt === undefined || isPurchaseDate(b.openedAt))
     && (b.remainingMl === undefined || (typeof b.remainingMl === "number" && Number.isInteger(b.remainingMl) && b.remainingMl >= 0 && typeof b.volumeMl === "number" && b.remainingMl <= b.volumeMl))
     && (b.tastings === undefined || (Array.isArray(b.tastings) && b.tastings.length <= 200 && b.tastings.every(validTasting) && new Set(b.tastings.map(t => t.id)).size === b.tastings.length))

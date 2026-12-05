@@ -1,3 +1,4 @@
+import { isNativeAndroid } from "../lib/nativeBridge";
 import { useState } from "react";
 import { bottles as initialBottles } from "../data/mockBottles";
 import { isBottle, isImportable, mergeBottles, MAX_BACKUP_BOTTLES } from "../lib/cabinetData";
@@ -11,7 +12,7 @@ function readCabinet(): Snapshot {
   let raw: string | null | undefined;
   try {
     raw = localStorage.getItem(STORAGE_KEY);
-    if (raw === null) return { bottles: initialBottles, error: "", blocked: false, raw };
+    if (raw === null) return { bottles: isNativeAndroid() ? [] : initialBottles, error: "", blocked: false, raw };
     const parsed = JSON.parse(raw);
     if (parsed?.version !== 1 || !Array.isArray(parsed.bottles) || !parsed.bottles.every(isBottle)
       || new Set(parsed.bottles.map((b: Bottle) => b.id)).size !== parsed.bottles.length) throw new Error("Invalid cabinet");

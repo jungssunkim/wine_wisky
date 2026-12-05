@@ -50,7 +50,7 @@ function Cabinet({ onBottle, bottles, onBackup, view, onView }: { onBottle: (bot
       <Header title="나의 술장" eyebrow="PRIVATE COLLECTION" />
       <div className="cabinet-save-row"><p className="local-save-note">이 브라우저에 저장됩니다</p><button className="text-button" onClick={onBackup}>백업·복원</button></div>
       <section className="collection-summary">
-        <div><span>현재 보유</span><strong>{owned.length}병의 컬렉션</strong></div>
+        <div><span>현재 보유</span><strong>{owned.reduce((sum,b)=>sum+(b.quantity??1),0)}병의 컬렉션</strong></div>
         <div className="summary-badge"><Sparkles size={16} /> 취향을 담은 선반</div>
       </section>
       <label className="cabinet-search"><Search size={18} /><input aria-label="술 검색" placeholder="술 이름, 브랜드, 원산지 검색" value={query} onChange={e => setQuery(e.target.value)} /></label>
@@ -142,6 +142,7 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
         <span className="eyebrow">PROFILE</span>
         <p className="detail-note">{bottle.note}</p>
         <div className="stat-grid">
+          <div><span>보유 수량</span><strong>{bottle.status==="finished"?0:bottle.quantity??1}병</strong></div>
           <div><span>용량</span><strong>{bottle.volumeMl} ml</strong></div>
           <div><span>도수</span><strong>{bottle.abv}%</strong></div>
           <div><span>{bottle.entrySource === "manual" ? "구매 가격" : "예시 구매 가격"}</span><strong>{bottle.priceIsUnknown ? "미입력" : "₩" + bottle.price.toLocaleString()}</strong></div>

@@ -49,6 +49,7 @@ jobs:
           npm run test:management
           node qa/extended-check.cjs
           node qa/stability-check.cjs
+          node qa/inventory-check.cjs
 
       - name: Check production build under repository path
         run: node qa/production-check.cjs
