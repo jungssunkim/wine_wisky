@@ -48,7 +48,7 @@ export function isImportable(b: unknown): b is Bottle {
 // Copy only supported fields. Unknown fields from imported JSON never enter app state.
 function cleanBottle(b: Bottle): Bottle {
   return {
-    id: b.id, name: b.name, shortName: b.shortName, brand: b.brand,
+    id: b.id, name: b.name, shortName: b.shortName.trim() || b.name.trim(), brand: b.brand,
     category: b.category, country: b.country, region: b.region,
     abv: b.abv, volumeMl: b.volumeMl, price: b.price,
     status: b.status, note: b.note, pairings: [...b.pairings],

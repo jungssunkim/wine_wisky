@@ -13,7 +13,7 @@ export function foodKey(value: string): string {
 }
 export function availableFoods(bottles: Bottle[]): string[] {
   const seen = new Set<string>();
-  return bottles.filter(b => b.status === "owned").flatMap(b => b.pairings).filter(food => {
+  return bottles.filter(b => b.status === "owned" && b.remainingMl !== 0).flatMap(b => b.pairings).filter(food => {
     const key = foodKey(food);
     if (!key || seen.has(key)) return false;
     seen.add(key);
@@ -23,7 +23,7 @@ export function availableFoods(bottles: Bottle[]): string[] {
 export function findPairings(bottles: Bottle[], food: string) {
   const key = foodKey(food);
   if (!key) return [];
-  return bottles.filter(b => b.status === "owned").flatMap(bottle => {
+  return bottles.filter(b => b.status === "owned" && b.remainingMl !== 0).flatMap(bottle => {
     const matchedFood = bottle.pairings.find(item => foodKey(item) === key);
     return matchedFood ? [{ bottle, matchedFood }] : [];
   });

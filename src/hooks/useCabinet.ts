@@ -15,7 +15,7 @@ function readCabinet(): Snapshot {
     const parsed = JSON.parse(raw);
     if (parsed?.version !== 1 || !Array.isArray(parsed.bottles) || !parsed.bottles.every(isBottle)
       || new Set(parsed.bottles.map((b: Bottle) => b.id)).size !== parsed.bottles.length) throw new Error("Invalid cabinet");
-    return { bottles: parsed.bottles, error: "", blocked: false, raw };
+    return { bottles: parsed.bottles.map((b:Bottle)=>({...b,shortName:b.shortName.trim()||b.name.trim()})), error: "", blocked: false, raw };
   } catch {
     return { bottles: initialBottles, error: "저장된 술장을 읽을 수 없어 예시 술장을 표시합니다. 일반 변경은 저장하지 않습니다. 백업·복원에서 원본을 보관하거나 정상 백업으로 복구할 수 있어요.", blocked: true, raw };
   }
