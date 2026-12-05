@@ -1,0 +1,12 @@
+{
+  "appId": "com.jungssunkim.whiskycabinet",
+  "appName": "위스키키",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0d0b0a"
+  }
+}

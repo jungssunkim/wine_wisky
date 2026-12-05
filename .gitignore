@@ -7,3 +7,9 @@ dist
 !.env.example
 
 *.tsbuildinfo
+
+# Generated Android platform and local APK outputs
+/android/
+/artifacts/
+*.jks
+*.keystore
