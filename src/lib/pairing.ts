@@ -11,9 +11,14 @@ export function foodKey(value: string): string {
   const key = normalize(value);
   return aliases.find(group => group.some(item => normalize(item) === key))?.[0] ?? key;
 }
+// A finished open bottle may have 0ml while sealed inventory remains available.
+// Legacy records without quantity retain their historical single-bottle meaning.
+export function isAvailableForPairing(b: Bottle): boolean {
+  return b.status === "owned" && (b.quantity ?? 1) > 0 && (b.remainingMl !== 0 || (b.quantity ?? 1) > 1);
+}
 export function availableFoods(bottles: Bottle[]): string[] {
   const seen = new Set<string>();
-  return bottles.filter(b => b.status === "owned" && b.remainingMl !== 0).flatMap(b => b.pairings).filter(food => {
+  return bottles.filter(b => isAvailableForPairing(b)).flatMap(b => b.pairings).filter(food => {
     const key = foodKey(food);
     if (!key || seen.has(key)) return false;
     seen.add(key);
@@ -23,7 +28,7 @@ export function availableFoods(bottles: Bottle[]): string[] {
 export function findPairings(bottles: Bottle[], food: string) {
   const key = foodKey(food);
   if (!key) return [];
-  return bottles.filter(b => b.status === "owned" && b.remainingMl !== 0).flatMap(bottle => {
+  return bottles.filter(b => isAvailableForPairing(b)).flatMap(bottle => {
     const matchedFood = bottle.pairings.find(item => foodKey(item) === key);
     return matchedFood ? [{ bottle, matchedFood }] : [];
   });
@@ -39,5 +44,5 @@ const rules: {foods:string[];categories:Bottle["category"][];reason:string}[]=[
 export function suggestByCategory(bottles:Bottle[],food:string){
  const rule=rules.find(r=>r.foods.some(f=>foodKey(f)===foodKey(food)));if(!rule)return [];
  const excluded=new Set(findPairings(bottles,food).map(v=>v.bottle.id));
- return bottles.filter(b=>b.status==="owned"&&(b.quantity??1)>0&&(b.remainingMl!==0||(b.quantity??1)>1)&&!excluded.has(b.id)&&rule.categories.includes(b.category)).sort((a,b)=>(b.rating??-1)-(a.rating??-1)).slice(0,5).map(bottle=>({bottle,reason:rule.reason}));
+ return bottles.filter(b=>isAvailableForPairing(b)&&!excluded.has(b.id)&&rule.categories.includes(b.category)).sort((a,b)=>(b.rating??-1)-(a.rating??-1)).slice(0,5).map(bottle=>({bottle,reason:rule.reason}));
 }
