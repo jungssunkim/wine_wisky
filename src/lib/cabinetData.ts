@@ -33,7 +33,7 @@ export function isBottle(value: unknown): value is Bottle {
 export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 export const MAX_BACKUP_BOTTLES = 1000;
 
-function isImportable(b: unknown): b is Bottle {
+export function isImportable(b: unknown): b is Bottle {
   if (!isBottle(b)) return false;
   return b.name.trim().length > 0 && b.shortName.trim().length > 0 &&
     b.id.length <= 200 && b.name.length <= 100 && b.shortName.length <= 100 &&
@@ -56,6 +56,8 @@ function cleanBottle(b: Bottle): Bottle {
     finishedAt: b.finishedAt, tastingNote: b.tastingNote,
     bottleImageUrl: b.bottleImageUrl, priceIsUnknown: b.priceIsUnknown, entrySource: b.entrySource,
     purchaseDate: b.purchaseDate, purchasePlace: b.purchasePlace, ageYears: b.ageYears, vintage: b.vintage,
+    openedAt: b.openedAt, remainingMl: b.remainingMl,
+    tastings: b.tastings?.map(t => ({id:t.id,date:t.date,rating:t.rating,note:t.note,flavors:[...t.flavors],serving:t.serving})),
     style: b.style, ingredients: b.ingredients, storageMethod: b.storageMethod, bestBefore: b.bestBefore, pasteurization: b.pasteurization,
     sourceLinks: b.sourceLinks?.map(link => ({title: link.title, url: link.url}))
   };

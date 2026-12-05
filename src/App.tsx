@@ -52,6 +52,7 @@ function Cabinet({ onBottle, bottles, onBackup }: { onBottle: (bottle: Bottle) =
       <label className="cabinet-search"><Search size={18} /><input aria-label="술 검색" placeholder="술 이름, 브랜드, 원산지 검색" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <div className="filter-row" aria-label="술 종류">{[{value: "all", label: "전체"}, ...categories.filter(c => owned.some(b => b.category === c.value))].map(({value, label}) => <button key={value} aria-pressed={category === value} onClick={() => setCategory(value)}>{label}</button>)}</div>
       <SortControl value={order} onChange={setOrder} />
+      {owned.some(b => b.bestBefore && b.bestBefore <= new Date(Date.now()+7*86400000).toISOString().slice(0,10)) && <section className="detail-section"><h2>라벨 표시 기한 확인</h2>{owned.filter(b => b.bestBefore && b.bestBefore <= new Date(Date.now()+7*86400000).toISOString().slice(0,10)).map(b => <button key={b.id} className="text-button" onClick={() => onBottle(b)}>{b.shortName} · {b.bestBefore}</button>)}<p className="intro-copy">라벨 날짜를 확인해 주세요. 보관 상태나 안전성을 판단하는 알림은 아닙니다.</p></section>}
       <section className="cabinet-shell" aria-label="보유 술 선반">
         {!filtered.length && <p className="empty-state">조건에 맞는 술이 없어요.<br />다른 이름이나 종류로 찾아보세요.</p>}
         <div className="cabinet-top-glow" />
@@ -164,6 +165,7 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
           {bottle.pasteurization && <div><dt>살균 여부</dt><dd>{bottle.pasteurization === "pasteurized" ? "살균" : "비살균"}</dd></div>}
         </dl>
       </section>}
+      {(bottle.openedAt || bottle.remainingMl !== undefined) && <section className="detail-section"><span className="eyebrow">개봉 및 잔량</span><dl className="purchase-details"><div><dt>개봉일</dt><dd>{bottle.openedAt ?? "미입력"}</dd></div><div><dt>남은 용량</dt><dd>{bottle.remainingMl === undefined ? "미입력" : bottle.remainingMl + " ml / " + bottle.volumeMl + " ml"}</dd></div></dl></section>}
       <DeleteBottle name={bottle.name} onDelete={onDelete} />
       <BottleJournal key={bottle.id} bottle={bottle} onUpdate={onUpdate} />
       <section className="detail-section source-preview">

@@ -2,13 +2,6 @@ name: Android APK
 on:
   push:
     branches: [codex/android-mvp]
-  pull_request:
-    branches: [main]
-    paths:
-      - 'capacitor.config.json'
-      - 'scripts/build-android.sh'
-      - '.github/workflows/android.yml'
-      - 'src/**'
   workflow_dispatch:
 permissions:
   contents: read

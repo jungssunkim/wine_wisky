@@ -21,6 +21,15 @@ export type BottleCategory =
   | "huangjiu"
   | "other";
 
+export interface TastingEntry {
+  id: string;
+  date: string;
+  rating?: number;
+  note: string;
+  flavors: string[];
+  serving?: string;
+}
+
 export interface Bottle {
   id: string;
   name: string;
@@ -45,6 +54,9 @@ export interface Bottle {
   vintage?: number;
   tastingNote?: string;
   style?: string;
+  openedAt?: string;
+  remainingMl?: number;
+  tastings?: TastingEntry[];
   ingredients?: string;
   storageMethod?: string;
   bestBefore?: string;

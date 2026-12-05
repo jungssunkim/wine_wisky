@@ -1,3 +1,4 @@
+import { productCatalog, makeScanDraft } from "../data/productCatalog";
 import { ScanPage } from "./ScanPage";
 import { BottleEditor } from "../components/BottleEditor";
 import { useEffect, useState } from "react";
@@ -7,7 +8,9 @@ import { bottles } from "../data/mockBottles";
 import type { Bottle } from "../types";
 
 export function AddPage({ onSave }: { onSave: (bottle: Bottle) => boolean }) {
-  const [step, setStep] = useState<"camera" | "analyzing" | "candidates" | "confirm" | "manual" | "scan">("camera");
+  const [step, setStep] = useState<"camera" | "analyzing" | "candidates" | "confirm" | "manual" | "scan" | "search">("camera");
+  const [query, setQuery] = useState("");
+  const [seed, setSeed] = useState<Bottle>();
   const [selected, setSelected] = useState(bottles[0]);
   const [name, setName] = useState(bottles[0].name);
   const [price, setPrice] = useState(String(bottles[0].price));
@@ -17,12 +20,16 @@ export function AddPage({ onSave }: { onSave: (bottle: Bottle) => boolean }) {
     return () => window.clearTimeout(timer);
   }, [step]);
   if (step === "scan") return <ScanPage onSave={onSave} onBack={() => setStep("camera")} />;
+  if (step === "search") return <main className="page"><header className="topbar"><h1>제품명 검색</h1><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={() => {setSeed(undefined);setStep("camera");}}><ChevronLeft /></button></header>
+    {seed ? <BottleEditor seed={seed} onSave={onSave} onCancel={() => setSeed(undefined)} /> : <><p className="intro-copy">앱에 등록된 공식 출처 제품 4종을 검색합니다. 전체 웹 검색이 아닙니다.</p><label className="cabinet-search"><input aria-label="제품명 검색" value={query} onChange={e => setQuery(e.target.value)} placeholder="제품명 또는 브랜드" /></label>{productCatalog.filter(p => !query.trim() || (p.name + " " + p.brand).toLowerCase().includes(query.trim().toLowerCase()) || p.matches(query.trim().toLowerCase())).map(p => <div className="scan-candidate" key={p.id}><h3>{p.name}</h3><a className="source-link" href={p.source} target="_blank" rel="noopener noreferrer">공식 정보</a><button className="camera-button" onClick={() => setSeed(makeScanDraft("",undefined,p))}>이 제품 선택</button></div>)}<button className="secondary-button" onClick={() => setStep("manual")}>직접 등록</button></>}
+    </main>;
   if (step === "manual") return <main className="page"><header className="topbar"><div><span className="eyebrow">YOUR OWN BOTTLE</span><h1>내 술 직접 등록</h1></div><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={() => setStep("camera")}><ChevronLeft /></button></header><BottleEditor onSave={onSave} onCancel={() => setStep("camera")} /></main>;
   return <main className="page">
     <header className="topbar"><div><span className="eyebrow">CAMERA FIRST</span><h1>새로운 한 병</h1></div>{step !== "camera" && <button className="icon-button" aria-label="촬영으로 돌아가기" onClick={() => setStep("camera")}><ChevronLeft /></button>}</header>
     <p className="intro-copy">내 술을 직접 등록하거나 사진 인식 데모를 체험해 보세요. 추가한 병은 이 브라우저에 저장됩니다.</p>
     {step === "camera" && <section className="camera-stage">
       <button className="camera-button" onClick={() => setStep("scan")}><Camera size={24} />사진으로 술 찾기 · 영문 라벨</button>
+      <button className="secondary-button" onClick={() => setStep("search")}>제품명으로 검색</button>
       <button className="camera-button" onClick={() => setStep("manual")}><Camera size={24} />내 술 직접 등록 · 사진 첨부</button>
       <p className="intro-copy demo-caption">아래는 예시 제품으로 진행하는 사진 인식 데모입니다.</p>
       <div className="scan-frame"><div className="scan-corner tl" /><div className="scan-corner tr" /><div className="scan-corner bl" /><div className="scan-corner br" /><div className="scan-placeholder"><Wine size={72} strokeWidth={1} /><p>라벨이 잘 보이도록<br />술병 전체를 맞춰주세요</p></div><div className="scan-line" /></div>

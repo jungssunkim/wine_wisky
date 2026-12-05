@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { bottles as initialBottles } from "../data/mockBottles";
-import { isBottle, mergeBottles, MAX_BACKUP_BOTTLES } from "../lib/cabinetData";
+import { isBottle, isImportable, mergeBottles, MAX_BACKUP_BOTTLES } from "../lib/cabinetData";
 import type { Bottle } from "../types";
 
 export const STORAGE_KEY = "wine-wisky:cabinet:v1";
@@ -34,6 +34,9 @@ export function useCabinet() {
       if (next.length > MAX_BACKUP_BOTTLES) {
         setSnapshot(current => ({ ...current, error: "술장은 최대 1,000병까지 저장할 수 있어요." }));
         return false;
+      }
+      if (!next.every(isImportable) || new Set(next.map(b => b.id)).size !== next.length) {
+        setSnapshot(current => ({...current, error: "저장할 정보가 올바르지 않아요. 입력값을 확인해 주세요."})); return false;
       }
       const raw = JSON.stringify({ version: 1, bottles: next });
       // Before replacing unreadable data, retain its exact bytes in a recovery slot.

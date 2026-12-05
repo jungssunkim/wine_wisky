@@ -21,6 +21,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   const [purchasePlace, setPurchasePlace] = useState(preset?.purchasePlace ?? "");
   const [ageYears, setAgeYears] = useState(preset?.ageYears === undefined ? "" : String(preset.ageYears));
   const [vintage, setVintage] = useState(preset?.vintage === undefined ? "" : String(preset.vintage));
+  const [openedAt, setOpenedAt] = useState(preset?.openedAt ?? "");
+  const [remaining, setRemaining] = useState(preset?.remainingMl === undefined ? "" : String(preset.remainingMl));
   const [style, setStyle] = useState(preset?.style ?? "");
   const [ingredients, setIngredients] = useState(preset?.ingredients ?? "");
   const [storageMethod, setStorageMethod] = useState(preset?.storageMethod ?? "");
@@ -42,6 +44,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     region: region.trim() || undefined, abv: Number(abv), volumeMl: Number(volume), price: Number(price),
     purchaseDate: purchaseDate || undefined, purchasePlace: purchasePlace.trim() || undefined,
     ageYears: ageYears.trim() ? Number(ageYears) : undefined, vintage: vintage.trim() ? Number(vintage) : undefined,
+    openedAt: openedAt || undefined, remainingMl: remaining.trim() ? Number(remaining) : undefined,
     style: style.trim() || undefined, ingredients: ingredients.trim() || undefined,
     storageMethod: storageMethod.trim() || undefined, bestBefore: bestBefore || undefined,
     pasteurization: category === "makgeolli" ? pasteurization : undefined,
@@ -75,11 +78,11 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
         !Number.isInteger(draft.price) || draft.price < 0 || draft.price > 1000000000) {
       setError("도수·용량·가격을 확인해 주세요."); return;
     }
-    if (!validMetadata(draft)) { setError("구매일·구매처·숙성 연수·빈티지를 확인해 주세요."); return; }
+    if (!validMetadata(draft)) { setError("날짜·남은 용량·주류별 입력값을 확인해 주세요."); return; }
     if (draft.pairings.length > 20 || draft.pairings.some(p => p.length > 60)) {
       setError("페어링 음식은 20개까지, 이름은 각각 60자 이내로 입력해 주세요."); return;
     }
-    if (!onSave({ ...draft, id: initial?.id ?? crypto.randomUUID(), shortName: preset?.name === draft.name ? preset.shortName : draft.name })) {
+    if (!onSave({ ...draft, id: initial?.id ?? crypto.randomUUID(), shortName: preset?.name === draft.name && preset.shortName.trim() ? preset.shortName : draft.name })) {
       setError("저장하지 못했어요. 입력 내용은 유지됩니다. 사진을 빼거나 브라우저 저장 설정을 확인한 뒤 다시 시도해 주세요.");
     }
   }}>
@@ -109,6 +112,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       <label>숙성 연수 (년)<input type="number" min="0" max="200" step="1" value={ageYears} onChange={e => setAgeYears(e.target.value)} placeholder="미표기 시 비워 두세요" /></label>
       <label>빈티지 (연도)<input type="number" min="1000" max="9999" step="1" value={vintage} onChange={e => setVintage(e.target.value)} placeholder="예: 2020" /></label>
     </div>
+    <label>개봉일<input type="date" value={openedAt} onChange={e => setOpenedAt(e.target.value)} /></label>
+    <label>남은 용량 (ml)<input type="number" min="0" max={Number(volume) || undefined} step="1" value={remaining} onChange={e => setRemaining(e.target.value)} placeholder="모르면 비워 두세요" /></label>
     <label>세부 스타일<input maxLength={100} value={style} onChange={e => setStyle(e.target.value)} placeholder={category === "wine" ? "예: 레드, 스파클링" : category === "whisky" ? "예: 싱글몰트, 버번" : category === "soju" ? "예: 증류식, 희석식" : "제품 라벨에 표시된 종류"} /></label>
     <label>{category === "wine" ? "포도 품종" : "원재료"}<input maxLength={100} value={ingredients} onChange={e => setIngredients(e.target.value)} /></label>
     <label>보관 방법<input maxLength={100} value={storageMethod} onChange={e => setStorageMethod(e.target.value)} placeholder="제품 라벨 기준 (예: 냉장)" /></label>
