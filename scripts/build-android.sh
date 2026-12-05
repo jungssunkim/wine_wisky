@@ -10,6 +10,10 @@ if [ ! -d android ]; then
 fi
 npx --no-install cap sync android
 # Keep user data on the device; the debug build has no cloud backend.
-(cd android && chmod +x gradlew && ./gradlew --no-daemon assembleDebug)
+(cd android && chmod +x gradlew && for attempt in 1 2 3; do
+  if ./gradlew --no-daemon assembleDebug; then exit 0; fi
+  if [ "$attempt" -eq 3 ]; then exit 1; fi
+  sleep $((attempt * 20))
+done)
 mkdir -p artifacts
 cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/cabinet-debug.apk

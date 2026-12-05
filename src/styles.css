@@ -296,3 +296,5 @@ button:disabled { opacity: .55; cursor: wait; }
 .delete-section .secondary-button { width: 100%; margin-top: 10px; }
 .delete-confirm { color: #ffb4a5; border-color: #a55b48; }
 .editor-fields input { min-width: 0; max-width: 100%; }
+
+.bottom-nav { grid-template-columns: 1fr 1fr 64px 1fr 1fr; }

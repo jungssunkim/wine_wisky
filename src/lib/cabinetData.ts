@@ -24,6 +24,7 @@ export function isBottle(value: unknown): value is Bottle {
     && (b.rating === undefined || (typeof b.rating === "number" && Number.isFinite(b.rating) && b.rating >= 0 && b.rating <= 5))
     && (b.sourceLinks === undefined || (Array.isArray(b.sourceLinks) && b.sourceLinks.length <= 3 && b.sourceLinks.every(isSourceLink)))
     && (b.bottleImageUrl === undefined || isLocalPhoto(b.bottleImageUrl))
+    && (b.favorite === undefined || typeof b.favorite === "boolean")
     && (b.priceIsUnknown === undefined || typeof b.priceIsUnknown === "boolean")
     && (b.entrySource === undefined || b.entrySource === "manual" || b.entrySource === "demo")
     && ["region", "finishedAt", "tastingNote"].every(key => b[key] === undefined || typeof b[key] === "string");
@@ -56,7 +57,7 @@ function cleanBottle(b: Bottle): Bottle {
     finishedAt: b.finishedAt, tastingNote: b.tastingNote,
     bottleImageUrl: b.bottleImageUrl, priceIsUnknown: b.priceIsUnknown, entrySource: b.entrySource,
     purchaseDate: b.purchaseDate, purchasePlace: b.purchasePlace, ageYears: b.ageYears, vintage: b.vintage,
-    openedAt: b.openedAt, remainingMl: b.remainingMl, quantity: b.quantity,
+    openedAt: b.openedAt, remainingMl: b.remainingMl, quantity: b.quantity, favorite: b.favorite,
     tastings: b.tastings?.map(t => ({id:t.id,date:t.date,rating:t.rating,note:t.note,flavors:[...t.flavors],serving:t.serving})),
     style: b.style, ingredients: b.ingredients, storageMethod: b.storageMethod, bestBefore: b.bestBefore, pasteurization: b.pasteurization,
     sourceLinks: b.sourceLinks?.map(link => ({title: link.title, url: link.url}))

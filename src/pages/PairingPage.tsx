@@ -1,7 +1,7 @@
 import { ChevronRight, UtensilsCrossed } from "lucide-react";
 import { Header } from "../App";
 import { BottleFigure } from "../components/BottleFigure";
-import { availableFoods, findPairings, foodKey } from "../lib/pairing";
+import { availableFoods, findPairings, foodKey, suggestByCategory } from "../lib/pairing";
 import type { Bottle } from "../types";
 
 type PairingView = { food: string; submitted: string };
@@ -10,6 +10,7 @@ export function PairingPage({ onBottle, bottles, view, onView }: { onBottle: (bo
   const setFood = (food: string) => onView({ ...view, food });
   const setSubmitted = (submitted: string) => onView({ ...view, submitted });
   const suggestions = findPairings(bottles, submitted);
+  const smart = suggestByCategory(bottles,submitted);
   const foods = availableFoods(bottles);
   const ownedCount = bottles.filter(b => b.status === "owned").length;
 
@@ -46,6 +47,7 @@ export function PairingPage({ onBottle, bottles, view, onView }: { onBottle: (bo
           </button>
         ))}
       </section>
+      {!!smart.length && <section className="detail-section"><h2>주류 종류 기반 추가 후보</h2><p className="intro-copy">일반적인 음식 궁합 규칙으로 찾은 후보입니다. AI 분석이나 제품별 맛 검증 결과는 아닙니다.</p>{smart.map(({bottle,reason})=><button className="secondary-button" key={bottle.id} onClick={()=>onBottle(bottle)}>{bottle.name} · {reason}</button>)}</section>}
     </main>
   );
 }

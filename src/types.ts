@@ -57,6 +57,7 @@ export interface Bottle {
   openedAt?: string;
   remainingMl?: number;
   quantity?: number;
+  favorite?: boolean;
   tastings?: TastingEntry[];
   ingredients?: string;
   storageMethod?: string;

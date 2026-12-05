@@ -1,3 +1,4 @@
+import { MyPage } from "./pages/MyPage";
 import { UnsavedChangesProvider, useConfirmLeave } from "./hooks/useUnsavedChanges";
 import { DeleteBottle } from "./components/DeleteBottle";
 import { SortControl } from "./components/SortControl";
@@ -11,13 +12,13 @@ import { AddPage } from "./pages/AddPage";
 import { useState } from "react";
 import {
   Camera, ChevronLeft, ChevronRight, GlassWater, History, Home,
-  Search, Sparkles, UtensilsCrossed, Wine
+  Search, Sparkles, UtensilsCrossed, Wine, UserRound
 } from "lucide-react";
 import { useCabinet } from "./hooks/useCabinet";
 import { BottleJournal } from "./components/BottleJournal";
 import type { Bottle } from "./types";
 
-type Tab = "cabinet" | "history" | "add" | "pairing" | "backup";
+type Tab = "cabinet" | "history" | "add" | "pairing" | "backup" | "my";
 type Screen = { type: "tab"; tab: Tab } | { type: "detail"; bottle: Bottle; from: Tab };
 
 export function Header({ title, eyebrow, onBack }: { title: string; eyebrow?: string; onBack?: () => void }) {
@@ -173,6 +174,7 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
         </dl>
       </section>}
       {(bottle.openedAt || bottle.remainingMl !== undefined) && <section className="detail-section"><span className="eyebrow">개봉 및 잔량</span><dl className="purchase-details"><div><dt>개봉일</dt><dd>{bottle.openedAt ?? "미입력"}</dd></div><div><dt>남은 용량</dt><dd>{bottle.remainingMl === undefined ? "미입력" : bottle.remainingMl + " ml / " + bottle.volumeMl + " ml"}</dd></div></dl></section>}
+      <button className="secondary-button" onClick={()=>onUpdate({...bottle,favorite:!bottle.favorite})}>{bottle.favorite?"즐겨찾기 해제":"즐겨찾기 추가"}</button>
       <DeleteBottle name={bottle.name} onDelete={onDelete} />
       <BottleJournal key={bottle.id} bottle={bottle} onUpdate={onUpdate} />
       <section className="detail-section source-preview">
@@ -191,6 +193,7 @@ function BottomNav({ active, onChange }: { active: Tab; onChange: (tab: Tab) => 
       <button className={active === "history" ? "active" : ""} onClick={() => onChange("history")}><History size={20} /><span>기록</span></button>
       <button className={"nav-add " + (active === "add" ? "active" : "")} onClick={() => onChange("add")} aria-label="술 추가"><Camera size={23} /></button>
       <button className={active === "pairing" ? "active" : ""} onClick={() => onChange("pairing")}><UtensilsCrossed size={20} /><span>페어링</span></button>
+      <button className={active==="my"?"active":""} onClick={()=>onChange("my")}><UserRound size={20}/><span>MY</span></button>
     </nav>
   );
 }
@@ -218,6 +221,7 @@ function CabinetApp() {
           {screen.tab === "history" && <HistoryPage view={historyView} onView={setHistoryView} bottles={bottles} onBottle={openBottle} />}
           {screen.tab === "add" && <AddPage onSave={bottle => { const saved = addBottle(bottle); if (saved) setScreen({type: "tab", tab: "cabinet"}); return saved; }} />}
           {screen.tab === "pairing" && <PairingPage view={pairingView} onView={setPairingView} bottles={bottles} onBottle={openBottle} />}
+          {screen.tab === "my" && <MyPage bottles={bottles} onBottle={openBottle} onBackup={()=>setScreen({type:"tab",tab:"backup"})}/>}
           {screen.tab === "backup" && <BackupPage bottles={bottles} blocked={storageBlocked} originalData={originalData} onRestore={restoreBottles} onBack={() => setScreen({type: "tab", tab: "cabinet"})} />}
           <BottomNav active={activeTab} onChange={(tab) => leave(()=>setScreen({ type: "tab", tab }))} />
         </>
