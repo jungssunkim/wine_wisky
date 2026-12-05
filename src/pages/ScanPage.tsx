@@ -1,3 +1,4 @@
+import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { useConfirmLeave, useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Camera, ImagePlus } from "lucide-react";
@@ -26,6 +27,14 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => boolean;
   useUnsavedChanges(!!photo || !!text || busy);
   useEffect(() => () => { generation.current++; task.current?.cancel(); }, []);
   function cancel() { generation.current++; task.current?.cancel(); task.current = undefined; setBusy(false); setMessage("인식을 취소했어요. 글자를 직접 입력할 수도 있어요."); }
+  async function pickPhoto(source:"CAMERA"|"PHOTOS") {
+    if(!isNativeAndroid()){(source==="CAMERA"?camera:album).current?.click();return;}
+    const token=++generation.current;
+    setBusy(true);setError("");
+    try {const file=await nativePhoto(source);if(token===generation.current&&file)await selectPhoto(file);}
+    catch(e){if(token===generation.current)setError(e instanceof Error?e.message:"사진을 가져오지 못했어요.");}
+    finally{if(token===generation.current)setBusy(false);}
+  }
   async function selectPhoto(file?: File) {
     if (!file) return;
     const token = ++generation.current;
@@ -68,8 +77,8 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => boolean;
     <input hidden ref={camera} type="file" aria-label="라벨 촬영 파일" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
     <input hidden ref={album} type="file" aria-label="라벨 사진 파일" accept="image/jpeg,image/png,image/webp" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
     <div className="photo-actions">
-      <button className="secondary-button" disabled={busy} onClick={() => camera.current?.click()}><Camera size={18} />라벨 촬영</button>
-      <button className="secondary-button" disabled={busy} onClick={() => album.current?.click()}><ImagePlus size={18} />라벨 사진 선택</button>
+      <button className="secondary-button" disabled={busy} onClick={() => void pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>
+      <button className="secondary-button" disabled={busy} onClick={() => void pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
     </div>
     {photo && <img className="scan-photo" src={photo} alt="선택한 술 라벨" />}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 현재 한글·중문 OCR은 지원하지 않습니다.</p>

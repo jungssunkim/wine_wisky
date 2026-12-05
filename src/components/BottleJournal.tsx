@@ -15,7 +15,7 @@ export function BottleJournal({ bottle, onUpdate }: { bottle: Bottle; onUpdate: 
   const [deleteId,setDeleteId]=useState<string>();
   const baseline=useRef(JSON.stringify([rating,note,flavors,serving,date]));
   const draftKey=JSON.stringify([rating,note,flavors,serving,date]);
-  useUnsavedChanges(draftKey!==baseline.current);
+  useUnsavedChanges(draftKey!==baseline.current || !!editId);
   function resetDraft() {
     const today=localDate();
     setRating("");setNote("");setFlavors([]);setServing("");setDate(today);setEditId(undefined);

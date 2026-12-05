@@ -1,3 +1,4 @@
+import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { useConfirmLeave, useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { validMetadata } from "../lib/bottleMetadata";
 import { useEffect, useRef, useState } from "react";
@@ -60,6 +61,14 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   const originalDraft = useRef(JSON.stringify(draft));
   useUnsavedChanges(JSON.stringify(draft) !== originalDraft.current || busy);
   const leave = useConfirmLeave();
+  async function pickPhoto(source:"CAMERA"|"PHOTOS") {
+    if(!isNativeAndroid()){(source==="CAMERA"?cameraRef:albumRef).current?.click();return;}
+    const token=++request.current;
+    setBusy(true);setError("");
+    try {const file=await nativePhoto(source);if(token===request.current&&file)await selectPhoto(file);}
+    catch(e){if(token===request.current)setError(e instanceof Error?e.message:"사진을 가져오지 못했어요.");}
+    finally{if(token===request.current)setBusy(false);}
+  }
   async function selectPhoto(file?: File) {
     if (!file) return;
     const token = ++request.current;
@@ -98,8 +107,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     <div className="photo-actions">
       <input hidden ref={cameraRef} type="file" aria-label="술병 사진 촬영 파일" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
       <input hidden ref={albumRef} type="file" aria-label="술병 사진 파일" accept="image/jpeg,image/png,image/webp" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
-      <button type="button" className="secondary-button" disabled={busy} onClick={() => cameraRef.current?.click()}>사진 촬영</button>
-      <button type="button" className="secondary-button" disabled={busy} onClick={() => albumRef.current?.click()}>사진 선택</button>
+      <button type="button" className="secondary-button" disabled={busy} onClick={() => void pickPhoto("CAMERA")}>사진 촬영</button>
+      <button type="button" className="secondary-button" disabled={busy} onClick={() => void pickPhoto("PHOTOS")}>사진 선택</button>
       {photo && <button type="button" className="text-button" disabled={busy} onClick={() => { setPhoto(undefined); setError(""); }}>사진 제거</button>}
     </div>
     <p className="intro-copy" role="status">{busy ? "사진 크기를 줄이고 있어요…" : "사진은 이 브라우저에만 저장돼요. 라벨 읽기는 등록 메뉴의 사진으로 술 찾기를 이용해 주세요. JPG·PNG·WebP, 최대 10MB."}</p>

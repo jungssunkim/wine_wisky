@@ -35,3 +35,6 @@ See BENCHMARK.md for independent feature priorities. The existing commercial app
 
 ## Broader drink categories
 19 category IDs, optional style, ingredients, storage, label date and makgeolli pasteurization. Older v1 backups import into this version; backups with new categories may not import into older releases. No expiry alerts or new automatic product recognition yet.
+
+## Native photo and backups
+Android builds include Camera, Filesystem and Share plugins. Camera/gallery return a resized image to the existing validation pipeline. Backups are shared from the app cache. Web keeps the file input/download path. Physical tests remain required. Native storage is still WebView localStorage, not SQLite.
