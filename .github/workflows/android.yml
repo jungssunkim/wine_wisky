@@ -29,17 +29,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Set up Android command line tools
+        uses: android-actions/setup-android@v3
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Build Android APK
         run: bash scripts/build-android.sh
       - name: Verify APK signature
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose artifacts/whiskykiki-debug.apk
-          sha256sum artifacts/whiskykiki-debug.apk > artifacts/SHA256SUMS.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose artifacts/cabinet-debug.apk
+          sha256sum artifacts/cabinet-debug.apk > artifacts/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: whiskykiki-android-debug
+          name: cabinet-android-debug
           path: artifacts/
           if-no-files-found: error
           retention-days: 30

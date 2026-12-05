@@ -1,6 +1,6 @@
 {
   "appId": "com.jungssunkim.whiskycabinet",
-  "appName": "위스키키",
+  "appName": "나의 술장",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

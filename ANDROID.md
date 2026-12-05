@@ -1,17 +1,17 @@
-# 위스키키 Android — first device build
+# 나의 술장 Android — first device build
 
 ## Scope
 Package the existing React/Vite cabinet as an offline-capable Capacitor Android debug APK for Galaxy S24 Ultra testing. No API keys, backend, login or paid AI API. Existing web code is retained; the separate review PR #8 is not merged here.
 
-App ID: com.jungssunkim.whiskycabinet. Display name: 위스키키 (provisional).
-Capacitor 7.6.9, Node 22, JDK 21, Android SDK 35.
+App ID: com.jungssunkim.whiskycabinet. Display name: 나의 술장 (provisional).
+Capacitor 7.6.11, Node 22, JDK 21, Android SDK 35.
 
 ## Build
 On a machine with the Android SDK configured:
 ```sh
 bash scripts/build-android.sh
 ```
-The native project is generated locally and synced from dist. The GitHub Actions Android APK workflow builds and verifies the APK signature, and publishes an artifact named whiskykiki-android-debug. Download it, extract the ZIP, and transfer whiskykiki-debug.apk to the phone. This is a debug build, not a Play Store release.
+The native project is generated locally and synced from dist. The GitHub Actions Android APK workflow builds and verifies the APK signature, and publishes an artifact named cabinet-android-debug. Download it, extract the ZIP, and transfer cabinet-debug.apk to the phone. This is a debug build, not a Play Store release.
 
 Do not install a different-signed APK over existing data; CI-generated debug keys may change between runs. Export/verify backups before any uninstall. Use a privately held stable signing key for subsequent distribution; never commit that key.
 
@@ -29,3 +29,6 @@ Do not install a different-signed APK over existing data; CI-generated debug key
 
 ## Next gate
 Resolve PR #8 regressions, verify APK CI and physical S24 Ultra testing, then improve native backup/share, durable storage, camera, stable app signing and safe-area/back behavior before real use. No cloud sync or full AI recognition is included.
+
+## Benchmark
+See BENCHMARK.md for independent feature priorities. The existing commercial app Whiskiki is a reference, not our brand.
