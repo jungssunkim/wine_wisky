@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # Keep the web lockfile unchanged; native dependencies are installed for this build only.
 npm ci
-npm install --no-save --package-lock=false @capacitor/core@7.6.11 @capacitor/android@7.6.11 @capacitor/cli@7.6.11
+npm install --no-save --package-lock=false @capacitor/core@7.4.3 @capacitor/android@7.4.3 @capacitor/cli@7.4.3
 npm run build
 if [ ! -d android ]; then
   npx --no-install cap add android

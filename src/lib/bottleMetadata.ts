@@ -9,5 +9,8 @@ export function validMetadata(value: unknown): boolean {
   return (b.purchaseDate === undefined || isPurchaseDate(b.purchaseDate))
     && (b.purchasePlace === undefined || typeof b.purchasePlace === "string" && b.purchasePlace.length <= 100)
     && (b.ageYears === undefined || typeof b.ageYears === "number" && Number.isInteger(b.ageYears) && b.ageYears >= 0 && b.ageYears <= 200)
+    && (b.bestBefore === undefined || isPurchaseDate(b.bestBefore))
+    && (b.pasteurization === undefined || b.pasteurization === "pasteurized" || b.pasteurization === "unpasteurized")
+    && ["style", "ingredients", "storageMethod"].every(k => b[k] === undefined || (typeof b[k] === "string" && (b[k] as string).length <= 100))
     && (b.vintage === undefined || typeof b.vintage === "number" && Number.isInteger(b.vintage) && b.vintage >= 1000 && b.vintage <= 9999);
 }

@@ -127,7 +127,7 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
           <p className="bottle-status">{bottle.status === "finished" ? `완병 · ${bottle.finishedAt}` : "보유 중"}</p>
           <h2>{bottle.name}</h2>
           <div className="detail-tags">
-            <span>{bottle.country || "원산지 미입력"}</span><span>{bottle.region ?? bottle.category}</span><span>{bottle.abv}%</span>
+            <span>{bottle.country || "원산지 미입력"}</span><span>{bottle.region ?? categories.find(c => c.value === bottle.category)?.label ?? bottle.category}</span><span>{bottle.abv}%</span>
           </div>
         </div>
       </section>
@@ -154,6 +154,16 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
           <div><dt>빈티지</dt><dd>{bottle.vintage ?? "미입력"}</dd></div>
         </dl>
       </section>
+      {(bottle.style || bottle.ingredients || bottle.storageMethod || bottle.bestBefore || bottle.pasteurization) && <section className="detail-section">
+        <span className="eyebrow">주류별 정보</span>
+        <dl className="purchase-details">
+          {bottle.style && <div><dt>세부 스타일</dt><dd>{bottle.style}</dd></div>}
+          {bottle.ingredients && <div><dt>{bottle.category === "wine" ? "포도 품종" : "원재료"}</dt><dd>{bottle.ingredients}</dd></div>}
+          {bottle.storageMethod && <div><dt>보관 방법</dt><dd>{bottle.storageMethod}</dd></div>}
+          {bottle.bestBefore && <div><dt>라벨 표시 기한</dt><dd>{bottle.bestBefore}</dd></div>}
+          {bottle.pasteurization && <div><dt>살균 여부</dt><dd>{bottle.pasteurization === "pasteurized" ? "살균" : "비살균"}</dd></div>}
+        </dl>
+      </section>}
       <DeleteBottle name={bottle.name} onDelete={onDelete} />
       <BottleJournal key={bottle.id} bottle={bottle} onUpdate={onUpdate} />
       <section className="detail-section source-preview">

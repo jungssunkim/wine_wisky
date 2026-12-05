@@ -4,7 +4,7 @@
 Package the existing React/Vite cabinet as an offline-capable Capacitor Android debug APK for Galaxy S24 Ultra testing. No API keys, backend, login or paid AI API. Existing web code is retained; the separate review PR #8 is not merged here.
 
 App ID: com.jungssunkim.whiskycabinet. Display name: 나의 술장 (provisional).
-Capacitor 7.6.11, Node 22, JDK 21, Android SDK 35.
+Capacitor 7.4.3, Node 22, JDK 21, Android SDK 35.
 
 ## Build
 On a machine with the Android SDK configured:
@@ -32,3 +32,6 @@ Resolve PR #8 regressions, verify APK CI and physical S24 Ultra testing, then im
 
 ## Benchmark
 See BENCHMARK.md for independent feature priorities. The existing commercial app Whiskiki is a reference, not our brand.
+
+## Broader drink categories
+19 category IDs, optional style, ingredients, storage, label date and makgeolli pasteurization. Older v1 backups import into this version; backups with new categories may not import into older releases. No expiry alerts or new automatic product recognition yet.

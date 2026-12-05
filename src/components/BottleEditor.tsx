@@ -21,6 +21,11 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   const [purchasePlace, setPurchasePlace] = useState(preset?.purchasePlace ?? "");
   const [ageYears, setAgeYears] = useState(preset?.ageYears === undefined ? "" : String(preset.ageYears));
   const [vintage, setVintage] = useState(preset?.vintage === undefined ? "" : String(preset.vintage));
+  const [style, setStyle] = useState(preset?.style ?? "");
+  const [ingredients, setIngredients] = useState(preset?.ingredients ?? "");
+  const [storageMethod, setStorageMethod] = useState(preset?.storageMethod ?? "");
+  const [bestBefore, setBestBefore] = useState(preset?.bestBefore ?? "");
+  const [pasteurization, setPasteurization] = useState<Bottle["pasteurization"]>(preset?.pasteurization);
   const [note, setNote] = useState(preset?.note ?? "");
   const [pairings, setPairings] = useState(preset?.pairings.join(", ") ?? "");
   const [photo, setPhoto] = useState(preset?.bottleImageUrl);
@@ -37,6 +42,9 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     region: region.trim() || undefined, abv: Number(abv), volumeMl: Number(volume), price: Number(price),
     purchaseDate: purchaseDate || undefined, purchasePlace: purchasePlace.trim() || undefined,
     ageYears: ageYears.trim() ? Number(ageYears) : undefined, vintage: vintage.trim() ? Number(vintage) : undefined,
+    style: style.trim() || undefined, ingredients: ingredients.trim() || undefined,
+    storageMethod: storageMethod.trim() || undefined, bestBefore: bestBefore || undefined,
+    pasteurization: category === "makgeolli" ? pasteurization : undefined,
     priceIsUnknown: !price.trim(), note: note.trim(),
     pairings: [...new Set(pairings.split(",").map(p => p.trim()).filter(Boolean))],
     shape: preset?.category === category ? preset.shape : appearance.shape,
@@ -101,6 +109,11 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       <label>숙성 연수 (년)<input type="number" min="0" max="200" step="1" value={ageYears} onChange={e => setAgeYears(e.target.value)} placeholder="미표기 시 비워 두세요" /></label>
       <label>빈티지 (연도)<input type="number" min="1000" max="9999" step="1" value={vintage} onChange={e => setVintage(e.target.value)} placeholder="예: 2020" /></label>
     </div>
+    <label>세부 스타일<input maxLength={100} value={style} onChange={e => setStyle(e.target.value)} placeholder={category === "wine" ? "예: 레드, 스파클링" : category === "whisky" ? "예: 싱글몰트, 버번" : category === "soju" ? "예: 증류식, 희석식" : "제품 라벨에 표시된 종류"} /></label>
+    <label>{category === "wine" ? "포도 품종" : "원재료"}<input maxLength={100} value={ingredients} onChange={e => setIngredients(e.target.value)} /></label>
+    <label>보관 방법<input maxLength={100} value={storageMethod} onChange={e => setStorageMethod(e.target.value)} placeholder="제품 라벨 기준 (예: 냉장)" /></label>
+    <label>소비기한·품질유지기한 (라벨 기준)<input type="date" min="0001-01-01" max="9999-12-31" value={bestBefore} onChange={e => setBestBefore(e.target.value)} /></label>
+    {category === "makgeolli" && <label>살균 여부<select value={pasteurization ?? ""} onChange={e => setPasteurization(e.target.value === "pasteurized" ? "pasteurized" : e.target.value === "unpasteurized" ? "unpasteurized" : undefined)}><option value="">미입력</option><option value="unpasteurized">생막걸리 (비살균)</option><option value="pasteurized">살균</option></select></label>}
     <label>술 설명<textarea rows={3} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} placeholder="라벨에 적힌 특징이나 기억할 정보를 남겨보세요." /></label>
     <label>페어링 음식<textarea rows={2} maxLength={1200} value={pairings} onChange={e => setPairings(e.target.value)} placeholder="치즈, 스테이크처럼 쉼표로 구분해 주세요." /></label>
     <button className="camera-button" type="submit" disabled={busy || saveDisabled}>{initial ? "변경사항 저장" : "내 술장에 저장"}</button>

@@ -56,6 +56,7 @@ function cleanBottle(b: Bottle): Bottle {
     finishedAt: b.finishedAt, tastingNote: b.tastingNote,
     bottleImageUrl: b.bottleImageUrl, priceIsUnknown: b.priceIsUnknown, entrySource: b.entrySource,
     purchaseDate: b.purchaseDate, purchasePlace: b.purchasePlace, ageYears: b.ageYears, vintage: b.vintage,
+    style: b.style, ingredients: b.ingredients, storageMethod: b.storageMethod, bestBefore: b.bestBefore, pasteurization: b.pasteurization,
     sourceLinks: b.sourceLinks?.map(link => ({title: link.title, url: link.url}))
   };
 }

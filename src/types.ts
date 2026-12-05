@@ -10,6 +10,15 @@ export type BottleCategory =
   | "gin"
   | "rum"
   | "tequila"
+  | "makgeolli"
+  | "yakju"
+  | "cheongju"
+  | "soju"
+  | "shochu"
+  | "vodka"
+  | "liqueur"
+  | "fruitwine"
+  | "huangjiu"
   | "other";
 
 export interface Bottle {
@@ -35,6 +44,11 @@ export interface Bottle {
   ageYears?: number;
   vintage?: number;
   tastingNote?: string;
+  style?: string;
+  ingredients?: string;
+  storageMethod?: string;
+  bestBefore?: string;
+  pasteurization?: "pasteurized" | "unpasteurized";
   bottleImageUrl?: string;
   priceIsUnknown?: boolean;
   entrySource?: "manual" | "demo";
