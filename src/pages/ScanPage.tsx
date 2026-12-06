@@ -8,7 +8,7 @@ import { readLabel } from "../lib/labelOcr";
 import { makeScanDraft, matchProducts, productCatalog, type CatalogProduct } from "../data/productCatalog";
 import { BottleEditor } from "../components/BottleEditor";
 
-export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => boolean; onBack: () => void}) {
+export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<boolean>; onBack: () => void}) {
   const [photo, setPhoto] = useState<string>();
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");

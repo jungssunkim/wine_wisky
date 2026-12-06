@@ -8,7 +8,7 @@ import { BottleFigure } from "../components/BottleFigure";
 import { bottles } from "../data/mockBottles";
 import type { Bottle } from "../types";
 
-export function AddPage({ onSave }: { onSave: (bottle: Bottle) => boolean }) {
+export function AddPage({ onSave }: { onSave: (bottle: Bottle) => Promise<boolean> }) {
   const [step, setStep] = useState<"camera" | "analyzing" | "candidates" | "confirm" | "manual" | "scan" | "search">("camera");
   const [query, setQuery] = useState("");
   const [seed, setSeed] = useState<Bottle>();
@@ -41,7 +41,7 @@ export function AddPage({ onSave }: { onSave: (bottle: Bottle) => boolean }) {
     </section>}
     {step === "analyzing" && <section className="scan-frame analyzing" role="status"><Wine size={56} /><h2>라벨을 살펴보는 중…</h2><p>예시 제품 후보를 준비하고 있어요.</p><button className="secondary-button" onClick={() => leave(()=>setStep("camera"))}>취소</button></section>}
     {step === "candidates" && <section><h2>어떤 제품인가요?</h2><p className="intro-copy">라벨과 용량을 비교한 뒤 선택해 주세요.</p>{bottles.slice(0, 3).map(bottle => <button className="candidate" key={bottle.id} onClick={() => { setSelected(bottle); setName(bottle.name); setPrice(String(bottle.price)); setStep("confirm"); }}><BottleFigure bottle={bottle} /><span><strong>{bottle.name}</strong><small>{bottle.country} · {bottle.abv}% · {bottle.volumeMl} ml</small><small>출처: 앱에 포함된 예시 데이터</small></span></button>)}</section>}
-    {step === "confirm" && <form className="confirm-form" onSubmit={e => { e.preventDefault(); if (!name.trim()) return; onSave({...selected, id: crypto.randomUUID(), name: name.trim(), shortName: name.trim() === selected.name ? selected.shortName : name.trim(), price: Number(price), status: "owned", rating: undefined, tastingNote: undefined, finishedAt: undefined}); }}>
+    {step === "confirm" && <form className="confirm-form" onSubmit={async e => { e.preventDefault(); if (!name.trim()) return; await onSave({...selected, id: crypto.randomUUID(), name: name.trim(), shortName: name.trim() === selected.name ? selected.shortName : name.trim(), price: Number(price), status: "owned", rating: undefined, tastingNote: undefined, finishedAt: undefined}); }}>
       <BottleFigure bottle={selected} /><h2>내 술장에 들이기</h2>
       <label>제품명<input required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>
       <label>구매 가격 (원)<input type="number" required min="0" max="1000000000" step="1" value={price} onChange={e => setPrice(e.target.value)} /></label>

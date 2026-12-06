@@ -120,10 +120,10 @@ function HistoryPage({ onBottle, bottles,view,onView }: { onBottle: (bottle: Bot
   );
 }
 
-function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; onBack: () => void; onUpdate: (bottle: Bottle) => boolean; onDelete: () => boolean }) {
+function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; onBack: () => void; onUpdate: (bottle: Bottle) => Promise<boolean>; onDelete: () => Promise<boolean> }) {
   const [editing, setEditing] = useState(false);
   const leave=useConfirmLeave();
-  if (editing) return <main className="page"><Header title="술 정보 수정" eyebrow="EDIT BOTTLE" onBack={() => leave(()=>setEditing(false))} /><BottleEditor initial={bottle} onCancel={() => setEditing(false)} onSave={updated => { const saved = onUpdate(updated); if (saved) setEditing(false); return saved; }} /></main>;
+  if (editing) return <main className="page"><Header title="술 정보 수정" eyebrow="EDIT BOTTLE" onBack={() => leave(()=>setEditing(false))} /><BottleEditor initial={bottle} onCancel={() => setEditing(false)} onSave={async updated => { const saved = await onUpdate(updated); if (saved) setEditing(false); return saved; }} /></main>;
   return (
     <main className="page detail-page">
       <Header title="한 병의 이야기" eyebrow={bottle.category.toUpperCase()} onBack={onBack} />
@@ -204,22 +204,24 @@ function CabinetApp() {
   const [cabinetView,setCabinetView]=useState<CabinetView>({query:"",order:"default",category:"all"});
   const [historyView,setHistoryView]=useState<HistoryView>({query:"",order:"default"});
   const [pairingView,setPairingView]=useState({food:"삼겹살",submitted:"삼겹살"});
-  const { bottles, storageError, storageBlocked, originalData, addBottle, updateBottle, deleteBottle, restoreBottles } = useCabinet();
+  const { loading,saving,bottles, storageError, storageBlocked, originalData, addBottle, updateBottle, deleteBottle, restoreBottles } = useCabinet();
   const [screen, setScreen] = useState<Screen>({ type: "tab", tab: "cabinet" });
   const activeTab = screen.type === "tab" ? screen.tab : screen.from;
   const openBottle = (bottle: Bottle) => setScreen({ type: "detail", bottle, from: activeTab });
 
+  if(loading)return <main className="page"><p role="status">술장 데이터를 확인하고 있어요…</p></main>;
   return (
-    <div className="app-shell">
+    <div className="app-shell" aria-busy={saving}>
+      {saving&&<div role="status" style={{position:"fixed",inset:0,zIndex:999,background:"#100d0bd9",display:"grid",placeItems:"center",color:"#f4e3ca"}}>안전하게 저장 중…</div>}
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
       {storageError && <p className="storage-alert" role="alert">{storageError}</p>}
       {screen.type === "detail" ? (
-        <DetailPage onDelete={() => { const saved = deleteBottle(screen.bottle.id); if (saved) setScreen({type: "tab", tab: screen.from}); return saved; }} bottle={bottles.find(b => b.id === screen.bottle.id) ?? screen.bottle} onUpdate={updateBottle} onBack={() => leave(()=>setScreen({ type: "tab", tab: screen.from }))} />
+        <DetailPage onDelete={async () => { const saved = await deleteBottle(screen.bottle.id); if (saved) setScreen({type: "tab", tab: screen.from}); return saved; }} bottle={bottles.find(b => b.id === screen.bottle.id) ?? screen.bottle} onUpdate={updateBottle} onBack={() => leave(()=>setScreen({ type: "tab", tab: screen.from }))} />
       ) : (
         <>
           {screen.tab === "cabinet" && <Cabinet view={cabinetView} onView={setCabinetView} bottles={bottles} onBottle={openBottle} onBackup={() => setScreen({type: "tab", tab: "backup"})} />}
           {screen.tab === "history" && <HistoryPage view={historyView} onView={setHistoryView} bottles={bottles} onBottle={openBottle} />}
-          {screen.tab === "add" && <AddPage onSave={bottle => { const saved = addBottle(bottle); if (saved) setScreen({type: "tab", tab: "cabinet"}); return saved; }} />}
+          {screen.tab === "add" && <AddPage onSave={async bottle => { const saved = await addBottle(bottle); if (saved) setScreen({type: "tab", tab: "cabinet"}); return saved; }} />}
           {screen.tab === "pairing" && <PairingPage view={pairingView} onView={setPairingView} bottles={bottles} onBottle={openBottle} />}
           {screen.tab === "my" && <MyPage bottles={bottles} onBottle={openBottle} onBackup={()=>setScreen({type:"tab",tab:"backup"})}/>}
           {screen.tab === "backup" && <BackupPage bottles={bottles} blocked={storageBlocked} originalData={originalData} onRestore={restoreBottles} onBack={() => setScreen({type: "tab", tab: "cabinet"})} />}

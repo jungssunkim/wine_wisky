@@ -8,7 +8,7 @@ import { prepareBottlePhoto } from "../lib/bottlePhoto";
 import { BottleFigure } from "./BottleFigure";
 
 export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCancel }: {
-  initial?: Bottle; seed?: Bottle; saveDisabled?: boolean; onSave: (bottle: Bottle) => boolean; onCancel: () => void;
+  initial?: Bottle; seed?: Bottle; saveDisabled?: boolean; onSave: (bottle: Bottle) => Promise<boolean>; onCancel: () => void;
 }) {
   const preset = initial ?? seed;
   const [name, setName] = useState(preset?.name ?? "");
@@ -82,7 +82,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       if (request.current === token) setBusy(false);
     }
   }
-  return <form className="confirm-form bottle-editor" onSubmit={e => {
+  return <form className="confirm-form bottle-editor" onSubmit={async e => {
     e.preventDefault();
     if (busy || saveDisabled) return;
     setError("");
@@ -99,7 +99,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     if (!quantity.trim() || !Number.isInteger(draft.quantity) || Number(quantity)<0 || Number(quantity)>999 || (Number(quantity)===0 && draft.remainingMl!==undefined && draft.remainingMl>0)) {setError("보유 수량과 잔량을 확인해 주세요.");return;}
     const finished = Number(quantity)===0 || (Number(quantity)===1 && draft.remainingMl===0);
     const normalized: Bottle = {...draft,status:finished?"finished":"owned",quantity:finished?0:Number(quantity),remainingMl:finished?0:draft.remainingMl,finishedAt:finished?(preset?.finishedAt ?? new Date().toLocaleDateString("sv-SE").replace(/-/g,".")):undefined};
-    if (!onSave({ ...normalized, id: initial?.id ?? crypto.randomUUID(), shortName: preset?.name === draft.name && preset.shortName.trim() ? preset.shortName : draft.name })) {
+    if (!await onSave({ ...normalized, id: initial?.id ?? crypto.randomUUID(), shortName: preset?.name === draft.name && preset.shortName.trim() ? preset.shortName : draft.name })) {
       setError("저장하지 못했어요. 입력 내용은 유지됩니다. 사진을 빼거나 브라우저 저장 설정을 확인한 뒤 다시 시도해 주세요.");
     }
   }}>

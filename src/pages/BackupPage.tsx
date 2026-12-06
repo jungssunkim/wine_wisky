@@ -6,7 +6,7 @@ import { downloadText, serializeBackup, parseBackup, MAX_BACKUP_BYTES, MAX_BACKU
 
 export function BackupPage({ bottles, blocked, originalData, onRestore, onBack }: {
   bottles: Bottle[]; blocked: boolean; originalData?: string | null;
-  onRestore: (incoming: Bottle[], mode: "merge" | "replace") => boolean; onBack: () => void;
+  onRestore: (incoming: Bottle[], mode: "merge" | "replace") => Promise<boolean>; onBack: () => void;
 }) {
   const [pending, setPending] = useState<{ bottles: Bottle[]; filename: string } | null>(null);
   const [mode, setMode] = useState<"merge" | "replace">(blocked ? "replace" : "merge");
@@ -75,9 +75,9 @@ export function BackupPage({ bottles, blocked, originalData, onRestore, onBack }
         {mode === "merge" ? <p>새로 추가 {additions}병 · 같은 ID {duplicates}병은 현재 기록을 유지합니다.</p> : <p>{blocked ? "읽지 못한 기존 데이터의 원본을 이 브라우저에 별도 보관한 뒤 교체합니다." : "현재 술장 전체를 파일 속 " + pending.bottles.length + "병으로 교체합니다. 파일에 없는 병은 없어집니다."}</p>}
         {mode === "replace" && <label className="restore-confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>현재 데이터가 교체되는 것을 확인했습니다</span></label>}
         {tooMany && <p className="form-error">추가하면 1,000병을 초과합니다. 더 작은 백업 파일을 선택해 주세요.</p>}
-        <button className="camera-button" disabled={busy || tooMany || (mode === "replace" && !confirmed) || (mode === "merge" && additions === 0)} onClick={() => {
+        <button className="camera-button" disabled={busy || tooMany || (mode === "replace" && !confirmed) || (mode === "merge" && additions === 0)} onClick={async () => {
           setError(""); setMessage("");
-          if (!onRestore(pending.bottles, mode)) { setError("복원하지 못했어요. 기존 술장은 그대로입니다. 저장 공간과 상단 안내를 확인해 주세요."); return; }
+          if (!await onRestore(pending.bottles, mode)) { setError("복원하지 못했어요. 기존 술장은 그대로입니다. 저장 공간과 상단 안내를 확인해 주세요."); return; }
           setMessage(mode === "merge" ? additions + "병을 추가했어요." : pending.bottles.length + "병으로 술장을 복원했어요.");
           setPending(null); setConfirmed(false);
         }}>이 내용으로 복원</button>

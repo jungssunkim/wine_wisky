@@ -2,7 +2,7 @@ import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { useState, useRef } from "react";
 import type { Bottle } from "../types";
 
-export function BottleJournal({ bottle, onUpdate }: { bottle: Bottle; onUpdate: (bottle: Bottle) => boolean }) {
+export function BottleJournal({ bottle, onUpdate }: { bottle: Bottle; onUpdate: (bottle: Bottle) => Promise<boolean> }) {
   const [rating, setRating] = useState(bottle.rating === undefined ? "" : String(bottle.rating));
   const [note, setNote] = useState(bottle.tastingNote ?? "");
   const [flavors, setFlavors] = useState<string[]>([]);
@@ -21,7 +21,7 @@ export function BottleJournal({ bottle, onUpdate }: { bottle: Bottle; onUpdate: 
     setRating("");setNote("");setFlavors([]);setServing("");setDate(today);setEditId(undefined);
     baseline.current=JSON.stringify(["","",[],"",today]);
   }
-  function saveTasting() {
+  async function saveTasting() {
     if (rating !== "" && (!Number.isFinite(Number(rating)) || Number(rating) < 0 || Number(rating) > 5)) return;
     if (!editId && (bottle.tastings?.length ?? 0) >= 200) { setMessage("한 병에 최대 200개의 시음 기록을 저장할 수 있어요."); return; }
     if (!date) { setMessage("시음 날짜를 선택해 주세요."); return; }
@@ -29,18 +29,18 @@ export function BottleJournal({ bottle, onUpdate }: { bottle: Bottle; onUpdate: 
     const entry = {id: editId ?? crypto.randomUUID(), date, rating: rating === "" ? undefined : Number(rating), note: note.trim(), flavors, serving: serving || undefined};
     const tastings=editId ? (bottle.tastings??[]).map(t=>t.id===editId?entry:t) : [...(bottle.tastings??[]),entry];
     const latest=tastings[tastings.length-1];
-    if (onUpdate({...bottle,rating:latest.rating,tastingNote:latest.note,tastings})) {
+    if (await onUpdate({...bottle,rating:latest.rating,tastingNote:latest.note,tastings})) {
       setMessage("평점과 메모를 저장했어요."); resetDraft();
     } else setMessage("저장하지 못했어요. 입력 내용은 유지됩니다.");
   }
-  function changeStatus() {
+  async function changeStatus() {
     if (draftKey!==baseline.current) {setMessage("작성 중인 시음 기록을 먼저 저장하거나 취소해 주세요.");return;}
     setMessage("");
     const today = new Date();
     const finishedAt = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join(".");
     const finished = bottle.status === "owned";
-    if(finished&&(bottle.quantity??1)>1){if(onUpdate({...bottle,quantity:(bottle.quantity??1)-1,remainingMl:undefined,openedAt:undefined})){setConfirmFinish(false);setMessage("한 병을 차감했어요. 남은 병은 술장에 유지됩니다.");}return;}
-    if (onUpdate({ ...bottle, status: finished ? "finished" : "owned", finishedAt: finished ? finishedAt : undefined, remainingMl: finished ? 0 : undefined, quantity:finished?0:1 })) {
+    if(finished&&(bottle.quantity??1)>1){if(await onUpdate({...bottle,quantity:(bottle.quantity??1)-1,remainingMl:undefined,openedAt:undefined})){setConfirmFinish(false);setMessage("한 병을 차감했어요. 남은 병은 술장에 유지됩니다.");}return;}
+    if (await onUpdate({ ...bottle, status: finished ? "finished" : "owned", finishedAt: finished ? finishedAt : undefined, remainingMl: finished ? 0 : undefined, quantity:finished?0:1 })) {
       setConfirmFinish(false);
       setMessage(finished ? "빈 병 기록에 남겼어요." : "보유 술장으로 되돌렸어요.");
     }
@@ -61,7 +61,7 @@ export function BottleJournal({ bottle, onUpdate }: { bottle: Bottle; onUpdate: 
       <button className="camera-button" type="submit">시음 기록 저장</button>
       <button type="button" className="secondary-button" onClick={resetDraft}>입력 초기화</button>
     </form>
-    {!!bottle.tastings?.length && <section><h3>지난 시음 기록 ({bottle.tastings.length})</h3>{[...bottle.tastings].reverse().map(t => <div className="detail-section" key={t.id}><strong>{t.date} {t.rating === undefined ? "" : "★ " + t.rating}</strong><p>{t.flavors.join(" · ")} {t.serving}</p><p>{t.note}</p><button className="secondary-button" onClick={()=>{if(draftKey!==baseline.current&&!window.confirm("작성 중인 내용을 버릴까요?"))return;setEditId(t.id);setRating(t.rating===undefined?"":String(t.rating));setNote(t.note);setFlavors(t.flavors);setServing(t.serving??"");setDate(t.date);baseline.current=JSON.stringify([t.rating===undefined?"":String(t.rating),t.note,t.flavors,t.serving??"",t.date]);}}>시음 수정</button><button className="secondary-button" onClick={()=>setDeleteId(t.id)}>시음 삭제</button>{deleteId===t.id&&<div><p>이 시음 기록만 삭제할까요?</p><button className="secondary-button" onClick={()=>{const tastings=(bottle.tastings??[]).filter(x=>x.id!==t.id);const latest=tastings[tastings.length-1];if(onUpdate({...bottle,tastings,rating:latest?.rating,tastingNote:latest?.note})){setDeleteId(undefined);if(editId===t.id)resetDraft();}}}>시음 삭제 확인</button><button className="secondary-button" onClick={()=>setDeleteId(undefined)}>취소</button></div>}</div>)}</section>}
+    {!!bottle.tastings?.length && <section><h3>지난 시음 기록 ({bottle.tastings.length})</h3>{[...bottle.tastings].reverse().map(t => <div className="detail-section" key={t.id}><strong>{t.date} {t.rating === undefined ? "" : "★ " + t.rating}</strong><p>{t.flavors.join(" · ")} {t.serving}</p><p>{t.note}</p><button className="secondary-button" onClick={()=>{if(draftKey!==baseline.current&&!window.confirm("작성 중인 내용을 버릴까요?"))return;setEditId(t.id);setRating(t.rating===undefined?"":String(t.rating));setNote(t.note);setFlavors(t.flavors);setServing(t.serving??"");setDate(t.date);baseline.current=JSON.stringify([t.rating===undefined?"":String(t.rating),t.note,t.flavors,t.serving??"",t.date]);}}>시음 수정</button><button className="secondary-button" onClick={()=>setDeleteId(t.id)}>시음 삭제</button>{deleteId===t.id&&<div><p>이 시음 기록만 삭제할까요?</p><button className="secondary-button" onClick={async()=>{const tastings=(bottle.tastings??[]).filter(x=>x.id!==t.id);const latest=tastings[tastings.length-1];if(await onUpdate({...bottle,tastings,rating:latest?.rating,tastingNote:latest?.note})){setDeleteId(undefined);if(editId===t.id)resetDraft();}}}>시음 삭제 확인</button><button className="secondary-button" onClick={()=>setDeleteId(undefined)}>취소</button></div>}</div>)}</section>}
     <div className="status-actions">
       {bottle.status === "finished" ? <button className="secondary-button" onClick={changeStatus}>보유 술장으로 되돌리기</button>
         : confirmFinish ? <div className="finish-confirm"><p>한 병을 다 마셨나요? 보유 수량을 차감하며 마지막 병이면 완병 기록으로 이동합니다.</p><button className="camera-button" onClick={changeStatus}>네, 다 마셨어요</button><button className="secondary-button" onClick={() => setConfirmFinish(false)}>취소</button></div>
