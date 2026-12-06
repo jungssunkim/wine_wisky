@@ -1,0 +1,14 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { spawnSync } = require('node:child_process');
+const script = 'scripts/build-android.sh';
+const source = fs.readFileSync(script, 'utf8');
+const syntax = spawnSync('bash', ['-n', script], { encoding: 'utf8' });
+assert.equal(syntax.status, 0, syntax.stderr);
+assert.match(source, /set -euo pipefail/);
+assert.match(source, /assembleDebug 2>&1 \| tee "\$log_file"/);
+assert.match(source, /grep -Eq 'Received status code 429\|Too Many Requests'/);
+assert.match(source, /if ! grep -Eq[\s\S]*?exit 1/);
+assert.match(source, /sleep \$\(\(attempt \* 60\)\)/);
+assert.match(source, /if \[ "\$attempt" -eq 3 \]; then exit 1; fi/);
+console.log('Android retry policy and bash syntax PASS');
