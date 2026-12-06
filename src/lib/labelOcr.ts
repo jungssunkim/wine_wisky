@@ -5,7 +5,9 @@
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 type Packet = { jobId: string; status: "resolve" | "reject" | "progress"; data: unknown };
 
-export function readLabel(photo: string, onProgress: (message: string) => void) {
+export type OcrLanguage = "eng" | "kor" | "jpn" | "chi_sim";
+export function readLabel(photo: string, onProgress: (message: string) => void, language: OcrLanguage = "eng") {
+  const langs = language === "eng" ? "eng" : language + "+eng";
   let stopped = false;
   let worker: Worker | undefined;
   let scriptUrl: string | undefined;
@@ -34,7 +36,7 @@ export function readLabel(photo: string, onProgress: (message: string) => void) 
     timer = setTimeout(() => stop("인식 시간이 길어 중단했어요. 밝고 선명한 라벨 사진으로 다시 시도해 주세요."), 90000);
     void (async () => {
       try {
-        onProgress("영문 인식 엔진을 준비하고 있어요…");
+        onProgress("선택한 언어의 인식 엔진을 준비하고 있어요…");
         scriptUrl = URL.createObjectURL(new Blob([
           'importScripts("https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js");'
         ], { type: "text/javascript" }));
@@ -65,8 +67,8 @@ export function readLabel(photo: string, onProgress: (message: string) => void) 
           worker.postMessage({ workerId: "label", jobId, action, payload });
         });
         await run("load", { options: { lstmOnly: true, corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0", logging: false } });
-        await run("loadLanguage", { langs: "eng", options: { langPath: "https://tessdata.projectnaptha.com/4.0.0", gzip: true, lstmOnly: true } });
-        await run("initialize", { langs: "eng", oem: 1, config: {} });
+        await run("loadLanguage", { langs, options: { langPath: "https://tessdata.projectnaptha.com/4.0.0", gzip: true, lstmOnly: true } });
+        await run("initialize", { langs, oem: 1, config: {} });
         if (stopped) return;
         const bytes = Uint8Array.from(atob(photo.slice(photo.indexOf(",") + 1)), char => char.charCodeAt(0));
         const result = await run("recognize", { image: bytes, options: {}, output: { text: true } }) as { text: string };

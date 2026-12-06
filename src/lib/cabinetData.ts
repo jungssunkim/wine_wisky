@@ -16,7 +16,7 @@ export function isBottle(value: unknown): value is Bottle {
   return validMetadata(b) && ["id", "name", "shortName", "brand", "country", "note"].every(key => typeof b[key] === "string")
     && typeof b.id === "string" && b.id.length > 0
     && categories.some(c => c.value === b.category)
-    && ["owned", "finished"].includes(String(b.status))
+    && ["owned", "finished", "wishlist"].includes(String(b.status))
     && ["classic", "wine", "sake", "short", "tall"].includes(String(b.shape))
     && ["amber", "ruby", "clear", "green", "dark"].includes(String(b.tone))
     && ["abv", "volumeMl", "price"].every(key => typeof b[key] === "number" && Number.isFinite(b[key]) && (b[key] as number) >= 0)

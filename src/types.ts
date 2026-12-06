@@ -1,4 +1,4 @@
-export type BottleStatus = "owned" | "finished";
+export type BottleStatus = "owned" | "finished" | "wishlist";
 
 export type BottleCategory =
   | "whisky"

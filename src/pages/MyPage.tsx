@@ -1,7 +1,13 @@
+import { useState } from "react";
 import { Header } from "../App";
 import { categories } from "../data/categories";
 import type { Bottle } from "../types";
-export function MyPage({bottles,onBottle,onBackup}:{bottles:Bottle[];onBottle:(b:Bottle)=>void;onBackup:()=>void}){
+export function MyPage({bottles,onBottle,onBackup,onAddWish}:{bottles:Bottle[];onAddWish:(b:Bottle)=>Promise<boolean>;onBottle:(b:Bottle)=>void;onBackup:()=>void}){
+ const [wishName,setWishName]=useState("");
+ const [wishCategory,setWishCategory]=useState<Bottle["category"]>("whisky");
+ const [wishError,setWishError]=useState("");
+ const [busy,setBusy]=useState(false);
+ const wishes=bottles.filter(b=>b.status==="wishlist");
  const real=bottles.filter(b=>b.entrySource==="manual");
  const owned=real.filter(b=>b.status==="owned");
  const favorites=bottles.filter(b=>b.favorite);
@@ -14,5 +20,11 @@ export function MyPage({bottles,onBottle,onBackup}:{bottles:Bottle[];onBottle:(b
  <section className="detail-section"><h2>주류별 보유량</h2><dl className="purchase-details">{categories.map(c=>({label:c.label,n:owned.filter(b=>b.category===c.value).reduce((n,b)=>n+(b.quantity??1),0)})).filter(c=>c.n>0).map(c=><div key={c.label}><dt>{c.label}</dt><dd>{c.n}병</dd></div>)}</dl></section>
  <section className="detail-section"><h2>내가 기록한 향과 맛</h2><div className="chip-row">{[...flavors].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([tag,n])=><span key={tag} className="chip">{tag} · {n}회</span>)}</div>{!flavors.size&&<p className="intro-copy">시음 기록의 향과 맛을 선택하면 표시됩니다.</p>}</section>
  <section className="detail-section"><h2>즐겨찾기</h2>{favorites.map(b=><button className="secondary-button" key={b.id} onClick={()=>onBottle(b)}>{b.name}</button>)}{!favorites.length&&<p className="intro-copy">술 상세에서 즐겨찾기를 추가해 주세요.</p>}</section>
+ <section className="detail-section"><h2>구매 예정 위시리스트</h2><p className="intro-copy">보유량이나 페어링에는 포함되지 않습니다. 구매 후 상세에서 실제 정보로 수정해 주세요.</p>
+ <form className="confirm-form" onSubmit={async e=>{e.preventDefault();if(busy||!wishName.trim())return;setBusy(true);setWishError("");const cat=categories.find(c=>c.value===wishCategory)!;try{if(await onAddWish({id:crypto.randomUUID(),name:wishName.trim(),shortName:wishName.trim(),brand:"",category:wishCategory,country:"",abv:0,volumeMl:700,price:0,priceIsUnknown:true,status:"wishlist",quantity:0,note:"",pairings:[],shape:cat.shape,tone:cat.tone,entrySource:"manual"}))setWishName("");else setWishError("저장하지 못했어요.");}finally{setBusy(false);}}}>
+ <label>구매 예정 제품명<input required maxLength={100} value={wishName} onChange={e=>setWishName(e.target.value)}/></label>
+ <label>주류 종류<select value={wishCategory} onChange={e=>setWishCategory(e.target.value as Bottle["category"])}>{categories.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
+ <button className="secondary-button" disabled={busy} type="submit">위시리스트 추가</button>{wishError&&<p role="alert">{wishError}</p>}</form>
+ {wishes.map(b=><button className="secondary-button" key={b.id} onClick={()=>onBottle(b)}>{b.name} · 구매 예정</button>)}</section>
  <button className="camera-button" onClick={onBackup}>백업·복원</button></main>;
 }

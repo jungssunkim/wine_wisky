@@ -175,8 +175,10 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
       </section>}
       {(bottle.openedAt || bottle.remainingMl !== undefined) && <section className="detail-section"><span className="eyebrow">개봉 및 잔량</span><dl className="purchase-details"><div><dt>개봉일</dt><dd>{bottle.openedAt ?? "미입력"}</dd></div><div><dt>남은 용량</dt><dd>{bottle.remainingMl === undefined ? "미입력" : bottle.remainingMl + " ml / " + bottle.volumeMl + " ml"}</dd></div></dl></section>}
       <button className="secondary-button" onClick={()=>onUpdate({...bottle,favorite:!bottle.favorite})}>{bottle.favorite?"즐겨찾기 해제":"즐겨찾기 추가"}</button>
+      {bottle.status==="wishlist" && <p className="intro-copy">구매 예정 항목입니다. 도수·용량은 등록용 기본값일 수 있으니 구매 시 실제 라벨을 확인하세요.</p>}
       <DeleteBottle name={bottle.name} onDelete={onDelete} />
-      <BottleJournal key={bottle.id} bottle={bottle} onUpdate={onUpdate} />
+      {bottle.status !== "wishlist" && <BottleJournal key={bottle.id} bottle={bottle} onUpdate={onUpdate} />}
+      {bottle.status === "wishlist" && <button className="camera-button" onClick={()=>setEditing(true)}>구매 등록 · 정보 확인</button>}
       <section className="detail-section source-preview">
         <span className="eyebrow">PRODUCT SOURCES</span>
         {bottle.sourceLinks?.map(link => <a className="source-link" key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.title} ↗</a>)}
@@ -223,7 +225,7 @@ function CabinetApp() {
           {screen.tab === "history" && <HistoryPage view={historyView} onView={setHistoryView} bottles={bottles} onBottle={openBottle} />}
           {screen.tab === "add" && <AddPage onSave={async bottle => { const saved = await addBottle(bottle); if (saved) setScreen({type: "tab", tab: "cabinet"}); return saved; }} />}
           {screen.tab === "pairing" && <PairingPage view={pairingView} onView={setPairingView} bottles={bottles} onBottle={openBottle} />}
-          {screen.tab === "my" && <MyPage bottles={bottles} onBottle={openBottle} onBackup={()=>setScreen({type:"tab",tab:"backup"})}/>}
+          {screen.tab === "my" && <MyPage bottles={bottles} onAddWish={addBottle} onBottle={openBottle} onBackup={()=>setScreen({type:"tab",tab:"backup"})}/>}
           {screen.tab === "backup" && <BackupPage bottles={bottles} blocked={storageBlocked} originalData={originalData} onRestore={restoreBottles} onBack={() => setScreen({type: "tab", tab: "cabinet"})} />}
           <BottomNav active={activeTab} onChange={(tab) => leave(()=>setScreen({ type: "tab", tab }))} />
         </>
