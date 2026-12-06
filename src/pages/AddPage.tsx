@@ -1,3 +1,4 @@
+import { BarcodePage } from "./BarcodePage";
 import { useConfirmLeave, useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { productCatalog, makeScanDraft } from "../data/productCatalog";
 import { ScanPage } from "./ScanPage";
@@ -8,8 +9,8 @@ import { BottleFigure } from "../components/BottleFigure";
 import { bottles } from "../data/mockBottles";
 import type { Bottle } from "../types";
 
-export function AddPage({ onSave }: { onSave: (bottle: Bottle) => Promise<boolean> }) {
-  const [step, setStep] = useState<"camera" | "analyzing" | "candidates" | "confirm" | "manual" | "scan" | "search">("camera");
+export function AddPage({ onSave,bottles:collection }: { bottles:Bottle[];onSave: (bottle: Bottle) => Promise<boolean> }) {
+  const [step, setStep] = useState<"camera" | "analyzing" | "candidates" | "confirm" | "manual" | "scan" | "search" | "barcode">("camera");
   const [query, setQuery] = useState("");
   const [seed, setSeed] = useState<Bottle>();
   const [selected, setSelected] = useState(bottles[0]);
@@ -22,6 +23,7 @@ export function AddPage({ onSave }: { onSave: (bottle: Bottle) => Promise<boolea
     const timer = window.setTimeout(() => setStep("candidates"), 900);
     return () => window.clearTimeout(timer);
   }, [step]);
+  if (step === "barcode") return <BarcodePage bottles={collection} onSave={onSave} onBack={()=>setStep("camera")} />;
   if (step === "scan") return <ScanPage onSave={onSave} onBack={() => setStep("camera")} />;
   if (step === "search") return <main className="page"><header className="topbar"><h1>제품명 검색</h1><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={() => leave(()=>{setSeed(undefined);setStep("camera");})}><ChevronLeft /></button></header>
     {seed ? <BottleEditor seed={seed} onSave={onSave} onCancel={() => setSeed(undefined)} /> : <><p className="intro-copy">앱에 등록된 공식 출처 제품 4종을 검색합니다. 전체 웹 검색이 아닙니다.</p><label className="cabinet-search"><input aria-label="제품명 검색" value={query} onChange={e => setQuery(e.target.value)} placeholder="제품명 또는 브랜드" /></label>{productCatalog.filter(p => !query.trim() || (p.name + " " + p.brand).toLowerCase().includes(query.trim().toLowerCase()) || p.matches(query.trim().toLowerCase())).map(p => <div className="scan-candidate" key={p.id}><h3>{p.name}</h3><a className="source-link" href={p.source} target="_blank" rel="noopener noreferrer">공식 정보</a><button className="camera-button" onClick={() => setSeed(makeScanDraft("",undefined,p))}>이 제품 선택</button></div>)}<button className="secondary-button" onClick={() => setStep("manual")}>직접 등록</button></>}
@@ -32,6 +34,7 @@ export function AddPage({ onSave }: { onSave: (bottle: Bottle) => Promise<boolea
     <p className="intro-copy">내 술을 직접 등록하거나 사진 인식 데모를 체험해 보세요. 추가한 병은 이 브라우저에 저장됩니다.</p>
     {step === "camera" && <section className="camera-stage">
       <button className="camera-button" onClick={() => setStep("scan")}><Camera size={24} />사진으로 술 찾기 · 영문 라벨</button>
+      <button className="secondary-button" onClick={()=>setStep("barcode")}>바코드로 등록</button>
       <button className="secondary-button" onClick={() => setStep("search")}>제품명으로 검색</button>
       <button className="camera-button" onClick={() => setStep("manual")}><Camera size={24} />내 술 직접 등록 · 사진 첨부</button>
       <p className="intro-copy demo-caption">아래는 예시 제품으로 진행하는 사진 인식 데모입니다.</p>

@@ -53,6 +53,7 @@ jobs:
           node qa/my-check.cjs
           node qa/native-store-check.cjs
           node qa/wishlist-check.cjs
+          node qa/barcode-check.cjs
 
       - name: Check production build under repository path
         run: node qa/production-check.cjs

@@ -1,3 +1,4 @@
+import { validBarcode } from "./barcode";
 export function isPurchaseDate(value: unknown): boolean {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + "T00:00:00Z");
@@ -6,7 +7,8 @@ export function isPurchaseDate(value: unknown): boolean {
 export function validMetadata(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
   const b = value as Record<string, unknown>;
-  return (b.purchaseDate === undefined || isPurchaseDate(b.purchaseDate))
+  return (b.barcode === undefined || validBarcode(b.barcode))
+    && (b.purchaseDate === undefined || isPurchaseDate(b.purchaseDate))
     && (b.purchasePlace === undefined || typeof b.purchasePlace === "string" && b.purchasePlace.length <= 100)
     && (b.ageYears === undefined || typeof b.ageYears === "number" && Number.isInteger(b.ageYears) && b.ageYears >= 0 && b.ageYears <= 200)
     && (b.quantity === undefined || (typeof b.quantity === "number" && Number.isInteger(b.quantity) && b.quantity >= 0 && b.quantity <= 999))

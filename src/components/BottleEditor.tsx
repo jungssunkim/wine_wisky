@@ -1,3 +1,4 @@
+import { normalizeBarcode, validBarcode } from "../lib/barcode";
 import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { useConfirmLeave, useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { validMetadata } from "../lib/bottleMetadata";
@@ -12,6 +13,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
 }) {
   const preset = initial ?? seed;
   const [name, setName] = useState(preset?.name ?? "");
+  const [barcode,setBarcode]=useState(preset?.barcode??"");
   const [brand, setBrand] = useState(preset?.brand ?? "");
   const [category, setCategory] = useState<Bottle["category"]>(preset?.category ?? "whisky");
   const [country, setCountry] = useState(preset?.country ?? "");
@@ -43,7 +45,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   useEffect(() => () => { request.current += 1; }, []);
   const appearance = categories.find(c => c.value === category)!;
   const draft: Bottle = {
-    ...preset, id: initial?.id ?? "preview", name: name.trim() || "새로운 한 병",
+    ...preset, barcode:normalizeBarcode(barcode)||undefined, id: initial?.id ?? "preview", name: name.trim() || "새로운 한 병",
     shortName: name.trim() || "새로운 한 병", brand: brand.trim(), category, country: country.trim(),
     region: region.trim() || undefined, abv: Number(abv), volumeMl: Number(volume), price: Number(price),
     purchaseDate: purchaseDate || undefined, purchasePlace: purchasePlace.trim() || undefined,
@@ -93,6 +95,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
         !Number.isInteger(draft.price) || draft.price < 0 || draft.price > 1000000000) {
       setError("도수·용량·가격을 확인해 주세요."); return;
     }
+    if(draft.barcode&&!validBarcode(draft.barcode)){setError("바코드 숫자와 체크 숫자를 확인해 주세요.");return;}
     if (!validMetadata(draft)) { setError("날짜·남은 용량·주류별 입력값을 확인해 주세요."); return; }
     if (draft.pairings.length > 20 || draft.pairings.some(p => p.length > 60)) {
       setError("페어링 음식은 20개까지, 이름은 각각 60자 이내로 입력해 주세요."); return;
@@ -115,6 +118,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     </div>
     <p className="intro-copy" role="status">{busy ? "사진 크기를 줄이고 있어요…" : "사진은 이 브라우저에만 저장돼요. 라벨 읽기는 등록 메뉴의 사진으로 술 찾기를 이용해 주세요. JPG·PNG·WebP, 최대 10MB."}</p>
     {error && <p className="form-error" role="alert">{error}</p>}
+    <label>제품 바코드<input inputMode="numeric" maxLength={20} value={barcode} onChange={e=>setBarcode(e.target.value)} placeholder="EAN / UPC / GTIN · 선택 입력" /></label>
     <label>제품명 *<input required maxLength={100} value={name} onChange={e => setName(e.target.value)} placeholder="예: 발베니 더블우드 12" /></label>
     <label>술 종류<select value={category} onChange={e => setCategory(e.target.value as Bottle["category"])}>{categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
     <label>브랜드<input maxLength={100} value={brand} onChange={e => setBrand(e.target.value)} placeholder="선택 입력" /></label>

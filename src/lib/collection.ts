@@ -13,5 +13,5 @@ export function sortBottles(bottles: Bottle[], order: SortOrder): Bottle[] {
   });
 }
 export function matchesBottle(bottle: Bottle, query: string): boolean {
-  return [bottle.name, bottle.brand, bottle.country, bottle.tastingNote ?? "", bottle.style ?? "", bottle.ingredients ?? "", ...(bottle.tastings ?? []).map(t => t.note + " " + t.flavors.join(" "))].join(" ").normalize("NFKC").toLowerCase().includes(query.trim().normalize("NFKC").toLowerCase());
+  return [bottle.name, bottle.barcode ?? "", bottle.brand, bottle.country, bottle.tastingNote ?? "", bottle.style ?? "", bottle.ingredients ?? "", ...(bottle.tastings ?? []).map(t => t.note + " " + t.flavors.join(" "))].join(" ").normalize("NFKC").toLowerCase().includes(query.trim().normalize("NFKC").toLowerCase());
 }
