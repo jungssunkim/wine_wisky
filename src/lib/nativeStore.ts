@@ -42,3 +42,27 @@ export async function restoreBlockedNativeSnapshot(next:StoredCabinet):Promise<v
   tx.onabort=()=>reject(new Error("복원을 중단했습니다. 저장소 상태가 바뀌었거나 원본 보존에 실패했습니다."));
  });}finally{db.close();}
 }
+
+
+/** List protected damaged snapshots without mutating the database. */
+export async function listPreservedNativeRecoveryKeys():Promise<string[]>{
+ const db=await openDB();
+ try{return await new Promise((resolve,reject)=>{
+  const tx=db.transaction(STORE,"readonly");
+  const req=tx.objectStore(STORE).getAllKeys();
+  tx.oncomplete=()=>resolve(req.result.filter((key):key is string=>typeof key==="string"&&key.startsWith("unreadable-")).sort());
+  tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+ });}finally{db.close();}
+}
+
+/** Read an archived damaged record for a manual export; never auto-restore it. */
+export async function readPreservedNativeRecoveryRecord(key:string):Promise<unknown>{
+ if(!key.startsWith("unreadable-")||key.length<12)throw new Error("복구 원본 키가 올바르지 않습니다.");
+ const db=await openDB();
+ try{return await new Promise((resolve,reject)=>{
+  const tx=db.transaction(STORE,"readonly");
+  const req=tx.objectStore(STORE).get(key);
+  tx.oncomplete=()=>resolve(req.result);
+  tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+ });}finally{db.close();}
+}
