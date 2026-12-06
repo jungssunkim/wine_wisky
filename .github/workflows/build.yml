@@ -56,6 +56,7 @@ jobs:
           node qa/wishlist-check.cjs
           node qa/barcode-check.cjs
           node qa/external-product-check.cjs
+          node qa/catalog-check.cjs
 
       - name: Check production build under repository path
         run: node qa/production-check.cjs

@@ -1,6 +1,7 @@
+import { categories } from "../data/categories";
 import { BarcodePage } from "./BarcodePage";
 import { useConfirmLeave, useUnsavedChanges } from "../hooks/useUnsavedChanges";
-import { productCatalog, makeScanDraft } from "../data/productCatalog";
+import { productCatalog, makeScanDraft, searchCatalog } from "../data/productCatalog";
 import { ScanPage } from "./ScanPage";
 import { BottleEditor } from "../components/BottleEditor";
 import { useEffect, useState } from "react";
@@ -11,6 +12,7 @@ import type { Bottle } from "../types";
 
 export function AddPage({ onSave,bottles:collection }: { bottles:Bottle[];onSave: (bottle: Bottle) => Promise<boolean> }) {
   const [step, setStep] = useState<"camera" | "analyzing" | "candidates" | "confirm" | "manual" | "scan" | "search" | "barcode">("camera");
+  const [catalogCategory,setCatalogCategory]=useState("all");
   const [query, setQuery] = useState("");
   const [seed, setSeed] = useState<Bottle>();
   const [selected, setSelected] = useState(bottles[0]);
@@ -26,7 +28,7 @@ export function AddPage({ onSave,bottles:collection }: { bottles:Bottle[];onSave
   if (step === "barcode") return <BarcodePage bottles={collection} onSave={onSave} onBack={()=>setStep("camera")} />;
   if (step === "scan") return <ScanPage onSave={onSave} onBack={() => setStep("camera")} />;
   if (step === "search") return <main className="page"><header className="topbar"><h1>제품명 검색</h1><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={() => leave(()=>{setSeed(undefined);setStep("camera");})}><ChevronLeft /></button></header>
-    {seed ? <BottleEditor seed={seed} onSave={onSave} onCancel={() => setSeed(undefined)} /> : <><p className="intro-copy">앱에 등록된 공식 출처 제품 4종을 검색합니다. 전체 웹 검색이 아닙니다.</p><label className="cabinet-search"><input aria-label="제품명 검색" value={query} onChange={e => setQuery(e.target.value)} placeholder="제품명 또는 브랜드" /></label>{productCatalog.filter(p => !query.trim() || (p.name + " " + p.brand).toLowerCase().includes(query.trim().toLowerCase()) || p.matches(query.trim().toLowerCase())).map(p => <div className="scan-candidate" key={p.id}><h3>{p.name}</h3><a className="source-link" href={p.source} target="_blank" rel="noopener noreferrer">공식 정보</a><button className="camera-button" onClick={() => setSeed(makeScanDraft("",undefined,p))}>이 제품 선택</button></div>)}<button className="secondary-button" onClick={() => setStep("manual")}>직접 등록</button></>}
+    {seed ? <BottleEditor seed={seed} onSave={onSave} onCancel={() => setSeed(undefined)} /> : <><p className="intro-copy">앱에 등록된 공식 출처 제품 {productCatalog.length}종을 검색합니다. 전체 웹 검색이 아닙니다.</p><label className="cabinet-search"><input aria-label="제품명 검색" value={query} onChange={e => setQuery(e.target.value)} placeholder="제품명 또는 브랜드" /></label><label>주류 분류<select aria-label="검색 주류 분류" value={catalogCategory} onChange={e=>setCatalogCategory(e.target.value)}><option value="all">전체</option>{categories.filter(c=>productCatalog.some(p=>(p.category??"whisky")===c.value)).map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label>{searchCatalog(query,catalogCategory).length===0&&<p role="status">일치하는 제품이 없어요. 직접 등록해 주세요.</p>}{searchCatalog(query,catalogCategory).map(p => <div className="scan-candidate" key={p.id}><h3>{p.name}</h3><a className="source-link" href={p.source} target="_blank" rel="noopener noreferrer">공식 정보</a><button className="camera-button" onClick={() => setSeed(makeScanDraft("",undefined,p))}>이 제품 선택</button></div>)}<button className="secondary-button" onClick={() => setStep("manual")}>직접 등록</button></>}
     </main>;
   if (step === "manual") return <main className="page"><header className="topbar"><div><span className="eyebrow">YOUR OWN BOTTLE</span><h1>내 술 직접 등록</h1></div><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={() => leave(()=>setStep("camera"))}><ChevronLeft /></button></header><BottleEditor onSave={onSave} onCancel={() => setStep("camera")} /></main>;
   return <main className="page">
