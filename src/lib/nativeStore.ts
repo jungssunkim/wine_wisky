@@ -30,7 +30,7 @@ export async function restoreBlockedNativeSnapshot(next:StoredCabinet):Promise<v
   req.onsuccess=()=>{
    const old=req.result;
    // Only the damaged state may use this path; never overwrite valid data.
-   if(old!==undefined && validateSnapshot(old)){tx.abort();return;}
+   if(old===undefined || validateSnapshot(old)){tx.abort();return;}
    if(old!==undefined){
     const key="unreadable-"+crypto.randomUUID();
     store.put(old,key);
