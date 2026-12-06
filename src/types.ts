@@ -65,6 +65,7 @@ export interface Bottle {
   bestBefore?: string;
   pasteurization?: "pasteurized" | "unpasteurized";
   bottleImageUrl?: string;
+  originalBottleImageUrl?: string;
   priceIsUnknown?: boolean;
   entrySource?: "manual" | "demo";
   sourceLinks?: { title: string; url: string }[];

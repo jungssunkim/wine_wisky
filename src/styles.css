@@ -298,3 +298,5 @@ button:disabled { opacity: .55; cursor: wait; }
 .editor-fields input { min-width: 0; max-width: 100%; }
 
 .bottom-nav { grid-template-columns: 1fr 1fr 64px 1fr 1fr; }
+
+.cutout-comparison {display:grid;grid-template-columns:1fr 1fr;gap:10px}.cutout-comparison img {width:100%;height:160px;object-fit:contain;background:repeating-conic-gradient(#554b40 0% 25%,#302720 0% 50%) 0 0/16px 16px;border-radius:8px}.cutout-comparison button {grid-column:1/-1}

@@ -1,3 +1,4 @@
+import { createCutout } from "../lib/photoCutout";
 import { normalizeBarcode, validBarcode } from "../lib/barcode";
 import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { useConfirmLeave, useUnsavedChanges } from "../hooks/useUnsavedChanges";
@@ -37,6 +38,9 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   const [note, setNote] = useState(preset?.note ?? "");
   const [pairings, setPairings] = useState(preset?.pairings.join(", ") ?? "");
   const [photo, setPhoto] = useState(preset?.bottleImageUrl);
+  const [originalPhoto,setOriginalPhoto]=useState(preset?.originalBottleImageUrl);
+  const [cutout,setCutout]=useState<string>();
+  const [tolerance,setTolerance]=useState(45);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -58,11 +62,11 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     pairings: [...new Set(pairings.split(",").map(p => p.trim()).filter(Boolean))],
     shape: preset?.category === category ? preset.shape : appearance.shape,
     tone: preset?.category === category ? preset.tone : appearance.tone,
-    status: initial?.status ?? "owned", bottleImageUrl: photo, entrySource: "manual",
+    status: initial?.status ?? "owned", bottleImageUrl: photo, originalBottleImageUrl: originalPhoto, entrySource: "manual",
     sourceLinks: preset && name.trim() === preset.name && brand.trim() === preset.brand && category === preset.category ? preset.sourceLinks : undefined
   };
   const originalDraft = useRef(JSON.stringify(draft));
-  useUnsavedChanges(JSON.stringify(draft) !== originalDraft.current || busy);
+  useUnsavedChanges(JSON.stringify(draft) !== originalDraft.current || busy || !!cutout);
   const leave = useConfirmLeave();
   async function pickPhoto(source:"CAMERA"|"PHOTOS") {
     if(!isNativeAndroid()){(source==="CAMERA"?cameraRef:albumRef).current?.click();return;}
@@ -78,16 +82,17 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     setBusy(true); setError("");
     try {
       const result = await prepareBottlePhoto(file);
-      if (request.current === token) setPhoto(result);
+      if (request.current === token) {setPhoto(result);setOriginalPhoto(undefined);setCutout(undefined);}
     } catch (e) {
       if (request.current === token) setError(e instanceof Error ? e.message : "사진을 처리하지 못했어요.");
     } finally {
       if (request.current === token) setBusy(false);
     }
   }
+  async function previewCutout(){const source=originalPhoto??photo;if(!source||busy)return;const token=++request.current;setBusy(true);setError("");setCutout(undefined);try{const result=await createCutout(source,tolerance);if(token===request.current)setCutout(result);}catch(e){if(token===request.current)setError(e instanceof Error?e.message:"배경 제거에 실패했어요.");}finally{if(token===request.current)setBusy(false);}}
   return <form className="confirm-form bottle-editor" onSubmit={async e => {
     e.preventDefault();
-    if (busy || saveDisabled) return;
+    if (busy || saveDisabled || cutout) return;
     setError("");
     if (!name.trim()) { setError("제품명을 입력해 주세요."); return; }
     if ((!wish && !abv.trim()) || !Number.isFinite(draft.abv) || draft.abv < 0 || draft.abv > 100 ||
@@ -114,8 +119,9 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       <input hidden ref={albumRef} type="file" aria-label="술병 사진 파일" accept="image/jpeg,image/png,image/webp" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
       <button type="button" className="secondary-button" disabled={busy} onClick={() => void pickPhoto("CAMERA")}>사진 촬영</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={() => void pickPhoto("PHOTOS")}>사진 선택</button>
-      {photo && <button type="button" className="text-button" disabled={busy} onClick={() => { setPhoto(undefined); setError(""); }}>사진 제거</button>}
+      {photo && <button type="button" className="text-button" disabled={busy} onClick={() => { setPhoto(undefined);setOriginalPhoto(undefined);setCutout(undefined); setError(""); }}>사진 제거</button>}
     </div>
+    {photo&&<section className="detail-section"><h2>사진 배경 제거 (실험 기능)</h2><p className="intro-copy">단색 배경에서 효과적이에요. 투명한 술병이나 복잡한 배경은 잘못 지워질 수 있습니다. 결과 확인 후 적용하세요.</p><label>제거 강도 {tolerance}<input type="range" min="10" max="100" step="5" value={tolerance} disabled={busy} onChange={e=>{setTolerance(Number(e.target.value));setCutout(undefined);}}/></label><button type="button" className="secondary-button" disabled={busy} onClick={()=>void previewCutout()}>배경 제거 미리보기</button>{cutout&&<div className="cutout-comparison"><div><p>원본</p><img src={originalPhoto??photo} alt="배경 제거 전"/></div><div><p>제거 결과</p><img src={cutout} alt="배경 제거 후"/></div><button type="button" className="camera-button" onClick={()=>{setOriginalPhoto(originalPhoto??photo);setPhoto(cutout);setCutout(undefined);}}>제거 결과 적용</button><button type="button" className="secondary-button" onClick={()=>setCutout(undefined)}>미리보기 취소</button></div>}{originalPhoto&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>{setPhoto(originalPhoto);setOriginalPhoto(undefined);setCutout(undefined);}}>원본 사진 복원</button>}</section>}
     <p className="intro-copy" role="status">{busy ? "사진 크기를 줄이고 있어요…" : "사진은 이 브라우저에만 저장돼요. 라벨 읽기는 등록 메뉴의 사진으로 술 찾기를 이용해 주세요. JPG·PNG·WebP, 최대 10MB."}</p>
     {error && <p className="form-error" role="alert">{error}</p>}
     <label>제품 바코드<input inputMode="numeric" maxLength={20} value={barcode} onChange={e=>setBarcode(e.target.value)} placeholder="EAN / UPC / GTIN · 선택 입력" /></label>
@@ -146,7 +152,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     {category === "makgeolli" && <label>살균 여부<select value={pasteurization ?? ""} onChange={e => setPasteurization(e.target.value === "pasteurized" ? "pasteurized" : e.target.value === "unpasteurized" ? "unpasteurized" : undefined)}><option value="">미입력</option><option value="unpasteurized">생막걸리 (비살균)</option><option value="pasteurized">살균</option></select></label>}
     <label>술 설명<textarea rows={3} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} placeholder="라벨에 적힌 특징이나 기억할 정보를 남겨보세요." /></label>
     <label>페어링 음식<textarea rows={2} maxLength={1200} value={pairings} onChange={e => setPairings(e.target.value)} placeholder="치즈, 스테이크처럼 쉼표로 구분해 주세요." /></label>
-    <button className="camera-button" type="submit" disabled={busy || saveDisabled}>{initial ? "변경사항 저장" : "내 술장에 저장"}</button>
+    <button className="camera-button" type="submit" disabled={busy || saveDisabled || !!cutout}>{initial ? "변경사항 저장" : "내 술장에 저장"}</button>
     <button className="secondary-button" type="button" onClick={()=>leave(onCancel)}>취소</button>
   </form>;
 }

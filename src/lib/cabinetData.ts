@@ -24,6 +24,7 @@ export function isBottle(value: unknown): value is Bottle {
     && (b.rating === undefined || (typeof b.rating === "number" && Number.isFinite(b.rating) && b.rating >= 0 && b.rating <= 5))
     && (b.sourceLinks === undefined || (Array.isArray(b.sourceLinks) && b.sourceLinks.length <= 3 && b.sourceLinks.every(isSourceLink)))
     && (b.bottleImageUrl === undefined || isLocalPhoto(b.bottleImageUrl))
+    && (b.originalBottleImageUrl === undefined || (isLocalPhoto(b.originalBottleImageUrl) && isLocalPhoto(b.bottleImageUrl)))
     && (b.favorite === undefined || typeof b.favorite === "boolean")
     && (b.priceIsUnknown === undefined || typeof b.priceIsUnknown === "boolean")
     && (b.entrySource === undefined || b.entrySource === "manual" || b.entrySource === "demo")
@@ -55,7 +56,7 @@ function cleanBottle(b: Bottle): Bottle {
     status: b.status, note: b.note, pairings: [...b.pairings],
     shape: b.shape, tone: b.tone, rating: b.rating,
     finishedAt: b.finishedAt, tastingNote: b.tastingNote,
-    bottleImageUrl: b.bottleImageUrl, priceIsUnknown: b.priceIsUnknown, entrySource: b.entrySource,
+    bottleImageUrl: b.bottleImageUrl, originalBottleImageUrl: b.originalBottleImageUrl, priceIsUnknown: b.priceIsUnknown, entrySource: b.entrySource,
     purchaseDate: b.purchaseDate, purchasePlace: b.purchasePlace, ageYears: b.ageYears, vintage: b.vintage,
     openedAt: b.openedAt, remainingMl: b.remainingMl, quantity: b.quantity, favorite: b.favorite, barcode: b.barcode,
     tastings: b.tastings?.map(t => ({id:t.id,date:t.date,rating:t.rating,note:t.note,flavors:[...t.flavors],serving:t.serving})),
