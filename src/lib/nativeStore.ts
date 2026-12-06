@@ -50,7 +50,7 @@ export async function listPreservedNativeRecoveryKeys():Promise<string[]>{
  try{return await new Promise((resolve,reject)=>{
   const tx=db.transaction(STORE,"readonly");
   const req=tx.objectStore(STORE).getAllKeys();
-  tx.oncomplete=()=>resolve(req.result.filter((key):key is string=>typeof key==="string"&&key.startsWith("unreadable-")).sort());
+  tx.oncomplete=()=>resolve(req.result.filter((key):key is string=>typeof key==="string"&&/^unreadable-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)).sort());
   tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
  });}finally{db.close();}
 }
