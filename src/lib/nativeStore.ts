@@ -6,3 +6,14 @@ function openDB():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{con
 export function validateSnapshot(value:unknown):value is StoredCabinet{if(!value||typeof value!=="object")return false;const s=value as StoredCabinet;return s.version===1&&Array.isArray(s.bottles)&&s.bottles.length<=MAX_BACKUP_BOTTLES&&s.bottles.every(isImportable)&&new Set(s.bottles.map(b=>b.id)).size===s.bottles.length;}
 export async function readNativeSnapshot():Promise<StoredCabinet|undefined>{const db=await openDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,"readonly");const req=tx.objectStore(STORE).get("current");tx.oncomplete=()=>{if(req.result===undefined)resolve(undefined);else if(validateSnapshot(req.result))resolve(req.result);else reject(new Error("저장된 데이터가 올바르지 않습니다."));};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
 export async function writeNativeSnapshot(next:StoredCabinet,expected:StoredCabinet|undefined):Promise<void>{if(!validateSnapshot(next))throw new Error("저장할 데이터가 올바르지 않습니다.");const db=await openDB();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE,"readwrite");const store=tx.objectStore(STORE);const req=store.get("current");let conflict=false;req.onsuccess=()=>{if(JSON.stringify(req.result)!==JSON.stringify(expected)){conflict=true;tx.abort();return;}if(req.result!==undefined)store.put(req.result,"previous");store.put(next,"current");};tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(conflict?new Error("다른 화면에서 데이터가 변경됐습니다. 앱을 다시 실행해 주세요."):tx.error??new Error("저장 실패"));});}finally{db.close();}}
+
+/** Read-only recovery candidate. Never silently replace a corrupt current snapshot. */
+export async function readPreviousNativeSnapshot():Promise<StoredCabinet|undefined>{
+ const db=await openDB();
+ try{return await new Promise((resolve,reject)=>{
+  const tx=db.transaction(STORE,"readonly");
+  const req=tx.objectStore(STORE).get("previous");
+  tx.oncomplete=()=>{if(req.result===undefined)resolve(undefined);else if(validateSnapshot(req.result))resolve(req.result);else reject(new Error("이전 저장 데이터도 올바르지 않습니다."));};
+  tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+ });}finally{db.close();}
+}
