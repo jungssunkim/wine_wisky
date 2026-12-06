@@ -16,8 +16,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   const [category, setCategory] = useState<Bottle["category"]>(preset?.category ?? "whisky");
   const [country, setCountry] = useState(preset?.country ?? "");
   const [region, setRegion] = useState(preset?.region ?? "");
-  const [abv, setAbv] = useState(initial ? String(initial.abv) : seed && seed.abv > 0 ? String(seed.abv) : "");
-  const [volume, setVolume] = useState(initial ? String(initial.volumeMl) : seed ? (seed.volumeMl > 0 ? String(seed.volumeMl) : "") : "700");
+  const [abv, setAbv] = useState(initial && initial.status !== "wishlist" ? String(initial.abv) : seed && seed.abv > 0 ? String(seed.abv) : "");
+  const [volume, setVolume] = useState(initial && initial.status !== "wishlist" ? String(initial.volumeMl) : seed ? (seed.volumeMl > 0 ? String(seed.volumeMl) : "") : "700");
   const [price, setPrice] = useState(preset && !preset.priceIsUnknown ? String(preset.price) : "");
   const [purchaseDate, setPurchaseDate] = useState(preset?.purchaseDate ?? "");
   const [purchasePlace, setPurchasePlace] = useState(preset?.purchasePlace ?? "");
@@ -88,8 +88,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     if (busy || saveDisabled) return;
     setError("");
     if (!name.trim()) { setError("제품명을 입력해 주세요."); return; }
-    if (!abv.trim() || !Number.isFinite(draft.abv) || draft.abv < 0 || draft.abv > 100 ||
-        !volume.trim() || !Number.isInteger(draft.volumeMl) || draft.volumeMl < 1 || draft.volumeMl > 100000 ||
+    if ((!wish && !abv.trim()) || !Number.isFinite(draft.abv) || draft.abv < 0 || draft.abv > 100 ||
+        (!wish && !volume.trim()) || !Number.isInteger(draft.volumeMl) || draft.volumeMl < 1 || draft.volumeMl > 100000 ||
         !Number.isInteger(draft.price) || draft.price < 0 || draft.price > 1000000000) {
       setError("도수·용량·가격을 확인해 주세요."); return;
     }
@@ -97,7 +97,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     if (draft.pairings.length > 20 || draft.pairings.some(p => p.length > 60)) {
       setError("페어링 음식은 20개까지, 이름은 각각 60자 이내로 입력해 주세요."); return;
     }
-    if (!quantity.trim() || !Number.isInteger(draft.quantity) || Number(quantity)<0 || Number(quantity)>999 || (Number(quantity)===0 && draft.remainingMl!==undefined && draft.remainingMl>0)) {setError("보유 수량과 잔량을 확인해 주세요.");return;}
+    if ((!wish && !quantity.trim()) || !Number.isInteger(draft.quantity) || Number(quantity)<0 || Number(quantity)>999 || (Number(quantity)===0 && draft.remainingMl!==undefined && draft.remainingMl>0)) {setError("보유 수량과 잔량을 확인해 주세요.");return;}
+    if (!wish && initial?.status==="wishlist" && (!abv.trim() || !volume.trim() || Number(quantity)<1)) {setError("구매 완료 시 실제 도수·용량·보유 수량을 확인해 주세요.");return;}
     const finished = Number(quantity)===0 || (Number(quantity)===1 && draft.remainingMl===0);
     const normalized: Bottle = {...draft,status:wish?"wishlist":finished?"finished":"owned",quantity:wish?0:finished?0:Number(quantity),remainingMl:wish?undefined:finished?0:draft.remainingMl,finishedAt:!wish&&finished?(preset?.finishedAt ?? new Date().toLocaleDateString("sv-SE").replace(/-/g,".")):undefined};
     if (!await onSave({ ...normalized, id: initial?.id ?? crypto.randomUUID(), shortName: preset?.name === draft.name && preset.shortName.trim() ? preset.shortName : draft.name })) {
@@ -120,8 +121,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     <div className="editor-fields">
       <label>원산지<input maxLength={80} value={country} onChange={e => setCountry(e.target.value)} placeholder="예: 스코틀랜드" /></label>
       <label>지역<input maxLength={80} value={region} onChange={e => setRegion(e.target.value)} placeholder="예: 스페이사이드" /></label>
-      <label>도수 (%) *<input type="number" required min="0" max="100" step="0.1" value={abv} onChange={e => setAbv(e.target.value)} /></label>
-      <label>용량 (ml) *<input type="number" required min="1" max="100000" step="1" value={volume} onChange={e => setVolume(e.target.value)} /></label>
+      <label>도수 (%) *<input type="number" required={!wish} min="0" max="100" step="0.1" value={abv} onChange={e => setAbv(e.target.value)} /></label>
+      <label>용량 (ml) *<input type="number" required={!wish} min="1" max="100000" step="1" value={volume} onChange={e => setVolume(e.target.value)} /></label>
     </div>
     <label>구매 가격 (원)<input type="number" min="0" max="1000000000" step="1" value={price} onChange={e => setPrice(e.target.value)} placeholder="모르면 비워 두세요" /></label>
     <div className="editor-fields">
