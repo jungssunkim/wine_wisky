@@ -33,7 +33,8 @@ export async function restoreBlockedNativeSnapshot(next:StoredCabinet):Promise<v
    if(old===undefined || validateSnapshot(old)){tx.abort();return;}
    if(old!==undefined){
     const key="unreadable-"+crypto.randomUUID();
-    store.put(old,key);
+    // add() fails atomically on a UUID collision instead of overwriting an archived original.
+    store.add(old,key);
    }
    store.put(next,"current");
   };
