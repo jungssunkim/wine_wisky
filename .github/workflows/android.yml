@@ -29,6 +29,8 @@ jobs:
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Verify Android build retry policy
+        run: node qa/android-build-retry-check.cjs
       - name: Build Android APK
         run: bash scripts/build-android.sh
       - name: Verify APK signature
