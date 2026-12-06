@@ -1,3 +1,4 @@
+import { preserveLegacyRecovery } from "../lib/legacyRecovery";
 import { isNativeAndroid } from "../lib/nativeBridge";
 import { useState, useEffect, useRef } from "react";
 import { bottles as initialBottles } from "../data/mockBottles";
@@ -57,7 +58,7 @@ export function useCabinet() {
       }
       const raw = JSON.stringify({ version: 1, bottles: next });
       // Before replacing unreadable data, retain its exact bytes in a recovery slot.
-      if (snapshot.blocked && snapshot.raw !== null) localStorage.setItem(RECOVERY_KEY, snapshot.raw);
+      if (snapshot.blocked && snapshot.raw !== null) preserveLegacyRecovery(localStorage, RECOVERY_KEY, snapshot.raw);
       localStorage.setItem(STORAGE_KEY, raw);
       setSnapshot({ bottles: next, error: "", blocked: false, raw });
       return true;
