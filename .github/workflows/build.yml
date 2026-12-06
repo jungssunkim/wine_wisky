@@ -58,6 +58,7 @@ jobs:
           node qa/external-product-check.cjs
           node qa/catalog-check.cjs
           node qa/cutout-check.cjs
+          node qa/smart-pairing-check.cjs
 
       - name: Check production build under repository path
         run: node qa/production-check.cjs
