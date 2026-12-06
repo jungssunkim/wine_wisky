@@ -206,7 +206,7 @@ function CabinetApp() {
   const [cabinetView,setCabinetView]=useState<CabinetView>({query:"",order:"default",category:"all"});
   const [historyView,setHistoryView]=useState<HistoryView>({query:"",order:"default"});
   const [pairingView,setPairingView]=useState({food:"삼겹살",submitted:"삼겹살"});
-  const { loading,saving,bottles, storageError, storageBlocked, originalData, addBottle, updateBottle, deleteBottle, restoreBottles } = useCabinet();
+  const { loading,saving,bottles, recoveryBottles, storageError, storageBlocked, originalData, addBottle, updateBottle, deleteBottle, restoreBottles } = useCabinet();
   const [screen, setScreen] = useState<Screen>({ type: "tab", tab: "cabinet" });
   const activeTab = screen.type === "tab" ? screen.tab : screen.from;
   const openBottle = (bottle: Bottle) => setScreen({ type: "detail", bottle, from: activeTab });
@@ -226,7 +226,7 @@ function CabinetApp() {
           {screen.tab === "add" && <AddPage onSave={async bottle => { const saved = await addBottle(bottle); if (saved) setScreen({type: "tab", tab: "cabinet"}); return saved; }} />}
           {screen.tab === "pairing" && <PairingPage view={pairingView} onView={setPairingView} bottles={bottles} onBottle={openBottle} />}
           {screen.tab === "my" && <MyPage bottles={bottles} onAddWish={addBottle} onBottle={openBottle} onBackup={()=>setScreen({type:"tab",tab:"backup"})}/>}
-          {screen.tab === "backup" && <BackupPage bottles={bottles} blocked={storageBlocked} originalData={originalData} onRestore={restoreBottles} onBack={() => setScreen({type: "tab", tab: "cabinet"})} />}
+          {screen.tab === "backup" && <BackupPage bottles={bottles} blocked={storageBlocked} originalData={originalData} recoveryBottles={recoveryBottles} onRestore={restoreBottles} onBack={() => setScreen({type: "tab", tab: "cabinet"})} />}
           <BottomNav active={activeTab} onChange={(tab) => leave(()=>setScreen({ type: "tab", tab }))} />
         </>
       )}
