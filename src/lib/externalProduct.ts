@@ -14,8 +14,22 @@ export function parseExternalProduct(value:unknown,code:string):ExternalProduct|
 export async function lookupExternalProduct(code:string,signal:AbortSignal):Promise<ExternalProduct|undefined>{
  if(!validBarcode(code))throw new Error("바코드를 확인해 주세요.");
  const url="https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=code,product_name,brands,quantity";
- const response=await fetch(url,{signal,credentials:"omit",referrerPolicy:"no-referrer",headers:{Accept:"application/json"}});
+ const response=await fetch(url,{signal,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",headers:{Accept:"application/json"}});
  if(response.status===404)return;
  if(!response.ok)throw new Error("외부 검색 서버에 연결하지 못했어요. 직접 등록할 수 있습니다.");
- return parseExternalProduct(await response.json(),code);
+ const length=Number(response.headers.get("content-length"));
+ if(Number.isFinite(length)&&length>256*1024)throw new Error("외부 검색 결과가 너무 큽니다. 직접 등록해 주세요.");
+ const reader=response.body?.getReader();
+ if(!reader)return parseExternalProduct(await response.json(),code);
+ const chunks:Uint8Array[]=[];let size=0;
+ try{
+  while(true){const {done,value}=await reader.read();if(done)break;
+   size+=value.byteLength;
+   if(size>256*1024)throw new Error("외부 검색 결과가 너무 큽니다. 직접 등록해 주세요.");
+   chunks.push(value);
+  }
+ }finally{await reader.cancel().catch(()=>{});}
+ const bytes=new Uint8Array(size);let offset=0;
+ for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+ return parseExternalProduct(JSON.parse(new TextDecoder().decode(bytes)),code);
 }
