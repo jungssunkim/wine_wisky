@@ -57,12 +57,12 @@ export async function listPreservedNativeRecoveryKeys():Promise<string[]>{
 
 /** Read an archived damaged record for a manual export; never auto-restore it. */
 export async function readPreservedNativeRecoveryRecord(key:string):Promise<unknown>{
- if(!key.startsWith("unreadable-")||key.length<12)throw new Error("복구 원본 키가 올바르지 않습니다.");
+ if(!/^unreadable-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key))throw new Error("복구 원본 키가 올바르지 않습니다.");
  const db=await openDB();
  try{return await new Promise((resolve,reject)=>{
   const tx=db.transaction(STORE,"readonly");
   const req=tx.objectStore(STORE).get(key);
-  tx.oncomplete=()=>resolve(req.result);
+  tx.oncomplete=()=>req.result===undefined?reject(new Error("보관된 복구 원본을 찾을 수 없습니다.")):resolve(req.result);
   tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
  });}finally{db.close();}
 }
