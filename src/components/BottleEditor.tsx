@@ -17,7 +17,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   const [country, setCountry] = useState(preset?.country ?? "");
   const [region, setRegion] = useState(preset?.region ?? "");
   const [abv, setAbv] = useState(initial && initial.status !== "wishlist" ? String(initial.abv) : seed && seed.abv > 0 ? String(seed.abv) : "");
-  const [volume, setVolume] = useState(initial && initial.status !== "wishlist" ? String(initial.volumeMl) : seed ? (seed.volumeMl > 0 ? String(seed.volumeMl) : "") : "700");
+  const [volume, setVolume] = useState(initial?.status === "wishlist" ? "" : initial ? String(initial.volumeMl) : seed ? (seed.volumeMl > 0 ? String(seed.volumeMl) : "") : "700");
   const [price, setPrice] = useState(preset && !preset.priceIsUnknown ? String(preset.price) : "");
   const [purchaseDate, setPurchaseDate] = useState(preset?.purchaseDate ?? "");
   const [purchasePlace, setPurchasePlace] = useState(preset?.purchasePlace ?? "");
