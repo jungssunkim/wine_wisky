@@ -10,10 +10,22 @@ if [ ! -d android ]; then
 fi
 npx --no-install cap sync android
 # Keep user data on the device; the debug build has no cloud backend.
+# Maven Central can return HTTP 429 on fresh CI runners. Retry only that
+# transient failure, with increasing delays; fail immediately for real build errors.
 (cd android && chmod +x gradlew && for attempt in 1 2 3; do
-  if ./gradlew --no-daemon assembleDebug; then exit 0; fi
+  log_file="$(mktemp)"
+  if ./gradlew --no-daemon assembleDebug 2>&1 | tee "$log_file"; then
+    rm -f "$log_file"
+    exit 0
+  fi
+  if ! grep -Eq 'Received status code 429|Too Many Requests' "$log_file"; then
+    rm -f "$log_file"
+    exit 1
+  fi
+  rm -f "$log_file"
   if [ "$attempt" -eq 3 ]; then exit 1; fi
-  sleep $((attempt * 20))
+  echo "Gradle dependency server rate-limited this build; retrying after backoff (attempt $attempt/3)." >&2
+  sleep $((attempt * 60))
 done)
 mkdir -p artifacts
 cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/cabinet-debug.apk
