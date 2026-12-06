@@ -1,3 +1,4 @@
+import { ExpiryPanel } from "./components/ExpiryPanel";
 import { MyPage } from "./pages/MyPage";
 import { UnsavedChangesProvider, useConfirmLeave } from "./hooks/useUnsavedChanges";
 import { DeleteBottle } from "./components/DeleteBottle";
@@ -57,7 +58,7 @@ function Cabinet({ onBottle, bottles, onBackup, view, onView }: { onBottle: (bot
       <label className="cabinet-search"><Search size={18} /><input aria-label="술 검색" placeholder="술 이름, 브랜드, 원산지 검색" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <div className="filter-row" aria-label="술 종류">{[{value: "all", label: "전체"}, ...categories.filter(c => owned.some(b => b.category === c.value))].map(({value, label}) => <button key={value} aria-pressed={category === value} onClick={() => setCategory(value)}>{label}</button>)}</div>
       <SortControl value={order} onChange={setOrder} />
-      {owned.some(b => b.bestBefore && b.bestBefore <= new Date(Date.now()+7*86400000).toISOString().slice(0,10)) && <section className="detail-section"><h2>라벨 표시 기한 확인</h2>{owned.filter(b => b.bestBefore && b.bestBefore <= new Date(Date.now()+7*86400000).toISOString().slice(0,10)).map(b => <button key={b.id} className="text-button" onClick={() => onBottle(b)}>{b.shortName} · {b.bestBefore}</button>)}<p className="intro-copy">라벨 날짜를 확인해 주세요. 보관 상태나 안전성을 판단하는 알림은 아닙니다.</p></section>}
+      <ExpiryPanel bottles={bottles} onBottle={onBottle}/>
       <section className="cabinet-shell" aria-label="보유 술 선반">
         {!filtered.length && <p className="empty-state">조건에 맞는 술이 없어요.<br />다른 이름이나 종류로 찾아보세요.</p>}
         <div className="cabinet-top-glow" />
