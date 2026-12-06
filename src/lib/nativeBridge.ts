@@ -1,0 +1,26 @@
+type Plugin = {writeFile:(args:Record<string,unknown>)=>Promise<{uri:string}>;share:(args:Record<string,unknown>)=>Promise<unknown>};
+type Native = {getPlatform?:()=>string;Plugins?:{Filesystem?:Plugin;Share?:Plugin;Camera?:{getPhoto:(args:Record<string,unknown>)=>Promise<{webPath?:string;format?:string}>}}};
+function cap():Native|undefined {return (window as unknown as {Capacitor?:Native}).Capacitor;}
+export function isNativeAndroid(){return cap()?.getPlatform?.()==="android";}
+export async function shareBackup(filename:string,contents:string):Promise<boolean>{
+ if(!isNativeAndroid())return false;
+ const fs=cap()?.Plugins?.Filesystem;const share=cap()?.Plugins?.Share;
+ if(!fs||!share)throw new Error("안드로이드 파일 공유 모듈을 사용할 수 없어요.");
+ const saved=await fs.writeFile({path:filename,data:contents,directory:"CACHE",encoding:"utf8"});
+ await share.share({title:"술장 백업",files:[saved.uri],dialogTitle:"백업 파일 보관"});
+ return true;
+}
+
+export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefined>{
+ const camera=cap()?.Plugins?.Camera;
+ if(!camera)throw new Error("카메라 모듈을 사용할 수 없어요.");
+ try {
+ const photo=await camera.getPhoto({source,resultType:"uri",quality:85,width:1600,height:1600,correctOrientation:true,saveToGallery:false});
+ if(!photo.webPath)return undefined;
+ const response=await fetch(photo.webPath);
+ if(!response.ok)throw new Error("사진을 읽지 못했어요.");
+ const blob=await response.blob();
+ const mime=photo.format==="png"?"image/png":photo.format==="webp"?"image/webp":"image/jpeg";
+ return new File([blob],"bottle."+ (mime==="image/jpeg"?"jpg":mime.split("/")[1]),{type:mime});
+ }catch(e){if(e instanceof Error&&/cancel|cancelled|canceled/i.test(e.message))return undefined;throw e;}
+}

@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,6 +47,19 @@ jobs:
           npm run test:ocr
           npm run test:pairing
           npm run test:management
+          node qa/extended-check.cjs
+          node qa/stability-check.cjs
+          node qa/inventory-check.cjs
+          node qa/my-check.cjs
+          node qa/native-store-check.cjs
+          node qa/legacy-recovery-check.cjs
+          node qa/wishlist-check.cjs
+          node qa/barcode-check.cjs
+          node qa/external-product-check.cjs
+          node qa/catalog-check.cjs
+          node qa/cutout-check.cjs
+          node qa/smart-pairing-check.cjs
+          node qa/preferences-expiry-check.cjs
 
       - name: Check production build under repository path
         run: node qa/production-check.cjs
@@ -72,7 +85,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write

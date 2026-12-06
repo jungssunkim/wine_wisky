@@ -1,3 +1,6 @@
+import { ExpiryPanel } from "./components/ExpiryPanel";
+import { MyPage } from "./pages/MyPage";
+import { UnsavedChangesProvider, useConfirmLeave } from "./hooks/useUnsavedChanges";
 import { DeleteBottle } from "./components/DeleteBottle";
 import { SortControl } from "./components/SortControl";
 import { matchesBottle, sortBottles, type SortOrder } from "./lib/collection";
@@ -10,13 +13,13 @@ import { AddPage } from "./pages/AddPage";
 import { useState } from "react";
 import {
   Camera, ChevronLeft, ChevronRight, GlassWater, History, Home,
-  Search, Sparkles, UtensilsCrossed, Wine
+  Search, Sparkles, UtensilsCrossed, Wine, UserRound
 } from "lucide-react";
 import { useCabinet } from "./hooks/useCabinet";
 import { BottleJournal } from "./components/BottleJournal";
 import type { Bottle } from "./types";
 
-type Tab = "cabinet" | "history" | "add" | "pairing" | "backup";
+type Tab = "cabinet" | "history" | "add" | "pairing" | "backup" | "my";
 type Screen = { type: "tab"; tab: Tab } | { type: "detail"; bottle: Bottle; from: Tab };
 
 export function Header({ title, eyebrow, onBack }: { title: string; eyebrow?: string; onBack?: () => void }) {
@@ -33,10 +36,13 @@ export function Header({ title, eyebrow, onBack }: { title: string; eyebrow?: st
   );
 }
 
-function Cabinet({ onBottle, bottles, onBackup }: { onBottle: (bottle: Bottle) => void; bottles: Bottle[]; onBackup: () => void }) {
-  const [query, setQuery] = useState("");
-  const [order, setOrder] = useState<SortOrder>("default");
-  const [category, setCategory] = useState("all");
+type CabinetView = {query:string;order:SortOrder;category:string};
+type HistoryView = {query:string;order:SortOrder};
+function Cabinet({ onBottle, bottles, onBackup, view, onView }: { onBottle: (bottle: Bottle) => void; bottles: Bottle[]; onBackup: () => void; view:CabinetView;onView:(v:CabinetView)=>void }) {
+  const {query,order,category}=view;
+  const setQuery=(query:string)=>onView({...view,query});
+  const setOrder=(order:SortOrder)=>onView({...view,order});
+  const setCategory=(category:string)=>onView({...view,category});
   const owned = bottles.filter((b) => b.status === "owned");
   const filtered = sortBottles(owned.filter(b => (category === "all" || b.category === category) && matchesBottle(b, query)), order);
   const shelves = Array.from({length: Math.ceil(filtered.length / 3)}, (_, i) => filtered.slice(i * 3, i * 3 + 3));
@@ -46,12 +52,13 @@ function Cabinet({ onBottle, bottles, onBackup }: { onBottle: (bottle: Bottle) =
       <Header title="나의 술장" eyebrow="PRIVATE COLLECTION" />
       <div className="cabinet-save-row"><p className="local-save-note">이 브라우저에 저장됩니다</p><button className="text-button" onClick={onBackup}>백업·복원</button></div>
       <section className="collection-summary">
-        <div><span>현재 보유</span><strong>{owned.length}병의 컬렉션</strong></div>
+        <div><span>현재 보유</span><strong>{owned.reduce((sum,b)=>sum+(b.quantity??1),0)}병의 컬렉션</strong></div>
         <div className="summary-badge"><Sparkles size={16} /> 취향을 담은 선반</div>
       </section>
       <label className="cabinet-search"><Search size={18} /><input aria-label="술 검색" placeholder="술 이름, 브랜드, 원산지 검색" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <div className="filter-row" aria-label="술 종류">{[{value: "all", label: "전체"}, ...categories.filter(c => owned.some(b => b.category === c.value))].map(({value, label}) => <button key={value} aria-pressed={category === value} onClick={() => setCategory(value)}>{label}</button>)}</div>
       <SortControl value={order} onChange={setOrder} />
+      <ExpiryPanel bottles={bottles} onBottle={onBottle}/>
       <section className="cabinet-shell" aria-label="보유 술 선반">
         {!filtered.length && <p className="empty-state">조건에 맞는 술이 없어요.<br />다른 이름이나 종류로 찾아보세요.</p>}
         <div className="cabinet-top-glow" />
@@ -84,9 +91,10 @@ function Cabinet({ onBottle, bottles, onBackup }: { onBottle: (bottle: Bottle) =
   );
 }
 
-function HistoryPage({ onBottle, bottles }: { onBottle: (bottle: Bottle) => void; bottles: Bottle[] }) {
-  const [query, setQuery] = useState("");
-  const [order, setOrder] = useState<SortOrder>("default");
+function HistoryPage({ onBottle, bottles,view,onView }: { onBottle: (bottle: Bottle) => void; bottles: Bottle[];view:HistoryView;onView:(v:HistoryView)=>void }) {
+  const {query,order}=view;
+  const setQuery=(query:string)=>onView({...view,query});
+  const setOrder=(order:SortOrder)=>onView({...view,order});
   const allFinished = bottles.filter(b => b.status === "finished");
   const finished = sortBottles(allFinished.filter(b => matchesBottle(b, query)), order);
   return (
@@ -113,13 +121,14 @@ function HistoryPage({ onBottle, bottles }: { onBottle: (bottle: Bottle) => void
   );
 }
 
-function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; onBack: () => void; onUpdate: (bottle: Bottle) => boolean; onDelete: () => boolean }) {
+function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; onBack: () => void; onUpdate: (bottle: Bottle) => Promise<boolean>; onDelete: () => Promise<boolean> }) {
   const [editing, setEditing] = useState(false);
-  if (editing) return <main className="page"><Header title="술 정보 수정" eyebrow="EDIT BOTTLE" onBack={() => setEditing(false)} /><BottleEditor initial={bottle} onCancel={() => setEditing(false)} onSave={updated => { const saved = onUpdate(updated); if (saved) setEditing(false); return saved; }} /></main>;
+  const leave=useConfirmLeave();
+  if (editing) return <main className="page"><Header title="술 정보 수정" eyebrow="EDIT BOTTLE" onBack={() => leave(()=>setEditing(false))} /><BottleEditor initial={bottle} onCancel={() => setEditing(false)} onSave={async updated => { const saved = await onUpdate(updated); if (saved) setEditing(false); return saved; }} /></main>;
   return (
     <main className="page detail-page">
       <Header title="한 병의 이야기" eyebrow={bottle.category.toUpperCase()} onBack={onBack} />
-      <button className="text-button edit-bottle-button" onClick={() => setEditing(true)}>술 정보 수정</button>
+      <button className="text-button edit-bottle-button" onClick={() => leave(()=>setEditing(true))}>술 정보 수정</button>
       <section className="detail-hero">
         <div className="detail-bottle-stage"><BottleFigure bottle={bottle} empty={bottle.status === "finished"} /></div>
         <div className="detail-headline">
@@ -127,7 +136,7 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
           <p className="bottle-status">{bottle.status === "finished" ? `완병 · ${bottle.finishedAt}` : "보유 중"}</p>
           <h2>{bottle.name}</h2>
           <div className="detail-tags">
-            <span>{bottle.country || "원산지 미입력"}</span><span>{bottle.region ?? bottle.category}</span><span>{bottle.abv}%</span>
+            <span>{bottle.country || "원산지 미입력"}</span><span>{bottle.region ?? categories.find(c => c.value === bottle.category)?.label ?? bottle.category}</span><span>{bottle.abv}%</span>
           </div>
         </div>
       </section>
@@ -135,6 +144,7 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
         <span className="eyebrow">PROFILE</span>
         <p className="detail-note">{bottle.note}</p>
         <div className="stat-grid">
+          <div><span>보유 수량</span><strong>{bottle.status==="finished"?0:bottle.quantity??1}병</strong></div>
           <div><span>용량</span><strong>{bottle.volumeMl} ml</strong></div>
           <div><span>도수</span><strong>{bottle.abv}%</strong></div>
           <div><span>{bottle.entrySource === "manual" ? "구매 가격" : "예시 구매 가격"}</span><strong>{bottle.priceIsUnknown ? "미입력" : "₩" + bottle.price.toLocaleString()}</strong></div>
@@ -154,8 +164,23 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
           <div><dt>빈티지</dt><dd>{bottle.vintage ?? "미입력"}</dd></div>
         </dl>
       </section>
+      {(bottle.style || bottle.ingredients || bottle.storageMethod || bottle.bestBefore || bottle.pasteurization) && <section className="detail-section">
+        <span className="eyebrow">주류별 정보</span>
+        <dl className="purchase-details">
+          {bottle.style && <div><dt>세부 스타일</dt><dd>{bottle.style}</dd></div>}
+          {bottle.ingredients && <div><dt>{bottle.category === "wine" ? "포도 품종" : "원재료"}</dt><dd>{bottle.ingredients}</dd></div>}
+          {bottle.storageMethod && <div><dt>보관 방법</dt><dd>{bottle.storageMethod}</dd></div>}
+          {bottle.bestBefore && <div><dt>라벨 표시 기한</dt><dd>{bottle.bestBefore}</dd></div>}
+          {bottle.pasteurization && <div><dt>살균 여부</dt><dd>{bottle.pasteurization === "pasteurized" ? "살균" : "비살균"}</dd></div>}
+        </dl>
+      </section>}
+      {(bottle.openedAt || bottle.remainingMl !== undefined) && <section className="detail-section"><span className="eyebrow">개봉 및 잔량</span><dl className="purchase-details"><div><dt>개봉일</dt><dd>{bottle.openedAt ?? "미입력"}</dd></div><div><dt>남은 용량</dt><dd>{bottle.remainingMl === undefined ? "미입력" : bottle.remainingMl + " ml / " + bottle.volumeMl + " ml"}</dd></div></dl></section>}
+      <button className="secondary-button" onClick={()=>onUpdate({...bottle,favorite:!bottle.favorite})}>{bottle.favorite?"즐겨찾기 해제":"즐겨찾기 추가"}</button>
+      {bottle.status==="wishlist" && <p className="intro-copy">구매 예정 항목입니다. 도수·용량은 등록용 기본값일 수 있으니 구매 시 실제 라벨을 확인하세요.</p>}
+      {bottle.barcode&&<section className="detail-section"><h2>제품 바코드</h2><p>{bottle.barcode}</p></section>}
       <DeleteBottle name={bottle.name} onDelete={onDelete} />
-      <BottleJournal key={bottle.id} bottle={bottle} onUpdate={onUpdate} />
+      {bottle.status !== "wishlist" && <BottleJournal key={bottle.id} bottle={bottle} onUpdate={onUpdate} />}
+      {bottle.status === "wishlist" && <button className="camera-button" onClick={()=>setEditing(true)}>구매 등록 · 정보 확인</button>}
       <section className="detail-section source-preview">
         <span className="eyebrow">PRODUCT SOURCES</span>
         {bottle.sourceLinks?.map(link => <a className="source-link" key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.title} ↗</a>)}
@@ -172,30 +197,39 @@ function BottomNav({ active, onChange }: { active: Tab; onChange: (tab: Tab) => 
       <button className={active === "history" ? "active" : ""} onClick={() => onChange("history")}><History size={20} /><span>기록</span></button>
       <button className={"nav-add " + (active === "add" ? "active" : "")} onClick={() => onChange("add")} aria-label="술 추가"><Camera size={23} /></button>
       <button className={active === "pairing" ? "active" : ""} onClick={() => onChange("pairing")}><UtensilsCrossed size={20} /><span>페어링</span></button>
+      <button className={active==="my"?"active":""} onClick={()=>onChange("my")}><UserRound size={20}/><span>MY</span></button>
     </nav>
   );
 }
 
-export default function App() {
-  const { bottles, storageError, storageBlocked, originalData, addBottle, updateBottle, deleteBottle, restoreBottles } = useCabinet();
+export default function App() { return <UnsavedChangesProvider><CabinetApp /></UnsavedChangesProvider>; }
+function CabinetApp() {
+  const leave=useConfirmLeave();
+  const [cabinetView,setCabinetView]=useState<CabinetView>({query:"",order:"default",category:"all"});
+  const [historyView,setHistoryView]=useState<HistoryView>({query:"",order:"default"});
+  const [pairingView,setPairingView]=useState({food:"삼겹살",submitted:"삼겹살"});
+  const { loading,saving,bottles, recoveryBottles, storageError, storageBlocked, originalData, addBottle, updateBottle, deleteBottle, restoreBottles } = useCabinet();
   const [screen, setScreen] = useState<Screen>({ type: "tab", tab: "cabinet" });
   const activeTab = screen.type === "tab" ? screen.tab : screen.from;
   const openBottle = (bottle: Bottle) => setScreen({ type: "detail", bottle, from: activeTab });
 
+  if(loading)return <main className="page"><p role="status">술장 데이터를 확인하고 있어요…</p></main>;
   return (
-    <div className="app-shell">
+    <div className="app-shell" aria-busy={saving}>
+      {saving&&<div role="status" style={{position:"fixed",inset:0,zIndex:999,background:"#100d0bd9",display:"grid",placeItems:"center",color:"#f4e3ca"}}>안전하게 저장 중…</div>}
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
       {storageError && <p className="storage-alert" role="alert">{storageError}</p>}
       {screen.type === "detail" ? (
-        <DetailPage onDelete={() => { const saved = deleteBottle(screen.bottle.id); if (saved) setScreen({type: "tab", tab: screen.from}); return saved; }} bottle={bottles.find(b => b.id === screen.bottle.id) ?? screen.bottle} onUpdate={updateBottle} onBack={() => setScreen({ type: "tab", tab: screen.from })} />
+        <DetailPage onDelete={async () => { const saved = await deleteBottle(screen.bottle.id); if (saved) setScreen({type: "tab", tab: screen.from}); return saved; }} bottle={bottles.find(b => b.id === screen.bottle.id) ?? screen.bottle} onUpdate={updateBottle} onBack={() => leave(()=>setScreen({ type: "tab", tab: screen.from }))} />
       ) : (
         <>
-          {screen.tab === "cabinet" && <Cabinet bottles={bottles} onBottle={openBottle} onBackup={() => setScreen({type: "tab", tab: "backup"})} />}
-          {screen.tab === "history" && <HistoryPage bottles={bottles} onBottle={openBottle} />}
-          {screen.tab === "add" && <AddPage onSave={bottle => { const saved = addBottle(bottle); if (saved) setScreen({type: "tab", tab: "cabinet"}); return saved; }} />}
-          {screen.tab === "pairing" && <PairingPage bottles={bottles} onBottle={openBottle} />}
-          {screen.tab === "backup" && <BackupPage bottles={bottles} blocked={storageBlocked} originalData={originalData} onRestore={restoreBottles} onBack={() => setScreen({type: "tab", tab: "cabinet"})} />}
-          <BottomNav active={activeTab} onChange={(tab) => setScreen({ type: "tab", tab })} />
+          {screen.tab === "cabinet" && <Cabinet view={cabinetView} onView={setCabinetView} bottles={bottles} onBottle={openBottle} onBackup={() => setScreen({type: "tab", tab: "backup"})} />}
+          {screen.tab === "history" && <HistoryPage view={historyView} onView={setHistoryView} bottles={bottles} onBottle={openBottle} />}
+          {screen.tab === "add" && <AddPage bottles={bottles} onSave={async bottle => { const saved = await addBottle(bottle); if (saved) setScreen({type: "tab", tab: "cabinet"}); return saved; }} />}
+          {screen.tab === "pairing" && <PairingPage view={pairingView} onView={setPairingView} bottles={bottles} onBottle={openBottle} />}
+          {screen.tab === "my" && <MyPage bottles={bottles} onAddWish={addBottle} onBottle={openBottle} onBackup={()=>setScreen({type:"tab",tab:"backup"})}/>}
+          {screen.tab === "backup" && <BackupPage bottles={bottles} blocked={storageBlocked} originalData={originalData} recoveryBottles={recoveryBottles} onRestore={restoreBottles} onBack={() => setScreen({type: "tab", tab: "cabinet"})} />}
+          <BottomNav active={activeTab} onChange={(tab) => leave(()=>setScreen({ type: "tab", tab }))} />
         </>
       )}
     </div>

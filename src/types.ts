@@ -1,4 +1,4 @@
-export type BottleStatus = "owned" | "finished";
+export type BottleStatus = "owned" | "finished" | "wishlist";
 
 export type BottleCategory =
   | "whisky"
@@ -10,7 +10,25 @@ export type BottleCategory =
   | "gin"
   | "rum"
   | "tequila"
+  | "makgeolli"
+  | "yakju"
+  | "cheongju"
+  | "soju"
+  | "shochu"
+  | "vodka"
+  | "liqueur"
+  | "fruitwine"
+  | "huangjiu"
   | "other";
+
+export interface TastingEntry {
+  id: string;
+  date: string;
+  rating?: number;
+  note: string;
+  flavors: string[];
+  serving?: string;
+}
 
 export interface Bottle {
   id: string;
@@ -35,7 +53,19 @@ export interface Bottle {
   ageYears?: number;
   vintage?: number;
   tastingNote?: string;
+  style?: string;
+  openedAt?: string;
+  remainingMl?: number;
+  quantity?: number;
+  favorite?: boolean;
+  barcode?: string;
+  tastings?: TastingEntry[];
+  ingredients?: string;
+  storageMethod?: string;
+  bestBefore?: string;
+  pasteurization?: "pasteurized" | "unpasteurized";
   bottleImageUrl?: string;
+  originalBottleImageUrl?: string;
   priceIsUnknown?: boolean;
   entrySource?: "manual" | "demo";
   sourceLinks?: { title: string; url: string }[];
