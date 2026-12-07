@@ -21,8 +21,27 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  if(!response.ok)throw new Error("사진을 읽지 못했어요.");
  const reportedSize=Number(response.headers.get("content-length"));
  if(Number.isFinite(reportedSize)&&reportedSize>10*1024*1024)throw new Error("10MB 이하의 사진을 선택해 주세요.");
- const blob=await response.blob();
- if(!blob.size||blob.size>10*1024*1024)throw new Error("10MB 이하의 사진을 선택해 주세요.");
+ // Stream with a hard cap: a missing/incorrect Content-Length must not
+ // force the WebView to buffer an arbitrarily large camera response.
+ const limit=10*1024*1024;
+ let blob:Blob;
+ if(response.body){
+  const reader=response.body.getReader();
+  const chunks:Uint8Array[]=[];
+  let size=0;
+  try{
+   while(true){
+    const {done,value}=await reader.read();
+    if(done)break;
+    size+=value.byteLength;
+    if(size>limit)throw new Error("10MB 이하의 사진을 선택해 주세요.");
+    chunks.push(value);
+   }
+  }catch(e){await reader.cancel().catch(()=>{});throw e;}
+  finally{reader.releaseLock();}
+  blob=new Blob(chunks);
+ }else blob=await response.blob();
+ if(!blob.size||blob.size>limit)throw new Error("10MB 이하의 사진을 선택해 주세요.");
  const mime=photo.format==="png"?"image/png":photo.format==="webp"?"image/webp":"image/jpeg";
  return new File([blob],"bottle."+ (mime==="image/jpeg"?"jpg":mime.split("/")[1]),{type:mime});
  }catch(e){if(e instanceof Error&&/cancel|cancelled|canceled/i.test(e.message))return undefined;throw e;}
