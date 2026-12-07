@@ -28,6 +28,14 @@ const assert = require("node:assert/strict");
       return { previousValid: saved?.bottles[0]?.id === bottles[0].id, currentMissing: missing === undefined };
     });
     assert.deepEqual(result, { previousValid: true, currentMissing: true });
+    await page.addInitScript(() => { window.Capacitor = { getPlatform: () => "android" }; });
+    await page.reload();
+    await page.getByText("현재 저장본이 없어 자동 초기화를 중단했습니다.", { exact: false }).waitFor({ timeout: 10000 });
+    const after = await page.evaluate(async () => {
+      const s = await import("/src/lib/nativeStore.ts");
+      return { currentMissing: (await s.readNativeSnapshot()) === undefined, previousValid: (await s.readPreviousNativeSnapshot())?.bottles.length === 1 };
+    });
+    assert.deepEqual(after, { currentMissing: true, previousValid: true });
     const fs = require("node:fs");
     const source = fs.readFileSync("src/hooks/useCabinet.ts", "utf8");
     assert.match(source, /if\(!data\)\{const previous=await readPreviousNativeSnapshot\(\);if\(previous\)throw new Error\(/);
