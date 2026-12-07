@@ -35,9 +35,12 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     let cancelled = false, reads = 0;
     window.fetch = async () => new Response(new ReadableStream({
       pull(controller) {
-        reads++;
-        controller.enqueue(new Uint8Array(6 * 1024 * 1024));
-        if (reads > 2) controller.error(new Error("Unexpected extra read"));
+        // The browser may prefetch another pull before cancellation propagates.
+        // Keep the stream pending rather than erroring on that extra pull.
+        if (reads < 2) {
+          reads++;
+          controller.enqueue(new Uint8Array(6 * 1024 * 1024));
+        }
       },
       cancel() { cancelled = true; }
     }));
