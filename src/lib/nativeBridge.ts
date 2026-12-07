@@ -34,7 +34,7 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  if(responseType&&!["image/jpeg","image/png","image/webp"].includes(responseType))throw new Error("사진 파일 형식이 올바르지 않습니다.");
  const lengthHeader=response.headers.get("content-length");
  const reportedSize=lengthHeader===null?undefined:Number(lengthHeader);
- if(lengthHeader!==null&&(!Number.isSafeInteger(reportedSize)||reportedSize<0))throw new Error("사진 크기 정보가 올바르지 않습니다.");
+ if(lengthHeader!==null&&(!Number.isSafeInteger(reportedSize)||Number(reportedSize)<0))throw new Error("사진 크기 정보가 올바르지 않습니다.");
  if(Number.isFinite(reportedSize)&&reportedSize>10*1024*1024)throw new Error("10MB 이하의 사진을 선택해 주세요.");
  // Stream with a hard cap: a missing/incorrect Content-Length must not
  // force the WebView to buffer an arbitrarily large camera response.
