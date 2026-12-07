@@ -51,6 +51,7 @@ jobs:
           node qa/stability-check.cjs
           node qa/inventory-check.cjs
           node qa/my-check.cjs
+          node qa/backup-restore-guard-check.cjs
           node qa/native-store-check.cjs
           node qa/legacy-recovery-check.cjs
           node qa/wishlist-check.cjs
