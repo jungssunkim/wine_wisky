@@ -42,6 +42,14 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     let actualRejected = false;
     try { await nativePhoto("CAMERA"); } catch (e) { actualRejected = /10MB/.test(String(e)); }
     payload = new Uint8Array([1,2,3]);
+    photoFormat = "PNG"; responseType = "image/png";
+    const uppercase = await nativePhoto("PHOTOS");
+    photoFormat = undefined; responseType = "image/webp";
+    const inferred = await nativePhoto("PHOTOS");
+    responseType = null;
+    let unknownRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { unknownRejected = /형식을 확인/.test(String(e)); }
+    photoFormat = "jpeg"; responseType = "image/jpeg";
     const small = await nativePhoto("PHOTOS");
     payload = new Uint8Array([]);
     let emptyRejected = false;
@@ -60,10 +68,10 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     }));
     let streamedRejected = false;
     try { await nativePhoto("CAMERA"); } catch (e) { streamedRejected = /10MB/.test(String(e)); }
-    return { unsupportedRejected, htmlRejected, headerRejected, mismatchRejected, actualRejected, smallAccepted: small?.size === 3 && small?.type === "image/jpeg", emptyRejected, streamedRejected, cancelled, stoppedEarly: reads === 2 };
+    return { unsupportedRejected, htmlRejected, headerRejected, mismatchRejected, actualRejected, smallAccepted: small?.size === 3 && small?.type === "image/jpeg", uppercaseAccepted: uppercase?.type === "image/png", inferredAccepted: inferred?.type === "image/webp", unknownRejected, emptyRejected, streamedRejected, cancelled, stoppedEarly: reads === 2 };
    } finally { window.fetch = originalFetch; window.Capacitor = originalCap; }
   });
-  assert.deepEqual(result, { unsupportedRejected: true, htmlRejected: true, headerRejected: true, mismatchRejected: true, actualRejected: true, smallAccepted: true, emptyRejected: true, streamedRejected: true, cancelled: true, stoppedEarly: true });
+  assert.deepEqual(result, { unsupportedRejected: true, htmlRejected: true, headerRejected: true, mismatchRejected: true, actualRejected: true, smallAccepted: true, uppercaseAccepted: true, inferredAccepted: true, unknownRejected: true, emptyRejected: true, streamedRejected: true, cancelled: true, stoppedEarly: true });
   console.log("native photo size limits PASS");
  } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
