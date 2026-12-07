@@ -1,3 +1,4 @@
+import { parseBackup } from "./cabinetData";
 type Plugin = {writeFile:(args:Record<string,unknown>)=>Promise<{uri:string}>;share:(args:Record<string,unknown>)=>Promise<unknown>};
 type Native = {getPlatform?:()=>string;Plugins?:{Filesystem?:Plugin;Share?:Plugin;Camera?:{getPhoto:(args:Record<string,unknown>)=>Promise<{webPath?:string;format?:string}>}}};
 function cap():Native|undefined {return (window as unknown as {Capacitor?:Native}).Capacitor;}
@@ -8,7 +9,7 @@ export async function shareBackup(filename:string,contents:string):Promise<boole
  if(!/^[a-zA-Z0-9가-힣._-]{1,120}\.json$/.test(filename)||filename.startsWith("."))throw new Error("백업 파일 이름이 올바르지 않습니다.");
  if(new Blob([contents]).size>10*1024*1024)throw new Error("10MB 이하의 백업 파일만 공유할 수 있어요.");
  // Do not present truncated or malformed JSON as a successful backup export.
- try{JSON.parse(contents);}catch{throw new Error("백업 내용이 올바른 JSON 파일이 아닙니다.");}
+ try{parseBackup(contents);}catch{throw new Error("공유할 술장 백업의 형식이나 데이터가 올바르지 않습니다.");}
  const fs=cap()?.Plugins?.Filesystem;const share=cap()?.Plugins?.Share;
  if(!fs||!share)throw new Error("안드로이드 파일 공유 모듈을 사용할 수 없어요.");
  const saved=await fs.writeFile({path:filename,data:contents,directory:"CACHE",encoding:"utf8"});
