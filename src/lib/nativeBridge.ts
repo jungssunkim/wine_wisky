@@ -19,7 +19,10 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  if(!photo.webPath)return undefined;
  const response=await fetch(photo.webPath);
  if(!response.ok)throw new Error("사진을 읽지 못했어요.");
+ const reportedSize=Number(response.headers.get("content-length"));
+ if(Number.isFinite(reportedSize)&&reportedSize>10*1024*1024)throw new Error("10MB 이하의 사진을 선택해 주세요.");
  const blob=await response.blob();
+ if(!blob.size||blob.size>10*1024*1024)throw new Error("10MB 이하의 사진을 선택해 주세요.");
  const mime=photo.format==="png"?"image/png":photo.format==="webp"?"image/webp":"image/jpeg";
  return new File([blob],"bottle."+ (mime==="image/jpeg"?"jpg":mime.split("/")[1]),{type:mime});
  }catch(e){if(e instanceof Error&&/cancel|cancelled|canceled/i.test(e.message))return undefined;throw e;}
