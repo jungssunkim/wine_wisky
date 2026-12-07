@@ -33,15 +33,23 @@ const assert = require("node:assert/strict");
     window.Capacitor.Plugins.Filesystem.writeFile = async args => { writes.push(args); return {}; };
     try { await shareBackup("backup.json", validBackup); } catch { missingUriRejected = true; }
     const noShareWithoutUri = shares.length === 0;
+    let unsafeUriRejected = true;
+    for (const uri of ["https://example.com/backup.json", "javascript:alert(1)", "file:///cache/backup.json\nhttps://example.com"]) {
+     window.Capacitor.Plugins.Filesystem.writeFile = async args => { writes.push(args); return {uri}; };
+     try { await shareBackup("backup.json", validBackup); unsafeUriRejected = false; } catch {}
+    }
+    const noShareWithUnsafeUri = shares.length === 0;
+    window.Capacitor.Plugins.Filesystem.writeFile = async args => { writes.push(args); return { uri: "content://app.provider/backup.json" }; };
+    const contentUriValid = await shareBackup("backup.json", validBackup);
     window.Capacitor.Plugins.Filesystem.writeFile = async args => { writes.push(args); return { uri: "file:///cache/backup.json" }; };
     writes.length = 0;
     const valid = await shareBackup("술장-2026-12-07.json", validBackup);
-    return { scalarRejected, foreignRejected, invalidBottleRejected, noWritesOnBadSchema, missingUriRejected, noShareWithoutUri, traversalRejected, hiddenRejected, oversizeRejected, wrongExtensionRejected, malformedRejected, emptyRejected, noWritesOnInvalid, valid,
+    return { scalarRejected, foreignRejected, invalidBottleRejected, noWritesOnBadSchema, missingUriRejected, noShareWithoutUri, unsafeUriRejected, noShareWithUnsafeUri, contentUriValid, traversalRejected, hiddenRejected, oversizeRejected, wrongExtensionRejected, malformedRejected, emptyRejected, noWritesOnInvalid, valid,
       writes: writes.length, shares: shares.length, cache: writes[0]?.directory === "CACHE" };
    } finally { window.Capacitor = original; }
   });
-  assert.deepEqual(result, { scalarRejected: true, foreignRejected: true, invalidBottleRejected: true, noWritesOnBadSchema: true, missingUriRejected: true, noShareWithoutUri: true, traversalRejected: true, hiddenRejected: true, oversizeRejected: true, wrongExtensionRejected: true, malformedRejected: true, emptyRejected: true,
-   noWritesOnInvalid: true, valid: true, writes: 1, shares: 1, cache: true });
-  console.log("native backup share path and size guards PASS");
+  assert.deepEqual(result, { scalarRejected: true, foreignRejected: true, invalidBottleRejected: true, noWritesOnBadSchema: true, missingUriRejected: true, noShareWithoutUri: true, unsafeUriRejected: true, noShareWithUnsafeUri: true, contentUriValid: true, traversalRejected: true, hiddenRejected: true, oversizeRejected: true, wrongExtensionRejected: true, malformedRejected: true, emptyRejected: true,
+   noWritesOnInvalid: true, valid: true, writes: 1, shares: 2, cache: true });
+  console.log("native backup share URI and schema guards PASS");
  } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
