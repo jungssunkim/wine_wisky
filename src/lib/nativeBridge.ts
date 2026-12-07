@@ -13,7 +13,8 @@ export async function shareBackup(filename:string,contents:string):Promise<boole
  const fs=cap()?.Plugins?.Filesystem;const share=cap()?.Plugins?.Share;
  if(!fs||!share)throw new Error("안드로이드 파일 공유 모듈을 사용할 수 없어요.");
  const saved=await fs.writeFile({path:filename,data:contents,directory:"CACHE",encoding:"utf8"});
- if(typeof saved?.uri!=="string"||!saved.uri.trim())throw new Error("백업 파일 경로를 확인하지 못했어요.");
+ // Never pass a remote or executable URL into Android's file sharing intent.
+ if(typeof saved?.uri!=="string"||!/^file:\/\/\S+$|^content:\/\/\S+$/.test(saved.uri))throw new Error("백업 파일 경로를 확인하지 못했어요.");
  await share.share({title:"술장 백업",files:[saved.uri],dialogTitle:"백업 파일 보관"});
  return true;
 }
