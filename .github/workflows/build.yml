@@ -53,6 +53,7 @@ jobs:
           node qa/my-check.cjs
           node qa/backup-restore-guard-check.cjs
           node qa/native-store-check.cjs
+          node qa/native-missing-current-check.cjs
           node qa/legacy-recovery-check.cjs
           node qa/wishlist-check.cjs
           node qa/barcode-check.cjs
