@@ -4,6 +4,8 @@ const fs = require("node:fs");
 const source = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
 assert.match(source, /const chunks:ArrayBuffer\[\]=\[\]/);
 assert.match(source, /chunks\.push\(Uint8Array\.from\(value\)\.buffer\)/);
+// A literal backslash-n after // would comment out chunks.push and silently drop photo bytes.
+assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
 (async () => {
  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
  try {
