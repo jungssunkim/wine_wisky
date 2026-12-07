@@ -34,7 +34,7 @@ const assert = require("node:assert/strict");
     try { await shareBackup("backup.json", validBackup); } catch { missingUriRejected = true; }
     const noShareWithoutUri = shares.length === 0;
     let unsafeUriRejected = true;
-    for (const uri of ["https://example.com/backup.json", "javascript:alert(1)", "file:///cache/backup.json\nhttps://example.com"]) {
+    for (const uri of ["https://example.com/backup.json", "javascript:alert(1)", "file:///cache/backup.json\nhttps://example.com", "file://remote-host/cache/backup.json", "file:///cache/backup.json#fragment", "content://provider", "content:///backup.json", "content://provider/backup.json?redirect=https://example.com"]) {
      window.Capacitor.Plugins.Filesystem.writeFile = async args => { writes.push(args); return {uri}; };
      try { await shareBackup("backup.json", validBackup); unsafeUriRejected = false; } catch {}
     }
