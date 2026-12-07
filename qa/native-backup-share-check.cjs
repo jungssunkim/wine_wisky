@@ -23,12 +23,18 @@ const assert = require("node:assert/strict");
     try { await shareBackup("backup.json", "{broken"); } catch { malformedRejected = true; }
     try { await shareBackup("backup.json", ""); } catch { emptyRejected = true; }
     const noWritesOnInvalid = writes.length === 0 && shares.length === 0;
+    let missingUriRejected = false;
+    window.Capacitor.Plugins.Filesystem.writeFile = async args => { writes.push(args); return {}; };
+    try { await shareBackup("backup.json", "{}"); } catch { missingUriRejected = true; }
+    const noShareWithoutUri = shares.length === 0;
+    window.Capacitor.Plugins.Filesystem.writeFile = async args => { writes.push(args); return { uri: "file:///cache/backup.json" }; };
+    writes.length = 0;
     const valid = await shareBackup("술장-2026-12-07.json", "{}");
-    return { traversalRejected, hiddenRejected, oversizeRejected, wrongExtensionRejected, malformedRejected, emptyRejected, noWritesOnInvalid, valid,
+    return { missingUriRejected, noShareWithoutUri, traversalRejected, hiddenRejected, oversizeRejected, wrongExtensionRejected, malformedRejected, emptyRejected, noWritesOnInvalid, valid,
       writes: writes.length, shares: shares.length, cache: writes[0]?.directory === "CACHE" };
    } finally { window.Capacitor = original; }
   });
-  assert.deepEqual(result, { traversalRejected: true, hiddenRejected: true, oversizeRejected: true, wrongExtensionRejected: true, malformedRejected: true, emptyRejected: true,
+  assert.deepEqual(result, { missingUriRejected: true, noShareWithoutUri: true, traversalRejected: true, hiddenRejected: true, oversizeRejected: true, wrongExtensionRejected: true, malformedRejected: true, emptyRejected: true,
    noWritesOnInvalid: true, valid: true, writes: 1, shares: 1, cache: true });
   console.log("native backup share path and size guards PASS");
  } finally { await browser.close(); }
