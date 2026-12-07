@@ -7,6 +7,8 @@ export async function shareBackup(filename:string,contents:string):Promise<boole
  // A backup must stay inside the cache directory and within the legacy JSON import limit.
  if(!/^[a-zA-Z0-9가-힣._-]{1,120}\.json$/.test(filename)||filename.startsWith("."))throw new Error("백업 파일 이름이 올바르지 않습니다.");
  if(new Blob([contents]).size>10*1024*1024)throw new Error("10MB 이하의 백업 파일만 공유할 수 있어요.");
+ // Do not present truncated or malformed JSON as a successful backup export.
+ try{JSON.parse(contents);}catch{throw new Error("백업 내용이 올바른 JSON 파일이 아닙니다.");}
  const fs=cap()?.Plugins?.Filesystem;const share=cap()?.Plugins?.Share;
  if(!fs||!share)throw new Error("안드로이드 파일 공유 모듈을 사용할 수 없어요.");
  const saved=await fs.writeFile({path:filename,data:contents,directory:"CACHE",encoding:"utf8"});
