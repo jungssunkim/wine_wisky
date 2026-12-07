@@ -25,6 +25,8 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  try {
  const photo=await camera.getPhoto({source,resultType:"uri",quality:85,width:1600,height:1600,correctOrientation:true,saveToGallery:false});
  if(!photo.webPath)return undefined;
+ // Never silently rename an unsupported native camera format to JPEG.
+ if(photo.format&&!["jpeg","jpg","png","webp"].includes(photo.format.toLowerCase()))throw new Error("지원하지 않는 사진 형식입니다. JPEG, PNG 또는 WebP를 선택해 주세요.");
  const response=await fetch(photo.webPath);
  if(!response.ok)throw new Error("사진을 읽지 못했어요.");
  // Reject an HTML/error response masquerading as a camera image before storing it.
