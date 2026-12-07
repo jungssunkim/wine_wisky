@@ -32,7 +32,9 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  // Reject an HTML/error response masquerading as a camera image before storing it.
  const responseType=response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
  if(responseType&&!["image/jpeg","image/png","image/webp"].includes(responseType))throw new Error("사진 파일 형식이 올바르지 않습니다.");
- const reportedSize=Number(response.headers.get("content-length"));
+ const lengthHeader=response.headers.get("content-length");
+ const reportedSize=lengthHeader===null?undefined:Number(lengthHeader);
+ if(lengthHeader!==null&&(!Number.isSafeInteger(reportedSize)||reportedSize<0))throw new Error("사진 크기 정보가 올바르지 않습니다.");
  if(Number.isFinite(reportedSize)&&reportedSize>10*1024*1024)throw new Error("10MB 이하의 사진을 선택해 주세요.");
  // Stream with a hard cap: a missing/incorrect Content-Length must not
  // force the WebView to buffer an arbitrarily large camera response.
@@ -56,6 +58,8 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
   blob=new Blob(chunks);
  }else blob=await response.blob();
  if(!blob.size||blob.size>limit)throw new Error("10MB 이하의 사진을 선택해 주세요.");
+ // A truncated camera response must never be accepted as a complete photo.
+ if(reportedSize!==undefined&&blob.size!==reportedSize)throw new Error("사진 데이터가 일부만 전송되었습니다.");
  const format=photo.format?.toLowerCase();
  const mime=format==="png"?"image/png":format==="webp"?"image/webp":format==="jpeg"||format==="jpg"?"image/jpeg":responseType;
  if(!mime||!["image/jpeg","image/png","image/webp"].includes(mime))throw new Error("사진 파일 형식을 확인하지 못했어요.");
