@@ -29,6 +29,10 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     let headerRejected = false;
     try { await nativePhoto("PHOTOS"); } catch (e) { headerRejected = /10MB/.test(String(e)); }
     declared = null;
+    responseType = "image/png";
+    let mismatchRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { mismatchRejected = /일치하지/.test(String(e)); }
+    responseType = "image/jpeg";
     payload = new Uint8Array(10 * 1024 * 1024 + 1);
     let actualRejected = false;
     try { await nativePhoto("CAMERA"); } catch (e) { actualRejected = /10MB/.test(String(e)); }
@@ -51,10 +55,10 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     }));
     let streamedRejected = false;
     try { await nativePhoto("CAMERA"); } catch (e) { streamedRejected = /10MB/.test(String(e)); }
-    return { htmlRejected, headerRejected, actualRejected, smallAccepted: small?.size === 3 && small?.type === "image/jpeg", emptyRejected, streamedRejected, cancelled, stoppedEarly: reads === 2 };
+    return { htmlRejected, headerRejected, mismatchRejected, actualRejected, smallAccepted: small?.size === 3 && small?.type === "image/jpeg", emptyRejected, streamedRejected, cancelled, stoppedEarly: reads === 2 };
    } finally { window.fetch = originalFetch; window.Capacitor = originalCap; }
   });
-  assert.deepEqual(result, { htmlRejected: true, headerRejected: true, actualRejected: true, smallAccepted: true, emptyRejected: true, streamedRejected: true, cancelled: true, stoppedEarly: true });
+  assert.deepEqual(result, { htmlRejected: true, headerRejected: true, mismatchRejected: true, actualRejected: true, smallAccepted: true, emptyRejected: true, streamedRejected: true, cancelled: true, stoppedEarly: true });
   console.log("native photo size limits PASS");
  } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
