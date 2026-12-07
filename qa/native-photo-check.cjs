@@ -6,6 +6,9 @@ assert.match(source, /const chunks:ArrayBuffer\[\]=\[\]/);
 assert.match(source, /chunks\.push\(Uint8Array\.from\(value\)\.buffer\)/);
 // Guard TypeScript narrowing: check undefined before comparing optional header size.
 assert.match(source, /reportedSize===undefined\|\|!Number\.isSafeInteger\(reportedSize\)\|\|reportedSize<0/);
+// Number.isFinite does not narrow number | undefined in TypeScript.
+assert.match(source, /reportedSize!==undefined&&reportedSize>10\*1024\*1024/);
+assert.doesNotMatch(source, /Number\.isFinite\(reportedSize\)&&reportedSize>/);
 // A literal backslash-n after // would comment out chunks.push and silently drop photo bytes.
 assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
 (async () => {
