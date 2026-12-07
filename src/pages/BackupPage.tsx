@@ -16,6 +16,7 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
   const [message, setMessage] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const request = useRef(0);
+  const restoreInFlight = useRef(false);
   useEffect(() => () => { request.current += 1; }, []);
   const existingIds = new Set(bottles.map(b => b.id));
   const additions = pending?.bottles.filter(b => !existingIds.has(b.id)).length ?? 0;
@@ -78,8 +79,9 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
         {mode === "replace" && <label className="restore-confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>현재 데이터가 교체되는 것을 확인했습니다</span></label>}
         {tooMany && <p className="form-error">추가하면 1,000병을 초과합니다. 더 작은 백업 파일을 선택해 주세요.</p>}
         <button className="camera-button" disabled={busy || tooMany || (mode === "replace" && !confirmed) || (mode === "merge" && additions === 0)} onClick={async () => {
+          if (restoreInFlight.current || busy) return;
+          restoreInFlight.current = true;
           setError(""); setMessage("");
-          if (busy) return;
           setBusy(true);
           try {
             if (!await onRestore(pending.bottles, mode)) { setError("복원하지 못했어요. 기존 술장은 그대로입니다. 저장 공간과 상단 안내를 확인해 주세요."); return; }
@@ -87,9 +89,9 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
             setPending(null); setConfirmed(false);
           } catch (e) {
             setError(e instanceof Error ? e.message : "복원 중 오류가 발생했습니다. 기존 데이터를 확인해 주세요.");
-          } finally { setBusy(false); }
+          } finally { restoreInFlight.current = false; setBusy(false); }
         }}>이 내용으로 복원</button>
-        <button className="secondary-button" onClick={() => { setPending(null); setConfirmed(false); setError(""); }}>복원 취소</button>
+        <button className="secondary-button" disabled={busy} onClick={() => { setPending(null); setConfirmed(false); setError(""); }}>복원 취소</button>
       </div>}
     </section>
     {error && <p className="form-error" role="alert">{error}</p>}
