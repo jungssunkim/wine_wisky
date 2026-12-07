@@ -27,6 +27,9 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  if(!photo.webPath)return undefined;
  const response=await fetch(photo.webPath);
  if(!response.ok)throw new Error("사진을 읽지 못했어요.");
+ // Reject an HTML/error response masquerading as a camera image before storing it.
+ const responseType=response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+ if(responseType&&!["image/jpeg","image/png","image/webp"].includes(responseType))throw new Error("사진 파일 형식이 올바르지 않습니다.");
  const reportedSize=Number(response.headers.get("content-length"));
  if(Number.isFinite(reportedSize)&&reportedSize>10*1024*1024)throw new Error("10MB 이하의 사진을 선택해 주세요.");
  // Stream with a hard cap: a missing/incorrect Content-Length must not
