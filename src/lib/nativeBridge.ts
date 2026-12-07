@@ -27,7 +27,7 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  let blob:Blob;
  if(response.body){
   const reader=response.body.getReader();
-  const chunks:Uint8Array[]=[];
+  const chunks:ArrayBuffer[]=[];
   let size=0;
   try{
    while(true){
@@ -35,7 +35,7 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
     if(done)break;
     size+=value.byteLength;
     if(size>limit)throw new Error("10MB 이하의 사진을 선택해 주세요.");
-    chunks.push(value);
+    // Copy into an owned ArrayBuffer; BlobPart rejects SharedArrayBuffer-backed views.\n    chunks.push(Uint8Array.from(value).buffer);
    }
   }catch(e){await reader.cancel().catch(()=>{});throw e;}
   finally{reader.releaseLock();}
