@@ -36,6 +36,15 @@ const assert = require("node:assert/strict");
       return { currentMissing: (await s.readNativeSnapshot()) === undefined, previousValid: (await s.readPreviousNativeSnapshot())?.bottles.length === 1 };
     });
     assert.deepEqual(after, { currentMissing: true, previousValid: true });
+    const recovered = await page.evaluate(async () => {
+      const s = await import("/src/lib/nativeStore.ts");
+      const previous = await s.readPreviousNativeSnapshot();
+      await s.restoreBlockedNativeSnapshot(previous);
+      const current = await s.readNativeSnapshot();
+      const preserved = await s.readPreviousNativeSnapshot();
+      return { restored: current?.bottles[0]?.id === previous.bottles[0].id, previousPreserved: preserved?.bottles[0]?.id === previous.bottles[0].id };
+    });
+    assert.deepEqual(recovered, { restored: true, previousPreserved: true });
     const fs = require("node:fs");
     const source = fs.readFileSync("src/hooks/useCabinet.ts", "utf8");
     assert.match(source, /if\(!data\)\{const previous=await readPreviousNativeSnapshot\(\);if\(previous\)throw new Error\(/);
