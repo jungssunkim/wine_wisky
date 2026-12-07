@@ -1,0 +1,35 @@
+const { chromium } = require("@playwright/test");
+const assert = require("node:assert/strict");
+(async () => {
+ const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+ try {
+  const page = await browser.newPage();
+  await page.goto("http://127.0.0.1:5173");
+  const result = await page.evaluate(async () => {
+   const { nativePhoto } = await import("/src/lib/nativeBridge.ts");
+   const originalFetch = window.fetch;
+   const originalCap = window.Capacitor;
+   let payload = new Uint8Array([1,2,3]);
+   let declared = null;
+   window.Capacitor = { getPlatform: () => "android", Plugins: { Camera: { getPhoto: async () => ({ webPath: "/mock-photo", format: "jpeg" }) } } };
+   window.fetch = async () => new Response(payload, { headers: declared === null ? {} : { "content-length": String(declared) } });
+   try {
+    declared = 11 * 1024 * 1024;
+    let headerRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { headerRejected = /10MB/.test(String(e)); }
+    declared = null;
+    payload = new Uint8Array(10 * 1024 * 1024 + 1);
+    let actualRejected = false;
+    try { await nativePhoto("CAMERA"); } catch (e) { actualRejected = /10MB/.test(String(e)); }
+    payload = new Uint8Array([1,2,3]);
+    const small = await nativePhoto("PHOTOS");
+    payload = new Uint8Array([]);
+    let emptyRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { emptyRejected = /10MB/.test(String(e)); }
+    return { headerRejected, actualRejected, smallAccepted: small?.size === 3 && small?.type === "image/jpeg", emptyRejected };
+   } finally { window.fetch = originalFetch; window.Capacitor = originalCap; }
+  });
+  assert.deepEqual(result, { headerRejected: true, actualRejected: true, smallAccepted: true, emptyRejected: true });
+  console.log("native photo size limits PASS");
+ } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });
