@@ -30,7 +30,17 @@ export async function restoreBlockedNativeSnapshot(next:StoredCabinet):Promise<v
   req.onsuccess=()=>{
    const old=req.result;
    // Only the damaged state may use this path; never overwrite valid data.
-   if(old===undefined || validateSnapshot(old)){tx.abort();return;}
+   if(old!==undefined && validateSnapshot(old)){tx.abort();return;}
+   if(old===undefined){
+    // Explicit restore is allowed only when a valid previous snapshot survives.
+    // add() refuses to overwrite a concurrently created current record.
+    const previous=store.get("previous");
+    previous.onsuccess=()=>{
+     if(!validateSnapshot(previous.result)){tx.abort();return;}
+     store.add(next,"current");
+    };
+    return;
+   }
    if(old!==undefined){
     const key="unreadable-"+crypto.randomUUID();
     // add() fails atomically on a UUID collision instead of overwriting an archived original.
