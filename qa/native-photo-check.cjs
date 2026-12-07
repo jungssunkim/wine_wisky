@@ -1,5 +1,9 @@
 const { chromium } = require("@playwright/test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const source = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
+assert.match(source, /const chunks:ArrayBuffer\[\]=\[\]/);
+assert.match(source, /chunks\.push\(Uint8Array\.from\(value\)\.buffer\)/);
 (async () => {
  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
  try {
