@@ -79,9 +79,15 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
         {tooMany && <p className="form-error">추가하면 1,000병을 초과합니다. 더 작은 백업 파일을 선택해 주세요.</p>}
         <button className="camera-button" disabled={busy || tooMany || (mode === "replace" && !confirmed) || (mode === "merge" && additions === 0)} onClick={async () => {
           setError(""); setMessage("");
-          if (!await onRestore(pending.bottles, mode)) { setError("복원하지 못했어요. 기존 술장은 그대로입니다. 저장 공간과 상단 안내를 확인해 주세요."); return; }
-          setMessage(mode === "merge" ? additions + "병을 추가했어요." : pending.bottles.length + "병으로 술장을 복원했어요.");
-          setPending(null); setConfirmed(false);
+          if (busy) return;
+          setBusy(true);
+          try {
+            if (!await onRestore(pending.bottles, mode)) { setError("복원하지 못했어요. 기존 술장은 그대로입니다. 저장 공간과 상단 안내를 확인해 주세요."); return; }
+            setMessage(mode === "merge" ? additions + "병을 추가했어요." : pending.bottles.length + "병으로 술장을 복원했어요.");
+            setPending(null); setConfirmed(false);
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "복원 중 오류가 발생했습니다. 기존 데이터를 확인해 주세요.");
+          } finally { setBusy(false); }
         }}>이 내용으로 복원</button>
         <button className="secondary-button" onClick={() => { setPending(null); setConfirmed(false); setError(""); }}>복원 취소</button>
       </div>}
