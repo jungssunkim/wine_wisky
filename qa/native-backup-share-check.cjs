@@ -15,18 +15,20 @@ const assert = require("node:assert/strict");
     Share: { share: async args => { shares.push(args); } }
    }};
    try {
-    let traversalRejected = false, oversizeRejected = false, hiddenRejected = false, wrongExtensionRejected = false;
+    let traversalRejected = false, oversizeRejected = false, hiddenRejected = false, wrongExtensionRejected = false, malformedRejected = false, emptyRejected = false;
     try { await shareBackup("../escape.json", "{}"); } catch { traversalRejected = true; }
     try { await shareBackup(".secret.json", "{}"); } catch { hiddenRejected = true; }
     try { await shareBackup("backup.json", "한".repeat(4 * 1024 * 1024)); } catch { oversizeRejected = true; }
     try { await shareBackup("backupXjson", "{}"); } catch { wrongExtensionRejected = true; }
+    try { await shareBackup("backup.json", "{broken"); } catch { malformedRejected = true; }
+    try { await shareBackup("backup.json", ""); } catch { emptyRejected = true; }
     const noWritesOnInvalid = writes.length === 0 && shares.length === 0;
     const valid = await shareBackup("술장-2026-12-07.json", "{}");
-    return { traversalRejected, hiddenRejected, oversizeRejected, wrongExtensionRejected, noWritesOnInvalid, valid,
+    return { traversalRejected, hiddenRejected, oversizeRejected, wrongExtensionRejected, malformedRejected, emptyRejected, noWritesOnInvalid, valid,
       writes: writes.length, shares: shares.length, cache: writes[0]?.directory === "CACHE" };
    } finally { window.Capacitor = original; }
   });
-  assert.deepEqual(result, { traversalRejected: true, hiddenRejected: true, oversizeRejected: true, wrongExtensionRejected: true,
+  assert.deepEqual(result, { traversalRejected: true, hiddenRejected: true, oversizeRejected: true, wrongExtensionRejected: true, malformedRejected: true, emptyRejected: true,
    noWritesOnInvalid: true, valid: true, writes: 1, shares: 1, cache: true });
   console.log("native backup share path and size guards PASS");
  } finally { await browser.close(); }
