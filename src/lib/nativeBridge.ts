@@ -56,7 +56,9 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
   blob=new Blob(chunks);
  }else blob=await response.blob();
  if(!blob.size||blob.size>limit)throw new Error("10MB 이하의 사진을 선택해 주세요.");
- const mime=photo.format==="png"?"image/png":photo.format==="webp"?"image/webp":"image/jpeg";
+ const format=photo.format?.toLowerCase();
+ const mime=format==="png"?"image/png":format==="webp"?"image/webp":format==="jpeg"||format==="jpg"?"image/jpeg":responseType;
+ if(!mime||!["image/jpeg","image/png","image/webp"].includes(mime))throw new Error("사진 파일 형식을 확인하지 못했어요.");
  // Never label a response as a different image format than the bytes served.
  if(responseType&&responseType!==mime)throw new Error("사진 파일 형식이 일치하지 않습니다.");
  return new File([blob],"bottle."+ (mime==="image/jpeg"?"jpg":mime.split("/")[1]),{type:mime});
