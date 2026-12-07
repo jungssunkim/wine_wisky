@@ -3,7 +3,7 @@ import { isNativeAndroid } from "../lib/nativeBridge";
 import { useState, useEffect, useRef } from "react";
 import { bottles as initialBottles } from "../data/mockBottles";
 import { isBottle, isImportable, mergeBottles, MAX_BACKUP_BOTTLES } from "../lib/cabinetData";
-import { readNativeSnapshot, readPreviousNativeSnapshot, restoreBlockedNativeSnapshot, writeNativeSnapshot, validateSnapshot, type StoredCabinet } from "../lib/nativeStore";
+import { readNativeSnapshot, readPreviousNativeSnapshot, listPreservedNativeRecoveryKeys, restoreBlockedNativeSnapshot, writeNativeSnapshot, validateSnapshot, type StoredCabinet } from "../lib/nativeStore";
 import type { Bottle } from "../types";
 
 export const STORAGE_KEY = "wine-wisky:cabinet:v1";
@@ -35,7 +35,7 @@ export function useCabinet() {
   const locked=useRef(false);
   useEffect(()=>{if(!native)return;let active=true;void(async()=>{try{
     let data=await readNativeSnapshot();
-    if(!data){const previous=await readPreviousNativeSnapshot();if(previous)throw new Error("현재 저장본이 없어 자동 초기화를 중단했습니다. 직전 정상 저장본을 먼저 백업해 주세요.");const old=readCabinet();if(old.blocked)throw new Error("기존 저장소를 읽지 못했습니다. 원본 백업이 필요합니다.");const migrated:StoredCabinet={version:1,bottles:old.bottles};if(!validateSnapshot(migrated))throw new Error("기존 데이터 검증 실패");try{await writeNativeSnapshot(migrated,undefined);data=migrated;}catch(e){data=await readNativeSnapshot();if(!data)throw e;}}
+    if(!data){const previous=await readPreviousNativeSnapshot();if(previous)throw new Error("현재 저장본이 없어 자동 초기화를 중단했습니다. 직전 정상 저장본을 먼저 백업해 주세요.");const preserved=await listPreservedNativeRecoveryKeys();if(preserved.length)throw new Error("현재 저장본이 없지만 보존된 복구 원본이 있습니다. 자동 초기화를 중단했습니다. 원본을 먼저 확인해 주세요.");const old=readCabinet();if(old.blocked)throw new Error("기존 저장소를 읽지 못했습니다. 원본 백업이 필요합니다.");const migrated:StoredCabinet={version:1,bottles:old.bottles};if(!validateSnapshot(migrated))throw new Error("기존 데이터 검증 실패");try{await writeNativeSnapshot(migrated,undefined);data=migrated;}catch(e){data=await readNativeSnapshot();if(!data)throw e;}}
     if(active){current.current=data;ready.current=true;setSnapshot({bottles:data.bottles,error:"",blocked:false,raw:null});}
   }catch(e){if(active){setSnapshot(s=>({...s,blocked:true,error:e instanceof Error?e.message:"앱 저장소를 열지 못했습니다."}));try{const previous=await readPreviousNativeSnapshot();if(active&&previous)setRecoveryBottles(previous.bottles);}catch{/* Keep corrupt current untouched even if previous cannot be read. */}}}finally{if(active)setLoading(false);}})();return()=>{active=false;};},[native]);
   async function commit(next: Bottle[], recover = false): Promise<boolean> {
