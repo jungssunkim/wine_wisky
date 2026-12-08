@@ -2,6 +2,10 @@ const { chromium } = require("@playwright/test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const source = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
+const editor = fs.readFileSync("src/components/BottleEditor.tsx", "utf8");
+assert.match(editor, /const fallback=\(source==="CAMERA"\?cameraRef:albumRef\)\.current/);
+assert.match(editor, /fallback\.click\(\)/);
+assert.match(editor, /사진 없이도 등록할 수 있어요/);
 assert.match(source, /const chunks:ArrayBuffer\[\]=\[\]/);
 // Native Capacitor 7 plugins need a JS proxy; the bridge alone is not sufficient.
 assert.match(source, /registerPlugin\?:/);
