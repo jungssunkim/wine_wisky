@@ -30,9 +30,26 @@ export async function prepareBottlePhoto(file: File): Promise<string> {
     context.fillStyle = "#211811";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const photo = canvas.toDataURL("image/jpeg", 0.78);
-    if (!isLocalPhoto(photo)) throw new Error("사진 용량을 충분히 줄이지 못했어요. 더 작은 사진을 선택해 주세요.");
-    return photo;
+    // Busy labels and high-detail photos can exceed the legacy JSON photo limit.
+    // Retry at lower JPEG quality and resolution before rejecting a valid image.
+    for (const quality of [0.78, 0.65, 0.5]) {
+      const photo = canvas.toDataURL("image/jpeg", quality);
+      if (isLocalPhoto(photo)) return photo;
+    }
+    for (const maxEdge of [640, 480, 360]) {
+      const scale = Math.min(1, maxEdge / Math.max(canvas.width, canvas.height));
+      const smaller = document.createElement("canvas");
+      smaller.width = Math.max(1, Math.round(canvas.width * scale));
+      smaller.height = Math.max(1, Math.round(canvas.height * scale));
+      const smallerContext = smaller.getContext("2d");
+      if (!smallerContext) throw new Error("이 브라우저에서 사진을 처리할 수 없어요.");
+      smallerContext.drawImage(canvas, 0, 0, smaller.width, smaller.height);
+      for (const quality of [0.65, 0.5]) {
+        const photo = smaller.toDataURL("image/jpeg", quality);
+        if (isLocalPhoto(photo)) return photo;
+      }
+    }
+    throw new Error("사진 용량을 충분히 줄이지 못했어요. 더 작은 사진을 선택해 주세요.");
   } finally {
     URL.revokeObjectURL(url);
   }
