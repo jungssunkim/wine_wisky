@@ -59,6 +59,7 @@ jobs:
           node qa/native-previous-guard-check.cjs
           node qa/native-archived-write-guard-check.cjs
           node qa/native-archived-initialization-check.cjs
+          node qa/native-unknown-record-check.cjs
           node qa/legacy-recovery-check.cjs
           node qa/wishlist-check.cjs
           node qa/barcode-check.cjs
