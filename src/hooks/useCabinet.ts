@@ -16,7 +16,7 @@ function readCabinet(): Snapshot {
     raw = localStorage.getItem(STORAGE_KEY);
     if (raw === null) return { bottles: isNativeAndroid() ? [] : initialBottles, error: "", blocked: false, raw };
     const parsed = JSON.parse(raw);
-    if (parsed?.version !== 1 || !Array.isArray(parsed.bottles) || !parsed.bottles.every(isBottle)
+    if (parsed?.version !== 1 || !Array.isArray(parsed.bottles) || parsed.bottles.length > MAX_BACKUP_BOTTLES || !parsed.bottles.every(isBottle)
       || new Set(parsed.bottles.map((b: Bottle) => b.id)).size !== parsed.bottles.length) throw new Error("Invalid cabinet");
     return { bottles: parsed.bottles.map((b:Bottle)=>({...b,shortName:b.shortName.trim()||b.name.trim()})), error: "", blocked: false, raw };
   } catch {
