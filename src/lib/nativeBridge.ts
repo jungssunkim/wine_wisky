@@ -1,6 +1,15 @@
 import { parseBackup } from "./cabinetData";
 type Plugin = {writeFile:(args:Record<string,unknown>)=>Promise<{uri:string}>;share:(args:Record<string,unknown>)=>Promise<unknown>};
-type Native = {getPlatform?:()=>string;Plugins?:{Filesystem?:Plugin;Share?:Plugin;Camera?:{getPhoto:(args:Record<string,unknown>)=>Promise<{webPath?:string;format?:string}>}}};
+type CameraPlugin = {getPhoto:(args:Record<string,unknown>)=>Promise<{webPath?:string;format?:string}>};
+type Native = {getPlatform?:()=>string;registerPlugin?:<T>(name:string)=>T;Plugins?:{Filesystem?:Plugin;Share?:Plugin;Camera?:CameraPlugin}};
+function nativePlugin<T>(name:"Camera"|"Filesystem"|"Share"):T|undefined {
+ const bridge=cap();
+ // Capacitor 7 does not populate Plugins until a JavaScript proxy is registered.
+ // Keep pre-registered plugins usable in browser QA and older native shells.
+ const existing=bridge?.Plugins?.[name];
+ if(existing)return existing as T;
+ return bridge?.registerPlugin?.<T>(name);
+}
 function cap():Native|undefined {return (window as unknown as {Capacitor?:Native}).Capacitor;}
 export function isNativeAndroid(){return cap()?.getPlatform?.()==="android";}
 export async function shareBackup(filename:string,contents:string):Promise<boolean>{
@@ -10,7 +19,7 @@ export async function shareBackup(filename:string,contents:string):Promise<boole
  if(new Blob([contents]).size>10*1024*1024)throw new Error("10MB 이하의 백업 파일만 공유할 수 있어요.");
  // Do not present truncated or malformed JSON as a successful backup export.
  try{parseBackup(contents);}catch{throw new Error("공유할 술장 백업의 형식이나 데이터가 올바르지 않습니다.");}
- const fs=cap()?.Plugins?.Filesystem;const share=cap()?.Plugins?.Share;
+ const fs=nativePlugin<Plugin>("Filesystem");const share=nativePlugin<Plugin>("Share");
  if(!fs||!share)throw new Error("안드로이드 파일 공유 모듈을 사용할 수 없어요.");
  const saved=await fs.writeFile({path:filename,data:contents,directory:"CACHE",encoding:"utf8"});
  // Never pass a remote or executable URL into Android's file sharing intent.
@@ -20,7 +29,7 @@ export async function shareBackup(filename:string,contents:string):Promise<boole
 }
 
 export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefined>{
- const camera=cap()?.Plugins?.Camera;
+ const camera=nativePlugin<CameraPlugin>("Camera");
  if(!camera)throw new Error("카메라 모듈을 사용할 수 없어요.");
  try {
  const photo=await camera.getPhoto({source,resultType:"uri",quality:85,width:1600,height:1600,correctOrientation:true,saveToGallery:false});
