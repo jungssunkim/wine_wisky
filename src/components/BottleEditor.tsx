@@ -73,7 +73,15 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     const token=++request.current;
     setBusy(true);setError("");
     try {const file=await nativePhoto(source);if(token===request.current&&file)await selectPhoto(file);}
-    catch(e){if(token===request.current)setError(e instanceof Error?e.message:"사진을 가져오지 못했어요.");}
+    catch(e){
+      if(token===request.current){
+        // Native camera integration can be unavailable on a debug APK. Allow the
+        // Android system picker as a fallback without losing the editor draft.
+        const fallback=(source==="CAMERA"?cameraRef:albumRef).current;
+        if(fallback){setError("카메라 연결에 실패해 기기 사진 선택 화면을 엽니다. 사진 없이도 등록할 수 있어요.");fallback.click();}
+        else setError(e instanceof Error?e.message:"사진을 가져오지 못했어요.");
+      }
+    }
     finally{if(token===request.current)setBusy(false);}
   }
   async function selectPhoto(file?: File) {
