@@ -22,6 +22,7 @@ export async function readPreviousNativeSnapshot():Promise<StoredCabinet|undefin
  * in a separate slot before replacing it; never overwrite the previous snapshot. */
 export async function restoreBlockedNativeSnapshot(next:StoredCabinet):Promise<void>{
  if(!validateSnapshot(next))throw new Error("복원 파일이 올바르지 않습니다.");
+ try{serializeBackup(next.bottles);}catch{throw new Error("JSON 백업으로 내보낼 수 없는 복원 데이터입니다. 원본은 유지됩니다.");}
  const db=await openDB();
  try{await new Promise<void>((resolve,reject)=>{
   const tx=db.transaction(STORE,"readwrite");
