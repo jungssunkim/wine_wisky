@@ -3,6 +3,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const source = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
 assert.match(source, /const chunks:ArrayBuffer\[\]=\[\]/);
+// Native Capacitor 7 plugins need a JS proxy; the bridge alone is not sufficient.
+assert.match(source, /registerPlugin\?:/);
+assert.match(source, /nativePlugin<CameraPlugin>\("Camera"\)/);
+assert.match(source, /nativePlugin<Plugin>\("Filesystem"\)/);
+assert.match(source, /nativePlugin<Plugin>\("Share"\)/);
 assert.match(source, /chunks\.push\(Uint8Array\.from\(value\)\.buffer\)/);
 // Guard TypeScript narrowing: check undefined before comparing optional header size.
 assert.match(source, /reportedSize===undefined\|\|!Number\.isSafeInteger\(reportedSize\)\|\|reportedSize<0/);
