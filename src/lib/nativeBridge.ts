@@ -57,7 +57,8 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  if((!sameOrigin&&!capacitorLocal)||photoUrl.username||photoUrl.password)throw new Error("카메라 사진 경로가 올바르지 않습니다.");
  // Never silently rename an unsupported native camera format to JPEG.
  if(photo.format&&!["jpeg","jpg","png","webp"].includes(photo.format.toLowerCase()))throw new Error("지원하지 않는 사진 형식입니다. JPEG, PNG 또는 WebP를 선택해 주세요.");
- const response=await fetch(photo.webPath);
+ // Refuse redirects before following them: a local photo URL must never fetch a remote destination.
+ const response=await fetch(photo.webPath,{redirect:"error"});
  if(!response.ok)throw new Error("사진을 읽지 못했어요.");
  // fetch follows redirects by default; reject a redirected remote destination.
  if(response.redirected&&!response.url)throw new Error("카메라 사진의 리디렉션 경로를 확인하지 못했어요.");
