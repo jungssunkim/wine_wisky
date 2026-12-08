@@ -36,7 +36,7 @@ export async function shareUnreadableRecovery(contents:string):Promise<boolean>{
  if(new Blob([contents]).size>10*1024*1024)throw new Error("10MB 이하의 복구 원본만 공유할 수 있어요.");
  const fs=nativePlugin<Plugin>("Filesystem"),share=nativePlugin<Plugin>("Share");
  if(!fs||!share)throw new Error("안드로이드 파일 공유 모듈을 사용할 수 없어요.");
- const saved=await fs.writeFile({path:"wine-wisky-unreadable-original.txt",data:contents,directory:"CACHE",encoding:"utf8"});
+ const saved=await fs.writeFile({path:"wine-wisky-unreadable-"+crypto.randomUUID()+".txt",data:contents,directory:"CACHE",encoding:"utf8"});
  if(typeof saved?.uri!=="string"||!(/^(?:file:\/\/\/[^\s?#]+|content:\/\/[^\s/?#]+\/[^\s?#]+)$/.test(saved.uri)))throw new Error("복구 원본 파일 경로를 확인하지 못했어요.");
  await share.share({title:"술장 복구 원본 (정상 백업 아님)",files:[saved.uri],dialogTitle:"복구 원본 별도 보관"});
  return true;
