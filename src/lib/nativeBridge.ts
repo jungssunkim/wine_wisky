@@ -88,6 +88,8 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
     if(done)break;
     size+=value.byteLength;
     if(size>limit)throw new Error("10MB 이하의 사진을 선택해 주세요.");
+    // A hostile stream of tiny chunks can exhaust memory despite the byte cap.
+    if(chunks.length>=4096)throw new Error("사진 데이터가 너무 잘게 나뉘어 전송되었습니다.");
     // Copy into an owned ArrayBuffer; BlobPart rejects SharedArrayBuffer-backed views.
     chunks.push(Uint8Array.from(value).buffer);
    }
