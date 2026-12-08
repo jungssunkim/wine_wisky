@@ -10,5 +10,7 @@ assert.match(source, /assembleDebug 2>&1 \| tee "\$log_file"/);
 assert.match(source, /grep -Eq 'Received status code 429\|Too Many Requests'/);
 assert.match(source, /if ! grep -Eq[\s\S]*?exit 1/);
 assert.match(source, /sleep \$\(\(attempt \* 60\)\)/);
-assert.match(source, /if \[ "\$attempt" -eq 3 \]; then exit 1; fi/);
+assert.match(source, /for attempt in 1 2 3 4 5; do/);
+assert.match(source, /if \[ "\$attempt" -eq 5 \]; then exit 1; fi/);
+assert.match(source, /attempt \$attempt\/5/);
 console.log('Android retry policy and bash syntax PASS');
