@@ -12,7 +12,7 @@ npx --no-install cap sync android
 # Keep user data on the device; the debug build has no cloud backend.
 # Maven Central can return HTTP 429 on fresh CI runners. Retry only that
 # transient failure, with increasing delays; fail immediately for real build errors.
-(cd android && chmod +x gradlew && for attempt in 1 2 3; do
+(cd android && chmod +x gradlew && for attempt in 1 2 3 4 5; do
   log_file="$(mktemp)"
   if ./gradlew --no-daemon assembleDebug 2>&1 | tee "$log_file"; then
     rm -f "$log_file"
@@ -23,8 +23,8 @@ npx --no-install cap sync android
     exit 1
   fi
   rm -f "$log_file"
-  if [ "$attempt" -eq 3 ]; then exit 1; fi
-  echo "Gradle dependency server rate-limited this build; retrying after backoff (attempt $attempt/3)." >&2
+  if [ "$attempt" -eq 5 ]; then exit 1; fi
+  echo "Gradle dependency server rate-limited this build; retrying after backoff (attempt $attempt/5)." >&2
   sleep $((attempt * 60))
 done)
 mkdir -p artifacts
