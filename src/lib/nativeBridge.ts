@@ -34,6 +34,8 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  if(photo.format&&!["jpeg","jpg","png","webp"].includes(photo.format.toLowerCase()))throw new Error("지원하지 않는 사진 형식입니다. JPEG, PNG 또는 WebP를 선택해 주세요.");
  const response=await fetch(photo.webPath);
  if(!response.ok)throw new Error("사진을 읽지 못했어요.");
+ // HTTP 206 is an incomplete range, even if its declared length matches the bytes received.
+ if(response.status===206)throw new Error("사진 데이터가 일부만 전송되었습니다.");
  // Reject an HTML/error response masquerading as a camera image before storing it.
  const responseType=response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
  if(responseType&&!["image/jpeg","image/png","image/webp"].includes(responseType))throw new Error("사진 파일 형식이 올바르지 않습니다.");
