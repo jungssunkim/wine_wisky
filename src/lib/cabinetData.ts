@@ -95,7 +95,7 @@ export function mergeBottles(current: Bottle[], incoming: Bottle[]): Bottle[] {
 }
 
 export function downloadText(filename: string, contents: string) {
-  const url = URL.createObjectURL(new Blob([contents], { type: "application/json;charset=utf-8" }));
+  const url = URL.createObjectURL(new Blob([contents], { type: filename.toLowerCase().endsWith(".txt") ? "text/plain;charset=utf-8" : "application/json;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url; link.download = filename;
   document.body.appendChild(link);
