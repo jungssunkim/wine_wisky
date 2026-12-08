@@ -29,27 +29,20 @@ jobs:
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Verify Android build retry policy
+      - name: Verify Android build retry policy and signing disclosure
         run: |
           node qa/android-build-retry-check.cjs
           node qa/android-signing-check.cjs
       - name: Build Android APK
         run: bash scripts/build-android.sh
-      - name: Verify APK signature
+      - name: Verify APK signature and record public certificate fingerprint
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose artifacts/cabinet-debug.apk
           sha256sum artifacts/cabinet-debug.apk > artifacts/SHA256SUMS.txt
-          # A certificate fingerprint is public metadata, never the signing key.
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs artifacts/cabinet-debug.apk > artifacts/SIGNER-CERTIFICATE.txt
-          grep -Eq '^Signer #1 certificate SHA-256 digest: [0-9a-f]{64}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cabinet-android-debug
-          path: artifacts/
-          if-no-files-found: error
-          retention-days: 30
- artifacts/SIGNER-CERTIFICATE.txt
-          printf '%s\n' 'DEBUG APK ONLY: CI debug signing identity is not stable across runners.' 'Do not uninstall an app with unsaved data or assume this APK can update an earlier install.' > artifacts/INSTALL-WARNING.txt
+          grep -F 'Signer #1 certificate SHA-256 digest:' artifacts/SIGNER-CERTIFICATE.txt
+          echo 'DEBUG APK ONLY: CI debug signing identity is not stable across runners.' > artifacts/INSTALL-WARNING.txt
+          echo 'Do not uninstall an app with unsaved data or assume this APK can update an earlier install.' >> artifacts/INSTALL-WARNING.txt
       - uses: actions/upload-artifact@v4
         with:
           name: cabinet-android-debug
