@@ -1,6 +1,6 @@
 import { createCutout } from "../lib/photoCutout";
 import { normalizeBarcode, validBarcode } from "../lib/barcode";
-import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
+
 import { useConfirmLeave, useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { validMetadata } from "../lib/bottleMetadata";
 import { useEffect, useRef, useState } from "react";
@@ -69,20 +69,13 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   useUnsavedChanges(JSON.stringify(draft) !== originalDraft.current || busy || !!cutout);
   const leave = useConfirmLeave();
   async function pickPhoto(source:"CAMERA"|"PHOTOS") {
-    if(!isNativeAndroid()){(source==="CAMERA"?cameraRef:albumRef).current?.click();return;}
-    const token=++request.current;
-    setBusy(true);setError("");
-    try {const file=await nativePhoto(source);if(token===request.current&&file)await selectPhoto(file);}
-    catch(e){
-      if(token===request.current){
-        // Native camera integration can be unavailable on a debug APK. Allow the
-        // Android system picker as a fallback without losing the editor draft.
-        const fallback=(source==="CAMERA"?cameraRef:albumRef).current;
-        if(fallback){setError("카메라 연결에 실패해 기기 사진 선택 화면을 엽니다. 사진 없이도 등록할 수 있어요.");fallback.click();}
-        else setError(e instanceof Error?e.message:"사진을 가져오지 못했어요.");
-      }
-    }
-    finally{if(token===request.current)setBusy(false);}
+    // Android WebView file inputs open the system camera/picker synchronously.
+    // Do not wait for a native plugin promise before opening the picker: that
+    // loses the user gesture and some devices silently refuse the fallback.
+    // The native bridge remains available for separate capture integrations.
+    (source==="CAMERA"?cameraRef:albumRef).current?.click();
+    return;
+
   }
   async function selectPhoto(file?: File) {
     if (!file) return;
