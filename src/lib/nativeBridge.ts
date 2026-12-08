@@ -21,7 +21,9 @@ export async function shareBackup(filename:string,contents:string):Promise<boole
  try{parseBackup(contents);}catch{throw new Error("공유할 술장 백업의 형식이나 데이터가 올바르지 않습니다.");}
  const fs=nativePlugin<Plugin>("Filesystem");const share=nativePlugin<Plugin>("Share");
  if(!fs||!share)throw new Error("안드로이드 파일 공유 모듈을 사용할 수 없어요.");
- const saved=await fs.writeFile({path:filename,data:contents,directory:"CACHE",encoding:"utf8"});
+ // A repeated export must not overwrite a still-pending share target in the cache.
+ const uniqueFilename=filename.replace(/\.json$/, "-"+crypto.randomUUID()+".json");
+ const saved=await fs.writeFile({path:uniqueFilename,data:contents,directory:"CACHE",encoding:"utf8"});
  // Never pass a remote or executable URL into Android's file sharing intent.
  if(typeof saved?.uri!=="string"||!(/^(?:file:\/\/\/[^\s?#]+|content:\/\/[^\s/?#]+\/[^\s?#]+)$/.test(saved.uri)))throw new Error("백업 파일 경로를 확인하지 못했어요.");
  await share.share({title:"술장 백업",files:[saved.uri],dialogTitle:"백업 파일 보관"});
