@@ -25,6 +25,11 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  try {
  const photo=await camera.getPhoto({source,resultType:"uri",quality:85,width:1600,height:1600,correctOrientation:true,saveToGallery:false});
  if(!photo.webPath)return undefined;
+ // Camera paths must be local to the app; never fetch an arbitrary remote URL.
+ const photoUrl=new URL(photo.webPath,window.location.href);
+ const sameOrigin=photoUrl.origin===window.location.origin;
+ const capacitorLocal=photoUrl.protocol==="capacitor:"&&photoUrl.hostname==="localhost";
+ if((!sameOrigin&&!capacitorLocal)||photoUrl.username||photoUrl.password)throw new Error("카메라 사진 경로가 올바르지 않습니다.");
  // Never silently rename an unsupported native camera format to JPEG.
  if(photo.format&&!["jpeg","jpg","png","webp"].includes(photo.format.toLowerCase()))throw new Error("지원하지 않는 사진 형식입니다. JPEG, PNG 또는 WebP를 선택해 주세요.");
  const response=await fetch(photo.webPath);
