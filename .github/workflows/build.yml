@@ -43,6 +43,7 @@ jobs:
           npm run test:mobile
           npm run test:persistence
           npm run test:manual
+          node qa/photo-compression-fallback-check.cjs
           npm run test:backup
           npm run test:ocr
           npm run test:pairing
