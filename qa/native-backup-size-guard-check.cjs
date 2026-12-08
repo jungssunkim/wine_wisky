@@ -21,9 +21,19 @@ const assert=require("node:assert/strict");
    await new Promise((resolve,reject)=>{const tx=db.transaction("snapshots","readwrite");tx.objectStore("snapshots").put(huge,"current");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
    db.close();
    const legacyReadable=(await store.readNativeSnapshot())?.bottles.length===35;
-   return {rejected,unchanged,legacyReadable};
+   // Explicit recovery must also refuse oversized snapshots, preserving the damaged original.
+   const damaged={version:1,bottles:[{id:"unreadable-original"}]};
+   const recoveryDb=await new Promise((resolve,reject)=>{const r=indexedDB.open(dbName);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+   await new Promise((resolve,reject)=>{const tx=recoveryDb.transaction("snapshots","readwrite");tx.objectStore("snapshots").put(damaged,"current");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+   recoveryDb.close();
+   let recoveryRejected=false;
+   try{await store.restoreBlockedNativeSnapshot(huge);}catch(e){recoveryRejected=/JSON 백업/.test(String(e));}
+   const checkDb=await new Promise((resolve,reject)=>{const r=indexedDB.open(dbName);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+   const preserved=await new Promise((resolve,reject)=>{const tx=checkDb.transaction("snapshots","readonly");const q=tx.objectStore("snapshots").get("current");q.onsuccess=()=>resolve(JSON.stringify(q.result)===JSON.stringify(damaged));q.onerror=()=>reject(q.error);});
+   checkDb.close();
+   return {rejected,unchanged,legacyReadable,recoveryRejected,preserved};
   });
-  assert.deepEqual(result,{rejected:true,unchanged:true,legacyReadable:true});
+  assert.deepEqual(result,{rejected:true,unchanged:true,legacyReadable:true,recoveryRejected:true,preserved:true});
   console.log("native backup-compatible writes PASS");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
