@@ -62,7 +62,7 @@ const assert = require("node:assert/strict");
     await shareBackup("wine-wisky-backup-2026-12-08.json",backup);
     await shareBackup("wine-wisky-backup-2026-12-08.json",backup);
     return writes.length===2 && writes[0].path!==writes[1].path &&
-      writes.every(x=>/^wine-wisky-backup-2026-12-08-[0-9a-f-]{36}\\.json$/.test(x.path)&&x.data===backup&&x.directory==="CACHE");
+      writes.every(x=>/^wine-wisky-backup-2026-12-08-[0-9a-f-]{36}\.json$/.test(x.path)&&x.data===backup&&x.directory==="CACHE");
    }finally{window.Capacitor=previous;}
   });
   assert.equal(repeated,true,"repeated backups must use separate cache files");
