@@ -33,7 +33,7 @@ export function AddPage({ onSave,bottles:collection }: { bottles:Bottle[];onSave
   if (step === "manual") return <main className="page"><header className="topbar"><div><span className="eyebrow">YOUR OWN BOTTLE</span><h1>내 술 직접 등록</h1></div><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={() => leave(()=>setStep("camera"))}><ChevronLeft /></button></header><BottleEditor onSave={onSave} onCancel={() => setStep("camera")} /></main>;
   return <main className="page">
     <header className="topbar"><div><span className="eyebrow">CAMERA FIRST</span><h1>새로운 한 병</h1></div>{step !== "camera" && <button className="icon-button" aria-label="촬영으로 돌아가기" onClick={() => leave(()=>setStep("camera"))}><ChevronLeft /></button>}</header>
-    <p className="intro-copy">내 술을 직접 등록하거나 사진 인식 데모를 체험해 보세요. 추가한 병은 이 브라우저에 저장됩니다.</p>
+    <p className="intro-copy">사진 없이도 제품명·종류·도수·용량만 입력해 바로 등록할 수 있어요. 카메라나 사진 인식은 선택 기능입니다.</p>
     {step === "camera" && <section className="camera-stage">
       <button className="camera-button" onClick={() => setStep("scan")}><Camera size={24} />사진으로 술 찾기 · 영문 라벨</button>
       <button className="secondary-button" onClick={()=>setStep("barcode")}>바코드로 등록</button>
