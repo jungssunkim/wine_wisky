@@ -40,6 +40,8 @@ export function useCabinet() {
   }catch(e){if(active){setSnapshot(s=>({...s,blocked:true,error:e instanceof Error?e.message:"앱 저장소를 열지 못했습니다."}));try{const previous=await readPreviousNativeSnapshot();if(active&&previous)setRecoveryBottles(previous.bottles);}catch{/* Keep corrupt current untouched even if previous cannot be read. */}}}finally{if(active)setLoading(false);}})();return()=>{active=false;};},[native]);
   async function commit(next: Bottle[], recover = false): Promise<boolean> {
     if(locked.current||loading)return false;
+    // Never write while recovery is blocked unless the user explicitly confirmed replacement.
+    if(snapshot.blocked && !recover)return false;
     if(native){if(!ready.current && !(recover&&snapshot.blocked))return false;locked.current=true;setSaving(true);try{const data:StoredCabinet={version:1,bottles:next};if(!ready.current)await restoreBlockedNativeSnapshot(data);else await writeNativeSnapshot(data,current.current);current.current=data;ready.current=true;setRecoveryBottles(undefined);setSnapshot({bottles:next,error:"",blocked:false,raw:null});return true;}catch(e){setSnapshot(s=>({...s,error:e instanceof Error?e.message:"저장 실패. 기존 기록은 유지됩니다."}));return false;}finally{locked.current=false;setSaving(false);}}
 
     if (snapshot.blocked && !recover) return false;
