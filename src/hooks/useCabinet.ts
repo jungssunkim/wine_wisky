@@ -73,9 +73,9 @@ export function useCabinet() {
     storageError: snapshot.error,
     storageBlocked: snapshot.blocked,
     originalData: snapshot.blocked ? snapshot.raw : undefined,
-    addBottle: (bottle: Bottle) => commit([...snapshot.bottles, bottle]),
+    addBottle: (bottle: Bottle) => snapshot.bottles.some(b => b.id === bottle.id) ? Promise.resolve(false) : commit([...snapshot.bottles, bottle]),
     deleteBottle: async (id: string) => snapshot.bottles.some(b => b.id === id) && await commit(snapshot.bottles.filter(b => b.id !== id)),
-    updateBottle: (bottle: Bottle) => commit(snapshot.bottles.map(b => b.id === bottle.id ? bottle : b)),
+    updateBottle: (bottle: Bottle) => snapshot.bottles.some(b => b.id === bottle.id) ? commit(snapshot.bottles.map(b => b.id === bottle.id ? bottle : b)) : Promise.resolve(false),
     restoreBottles: async (incoming: Bottle[], mode: "merge" | "replace") => {
       if (snapshot.blocked && mode !== "replace") return false;
       return commit(mode === "merge" ? mergeBottles(snapshot.bottles, incoming) : incoming, mode === "replace");
