@@ -37,8 +37,9 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
    let photoFormat = "jpeg";
    let photoPath = "/mock-photo";
    let fetchCount = 0;
+   let redirectBlockedAtFetch = false;
    window.Capacitor = { getPlatform: () => "android", Plugins: { Camera: { getPhoto: async () => ({ webPath: photoPath, format: photoFormat }) } } };
-   window.fetch = async () => { fetchCount++;
+   window.fetch = async (_url, options) => { fetchCount++; redirectBlockedAtFetch = options?.redirect === "error";
     return new Response(payload, { headers: { ...(declared === null ? {} : { "content-length": String(declared) }), ...(responseType === null ? {} : { "content-type": responseType }) } }); };
    try {
     // Capacitor 7: plugin proxy may be registered lazily instead of in Plugins.
@@ -53,7 +54,7 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     };
     responseType = "image/jpeg";
     const registeredPhoto = await nativePhoto("CAMERA");
-    const lazyRegistrationWorks = registeredPhoto?.size === 3 && pluginCalls.join(",") === "Camera";
+    const lazyRegistrationWorks = registeredPhoto?.size === 3 && pluginCalls.join(",") === "Camera" && redirectBlockedAtFetch;
     window.Capacitor = { getPlatform: () => "android", Plugins: { Camera: { getPhoto: async () => ({ webPath: photoPath, format: photoFormat }) } } };
     responseType = null;
     const normalFetch = window.fetch;
