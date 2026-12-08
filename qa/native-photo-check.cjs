@@ -137,10 +137,17 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     window.fetch = async () => { const response = new Response(new Uint8Array([1,2,3]), {headers: {"content-type":"image/jpeg"}}); Object.defineProperty(response,"body",{value:null}); return response; };
     let missingStreamRejected = false;
     try { await nativePhoto("PHOTOS"); } catch (e) { missingStreamRejected = /스트림/.test(String(e)); }
-    return { lazyRegistrationWorks, hiddenRedirectRejected, redirectedRemoteRejected, partialResponseRejected, remoteRejected, remoteNotFetched, unsupportedRejected, htmlRejected, headerRejected, truncatedRejected, invalidLengthRejected, nonnumericRejected, fractionalRejected, mismatchRejected, actualRejected, smallAccepted: small?.size === 3 && small?.type === "image/jpeg", uppercaseAccepted: uppercase?.type === "image/png", inferredAccepted: inferred?.type === "image/webp", unknownRejected, emptyRejected, streamedRejected, missingStreamRejected, cancelled, stoppedEarly: reads === 2 };
+    let fragmentedCancelled = false, fragments = 0;
+    window.fetch = async () => new Response(new ReadableStream({
+      pull(controller) { fragments++; controller.enqueue(new Uint8Array([1])); },
+      cancel() { fragmentedCancelled = true; }
+    }), {headers: {"content-type":"image/jpeg"}});
+    let fragmentedRejected = false;
+    try { await nativePhoto("CAMERA"); } catch (e) { fragmentedRejected = /잘게 나뉘어/.test(String(e)); }
+    return { fragmentedRejected, fragmentedCancelled, fragmentsBounded: fragments <= 4098, lazyRegistrationWorks, hiddenRedirectRejected, redirectedRemoteRejected, partialResponseRejected, remoteRejected, remoteNotFetched, unsupportedRejected, htmlRejected, headerRejected, truncatedRejected, invalidLengthRejected, nonnumericRejected, fractionalRejected, mismatchRejected, actualRejected, smallAccepted: small?.size === 3 && small?.type === "image/jpeg", uppercaseAccepted: uppercase?.type === "image/png", inferredAccepted: inferred?.type === "image/webp", unknownRejected, emptyRejected, streamedRejected, missingStreamRejected, cancelled, stoppedEarly: reads === 2 };
    } finally { window.fetch = originalFetch; window.Capacitor = originalCap; }
   });
-  assert.deepEqual(result, { lazyRegistrationWorks: true, hiddenRedirectRejected: true, redirectedRemoteRejected: true, partialResponseRejected: true, remoteRejected: true, remoteNotFetched: true, unsupportedRejected: true, htmlRejected: true, headerRejected: true, truncatedRejected: true, invalidLengthRejected: true, nonnumericRejected: true, fractionalRejected: true, mismatchRejected: true, actualRejected: true, smallAccepted: true, uppercaseAccepted: true, inferredAccepted: true, unknownRejected: true, emptyRejected: true, streamedRejected: true, missingStreamRejected: true, cancelled: true, stoppedEarly: true });
+  assert.deepEqual(result, { fragmentedRejected: true, fragmentedCancelled: true, fragmentsBounded: true, lazyRegistrationWorks: true, hiddenRedirectRejected: true, redirectedRemoteRejected: true, partialResponseRejected: true, remoteRejected: true, remoteNotFetched: true, unsupportedRejected: true, htmlRejected: true, headerRejected: true, truncatedRejected: true, invalidLengthRejected: true, nonnumericRejected: true, fractionalRejected: true, mismatchRejected: true, actualRejected: true, smallAccepted: true, uppercaseAccepted: true, inferredAccepted: true, unknownRejected: true, emptyRejected: true, streamedRejected: true, missingStreamRejected: true, cancelled: true, stoppedEarly: true });
   console.log("native photo size limits PASS");
  } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
