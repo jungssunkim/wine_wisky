@@ -63,12 +63,15 @@ const assert = require("node:assert/strict");
     try{await shareBackup("normal.json",raw);}catch{ordinaryRejected=true;}
     const exported=await shareUnreadableRecovery(raw);
     const exact=exported&&writes.length===1&&writes[0].data===raw&&writes[0].directory==="CACHE"&&writes[0].path.endsWith(".txt")&&shares.length===1;
+    const firstPath=writes[0].path;
+    await shareUnreadableRecovery(raw);
+    const distinct=writes.length===2&&writes[1].path!==firstPath&&/^wine-wisky-unreadable-[0-9a-f-]{36}\\.txt$/.test(firstPath);
     let oversizedRejected=false;
     try{await shareUnreadableRecovery("가".repeat(4*1024*1024));}catch{oversizedRejected=true;}
-    return {ordinaryRejected,exact,oversizedRejected,unchanged:writes.length===1};
+    return {ordinaryRejected,exact,distinct,oversizedRejected,unchanged:writes.length===2};
    }finally{window.Capacitor=previous;}
   });
-  assert.deepEqual(recovery,{ordinaryRejected:true,exact:true,oversizedRejected:true,unchanged:true});
+  assert.deepEqual(recovery,{ordinaryRejected:true,exact:true,distinct:true,oversizedRejected:true,unchanged:true});
   console.log("native backup share URI and schema guards PASS");
  } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
