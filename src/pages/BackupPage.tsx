@@ -1,4 +1,4 @@
-import { shareBackup } from "../lib/nativeBridge";
+import { shareBackup, shareUnreadableRecovery } from "../lib/nativeBridge";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Download, Upload } from "lucide-react";
 import type { Bottle } from "../types";
@@ -53,7 +53,7 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
       <button className="camera-button" disabled={blocked} onClick={exportData}><Download size={18} />백업 파일 저장</button>
       {blocked && recoveryBottles && <button className="secondary-button" onClick={async()=>{setError("");setMessage("");try{const data=serializeBackup(recoveryBottles);const name="wine-wisky-previous-snapshot.json";if(await shareBackup(name,data))setMessage("직전 정상 저장본을 공유 메뉴에서 외부에 보관해 주세요.");else{downloadText(name,data);setMessage("직전 정상 저장본 다운로드를 요청했어요.");}}catch(e){setError(e instanceof Error?e.message:"이전 저장본을 내보내지 못했어요.");}}}>직전 정상 저장본 내보내기 ({recoveryBottles.length}병)</button>}
       {blocked && typeof originalData === "string" && <button className="secondary-button" onClick={async () => {
-        try { if(await shareBackup("wine-wisky-unreadable-original.json",originalData)){setMessage("공유 메뉴에서 원본 파일을 보관해 주세요.");return;} downloadText("wine-wisky-unreadable-original.json", originalData); setMessage("원본 파일 다운로드를 요청했어요. 정상 백업 파일은 아닙니다."); }
+        try { if(await shareUnreadableRecovery(originalData)){setMessage("공유 메뉴에서 원본 파일을 보관해 주세요.");return;} downloadText("wine-wisky-unreadable-original.txt", originalData); setMessage("원본 파일 다운로드를 요청했어요. 정상 백업 파일은 아닙니다."); }
         catch { setError("원본 파일을 내려받지 못했어요."); }
       }}>읽지 못한 원본 파일 저장</button>}
       {blocked && recoveryBottles && <p className="backup-help">이전 저장본은 확인용으로만 내보냅니다. 손상된 최신 데이터는 자동 교체하거나 삭제하지 않습니다.</p>}
