@@ -1,0 +1,11 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const workflow=fs.readFileSync(".github/workflows/android.yml","utf8");
+assert.match(workflow,/apksigner" verify --verbose artifacts\/cabinet-debug\.apk/);
+assert.match(workflow,/apksigner" verify --print-certs artifacts\/cabinet-debug\.apk > artifacts\/SIGNER-CERTIFICATE\.txt/);
+assert.match(workflow,/Signer #1 certificate SHA-256 digest: \[0-9a-f\]\{64\}/);
+assert.match(workflow,/DEBUG APK ONLY: CI debug signing identity is not stable/);
+assert.match(workflow,/artifacts\/SHA256SUMS\.txt/);
+assert.match(workflow,/path: artifacts\//);
+assert.doesNotMatch(workflow,/\.jks|\.keystore|storePassword|keyPassword|SIGNING_KEY|base64 --decode/);
+console.log("Android debug signing disclosure and fingerprint artifact PASS");
