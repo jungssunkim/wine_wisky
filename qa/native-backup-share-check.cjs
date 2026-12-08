@@ -50,6 +50,22 @@ const assert = require("node:assert/strict");
   });
   assert.deepEqual(result, { scalarRejected: true, foreignRejected: true, invalidBottleRejected: true, noWritesOnBadSchema: true, missingUriRejected: true, noShareWithoutUri: true, unsafeUriRejected: true, noShareWithUnsafeUri: true, contentUriValid: true, traversalRejected: true, hiddenRejected: true, oversizeRejected: true, wrongExtensionRejected: true, malformedRejected: true, emptyRejected: true,
    noWritesOnInvalid: true, valid: true, writes: 1, shares: 2, cache: true });
+  const repeated = await page.evaluate(async () => {
+   const {shareBackup}=await import("/src/lib/nativeBridge.ts");
+   const previous=window.Capacitor,writes=[];
+   window.Capacitor={getPlatform:()=>"android",Plugins:{
+    Filesystem:{writeFile:async args=>{writes.push(args);return {uri:"file:///cache/backup.json"};}},
+    Share:{share:async()=>{}}
+   }};
+   try {
+    const backup=JSON.stringify({format:"wine-wisky-cabinet",version:1,bottles:[]});
+    await shareBackup("wine-wisky-backup-2026-12-08.json",backup);
+    await shareBackup("wine-wisky-backup-2026-12-08.json",backup);
+    return writes.length===2 && writes[0].path!==writes[1].path &&
+      writes.every(x=>/^wine-wisky-backup-2026-12-08-[0-9a-f-]{36}\\.json$/.test(x.path)&&x.data===backup&&x.directory==="CACHE");
+   }finally{window.Capacitor=previous;}
+  });
+  assert.equal(repeated,true,"repeated backups must use separate cache files");
   const recovery = await page.evaluate(async () => {
    const {shareUnreadableRecovery,shareBackup} = await import("/src/lib/nativeBridge.ts");
    const previous=window.Capacitor, writes=[],shares=[];
