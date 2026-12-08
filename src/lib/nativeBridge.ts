@@ -94,7 +94,11 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
   }catch(e){await reader.cancel().catch(()=>{});throw e;}
   finally{reader.releaseLock();}
   blob=new Blob(chunks);
- }else blob=await response.blob();
+ }else {
+  // Without a readable stream we cannot enforce a hard byte limit while buffering.
+  // Fail closed rather than trusting an absent or forged Content-Length.
+  throw new Error("사진 데이터 스트림을 읽을 수 없어요. 다른 사진으로 시도해 주세요.");
+ }
  if(!blob.size||blob.size>limit)throw new Error("10MB 이하의 사진을 선택해 주세요.");
  // A truncated camera response must never be accepted as a complete photo.
  if(reportedSize!==undefined&&blob.size!==reportedSize)throw new Error("사진 데이터가 일부만 전송되었습니다.");
