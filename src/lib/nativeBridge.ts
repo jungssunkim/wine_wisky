@@ -35,6 +35,7 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  const response=await fetch(photo.webPath);
  if(!response.ok)throw new Error("사진을 읽지 못했어요.");
  // fetch follows redirects by default; reject a redirected remote destination.
+ if(response.redirected&&!response.url)throw new Error("카메라 사진의 리디렉션 경로를 확인하지 못했어요.");
  if(response.url){
   const finalUrl=new URL(response.url,window.location.href);
   if((finalUrl.origin!==window.location.origin&&!(finalUrl.protocol==="capacitor:"&&finalUrl.hostname==="localhost"))||finalUrl.username||finalUrl.password)throw new Error("카메라 사진 경로가 올바르지 않습니다.");
