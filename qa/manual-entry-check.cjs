@@ -116,5 +116,19 @@ const KEY = 'wine-wisky:cabinet:v1';
   console.log(width+'px: manual entry, photo resize/reload/removal/fallback, invalid uploads, editing/cancel, journal preservation and pairing PASS');
   await page.close();
  }
+ // Photo-free registration must remain usable when native camera is unavailable.
+ const noPhoto = await browser.newPage({viewport:{width:390,height:844}});
+ await noPhoto.goto('http://127.0.0.1:5173');
+ await noPhoto.getByRole('button',{name:'술 추가',exact:true}).click();
+ await noPhoto.getByText('사진 없이도 제품명·종류·도수·용량만 입력해 바로 등록할 수 있어요.',{exact:false}).waitFor();
+ await noPhoto.getByRole('button',{name:'내 술 직접 등록 · 사진 첨부',exact:true}).click();
+ await noPhoto.getByRole('textbox',{name:'제품명 *',exact:true}).fill('사진 없는 테스트 술');
+ await noPhoto.getByRole('spinbutton',{name:'도수 (%) *',exact:true}).fill('25');
+ await noPhoto.getByRole('button',{name:'내 술장에 저장',exact:true}).click();
+ await noPhoto.getByRole('heading',{name:'나의 술장',exact:true}).waitFor();
+ await noPhoto.reload();
+ await noPhoto.getByRole('button',{name:'사진 없는 테스트 술',exact:true}).waitFor();
+ await noPhoto.close();
+ console.log('photo-free manual registration and reload PASS');
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});
