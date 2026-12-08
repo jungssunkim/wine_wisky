@@ -50,6 +50,25 @@ const assert = require("node:assert/strict");
   });
   assert.deepEqual(result, { scalarRejected: true, foreignRejected: true, invalidBottleRejected: true, noWritesOnBadSchema: true, missingUriRejected: true, noShareWithoutUri: true, unsafeUriRejected: true, noShareWithUnsafeUri: true, contentUriValid: true, traversalRejected: true, hiddenRejected: true, oversizeRejected: true, wrongExtensionRejected: true, malformedRejected: true, emptyRejected: true,
    noWritesOnInvalid: true, valid: true, writes: 1, shares: 2, cache: true });
+  const recovery = await page.evaluate(async () => {
+   const {shareUnreadableRecovery,shareBackup} = await import("/src/lib/nativeBridge.ts");
+   const previous=window.Capacitor, writes=[],shares=[];
+   window.Capacitor={getPlatform:()=> "android",Plugins:{
+    Filesystem:{writeFile:async args=>{writes.push(args);return {uri:"file:///cache/recovery.txt"};}},
+    Share:{share:async args=>{shares.push(args);}}
+   }};
+   try {
+    const raw="{invalid-json\\n원본 그대로";
+    let ordinaryRejected=false;
+    try{await shareBackup("normal.json",raw);}catch{ordinaryRejected=true;}
+    const exported=await shareUnreadableRecovery(raw);
+    const exact=exported&&writes.length===1&&writes[0].data===raw&&writes[0].directory==="CACHE"&&writes[0].path.endsWith(".txt")&&shares.length===1;
+    let oversizedRejected=false;
+    try{await shareUnreadableRecovery("가".repeat(4*1024*1024));}catch{oversizedRejected=true;}
+    return {ordinaryRejected,exact,oversizedRejected,unchanged:writes.length===1};
+   }finally{window.Capacitor=previous;}
+  });
+  assert.deepEqual(recovery,{ordinaryRejected:true,exact:true,oversizedRejected:true,unchanged:true});
   console.log("native backup share URI and schema guards PASS");
  } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
