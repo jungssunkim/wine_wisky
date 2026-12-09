@@ -123,6 +123,17 @@ export async function stageLegacyBottlePhotos(
       tx.onabort = () => reject(tx.error ?? new Error("사진 일괄 저장 중단"));
     });
   } finally { db.close(); }
+  // A committed write is not enough: verify every persisted image before handing
+  // references to a future snapshot migration. Never modify the source snapshot.
+  for (const item of decoded) {
+    const persisted = await readNativePhoto(item.photoId);
+    if (persisted.type !== item.blob.type || persisted.size !== item.blob.size)
+      throw new Error("이전한 사진 검증에 실패했습니다. 기존 사진은 유지하세요.");
+    const [source, target] = await Promise.all([item.blob.arrayBuffer(), persisted.arrayBuffer()]);
+    const a = new Uint8Array(source), b = new Uint8Array(target);
+    if (a.some((byte, index) => byte !== b[index]))
+      throw new Error("이전한 사진 검증에 실패했습니다. 기존 사진은 유지하세요.");
+  }
   const staged: Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }> =
     decoded.map(({ bottleId, field, photoId }) => ({ bottleId, field, photoId }));
   return staged;
