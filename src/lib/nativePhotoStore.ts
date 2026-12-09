@@ -218,3 +218,24 @@ export async function exportNativePhotoDataUrl(id: string): Promise<string> {
     throw new Error("사진 백업 검증에 실패했습니다.");
   return encoded;
 }
+
+
+/** Build a legacy-compatible export copy from verified staged photos.
+ * Never mutates the original bottles, saved snapshot, or photo database.
+ * If any staged photo is missing or corrupt, no partial export is returned. */
+export async function createLegacyPhotoBackupCopy<T extends {
+  id: string; bottleImageUrl?: string; originalBottleImageUrl?: string
+}>(
+  bottles: ReadonlyArray<T>,
+  staged: ReadonlyArray<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }>
+): Promise<T[]> {
+  await verifyStagedPhotoManifest(bottles, staged);
+  const copies = bottles.map(bottle => ({ ...bottle }));
+  const indices = new Map(copies.map((bottle, index) => [bottle.id, index]));
+  for (const item of staged) {
+    const index = indices.get(item.bottleId);
+    if (index === undefined) throw new Error("사진 백업 대상 병을 찾을 수 없습니다.");
+    copies[index][item.field] = await exportNativePhotoDataUrl(item.photoId);
+  }
+  return copies;
+}
