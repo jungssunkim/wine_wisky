@@ -106,6 +106,10 @@ export async function stageLegacyBottlePhotos(
     seen.add(bottle.id);
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
       const value = bottle[field];
+      // Null/undefined are valid empty legacy fields, but malformed values must
+      // not be silently omitted from a future photo migration.
+      if (value != null && typeof value !== "string")
+        throw new Error("사진 필드 형식이 올바르지 않습니다. 기존 데이터를 유지하세요.");
       if (typeof value === "string" && /^data:/i.test(value)) {
         // Decode once below, after collecting all candidates, before any write.
         candidates.push({ bottleId: bottle.id, field, dataUrl: value });
