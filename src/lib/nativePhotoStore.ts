@@ -138,3 +138,32 @@ export async function stageLegacyBottlePhotos(
     decoded.map(({ bottleId, field, photoId }) => ({ bottleId, field, photoId }));
   return staged;
 }
+
+/** Read-only guard for a future snapshot reference switch. Reject stale or
+ * incomplete staged manifests; the caller still owns backup compatibility. */
+export function validateStagedPhotoManifest(
+  bottles: ReadonlyArray<{ id: string; bottleImageUrl?: string; originalBottleImageUrl?: string }>,
+  staged: ReadonlyArray<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }>
+): void {
+  const expected = new Set<string>();
+  const bottleIds = new Set<string>();
+  for (const bottle of bottles) {
+    if (!bottle.id || bottleIds.has(bottle.id)) throw new Error("병 식별자가 중복되거나 누락되었습니다.");
+    bottleIds.add(bottle.id);
+    for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
+      if (bottle[field]?.startsWith("data:")) {
+        decodeLegacyPhotoDataUrl(bottle[field]!);
+        expected.add(JSON.stringify([bottle.id, field]));
+      }
+    }
+  }
+  const seen = new Set<string>();
+  for (const item of staged) {
+    const key = JSON.stringify([item.bottleId, item.field]);
+    if (!expected.has(key) || seen.has(key) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.photoId))
+      throw new Error("사진 이전 참조 목록이 원본과 일치하지 않습니다.");
+    seen.add(key);
+  }
+  if (seen.size !== expected.size) throw new Error("일부 사진 이전 참조가 누락되었습니다.");
+}
