@@ -72,3 +72,18 @@ export function decodeLegacyPhotoDataUrl(value: string): Blob {
   validatePhoto(blob);
   return blob;
 }
+
+/** Copy-only migration step: verify persisted bytes before returning the new reference.
+ * The caller must keep the original inline photo until its own snapshot transaction succeeds. */
+export async function copyLegacyPhotoToNativeStore(dataUrl: string): Promise<string> {
+  const original = decodeLegacyPhotoDataUrl(dataUrl);
+  const id = await saveNativePhoto(original);
+  const persisted = await readNativePhoto(id);
+  if (persisted.type !== original.type || persisted.size !== original.size)
+    throw new Error("이전한 사진 검증에 실패했습니다. 기존 사진은 유지하세요.");
+  const [source, target] = await Promise.all([original.arrayBuffer(), persisted.arrayBuffer()]);
+  const a = new Uint8Array(source), b = new Uint8Array(target);
+  if (a.some((byte, index) => byte !== b[index]))
+    throw new Error("이전한 사진 검증에 실패했습니다. 기존 사진은 유지하세요.");
+  return id;
+}
