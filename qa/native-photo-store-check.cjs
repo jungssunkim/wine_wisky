@@ -25,9 +25,15 @@ const assert = require("node:assert/strict");
       let malformedRejected=false,oversizeLegacyRejected=false;
       try { photos.decodeLegacyPhotoDataUrl("data:image/png;base64,%%%"); } catch { malformedRejected=true; }
       try { photos.decodeLegacyPhotoDataUrl("data:image/png;base64,"+"AAAA".repeat(4*1024*1024+1)); } catch { oversizeLegacyRejected=true; }
-      return {copied:Array.from(new Uint8Array(await copied.arrayBuffer())),copiedType:copied.type,invalidCopyRejected,legacy:Array.from(new Uint8Array(await legacy.arrayBuffer())),malformedRejected,oversizeLegacyRejected,unique:id1!==id2,first:Array.from(new Uint8Array(await read1.arrayBuffer())),second:Array.from(new Uint8Array(await read2.arrayBuffer())),types:[read1.type,read2.type],rejectedType,rejectedSize,rejectedMissing};
+      const originalBottles=[{id:"a",bottleImageUrl:"data:image/png;base64,AQID",originalBottleImageUrl:"https://example.com/untouched.png"},{id:"b",originalBottleImageUrl:"data:image/png;base64,AQID"}];
+      const before=JSON.stringify(originalBottles);
+      const staged=await photos.stageLegacyBottlePhotos(originalBottles);
+      const stagedBytes=await Promise.all(staged.map(async item=>Array.from(new Uint8Array(await (await photos.readNativePhoto(item.photoId)).arrayBuffer()))));
+      let duplicateRejected=false;
+      try {await photos.stageLegacyBottlePhotos([{id:"same"},{id:"same"}]);} catch {duplicateRejected=true;}
+      return {stagedFields:staged.map(item=>[item.bottleId,item.field]),stagedBytes,originalUntouched:JSON.stringify(originalBottles)===before,duplicateRejected,copied:Array.from(new Uint8Array(await copied.arrayBuffer())),copiedType:copied.type,invalidCopyRejected,legacy:Array.from(new Uint8Array(await legacy.arrayBuffer())),malformedRejected,oversizeLegacyRejected,unique:id1!==id2,first:Array.from(new Uint8Array(await read1.arrayBuffer())),second:Array.from(new Uint8Array(await read2.arrayBuffer())),types:[read1.type,read2.type],rejectedType,rejectedSize,rejectedMissing};
     });
-    assert.deepEqual(result,{copied:[1,2,3],copiedType:"image/png",invalidCopyRejected:true,legacy:[1,2,3],malformedRejected:true,oversizeLegacyRejected:true,unique:true,first:[1,2,3,4],second:[5,6,7],types:["image/jpeg","image/png"],rejectedType:true,rejectedSize:true,rejectedMissing:true});
+    assert.deepEqual(result,{stagedFields:[["a","bottleImageUrl"],["b","originalBottleImageUrl"]],stagedBytes:[[1,2,3],[1,2,3]],originalUntouched:true,duplicateRejected:true,copied:[1,2,3],copiedType:"image/png",invalidCopyRejected:true,legacy:[1,2,3],malformedRejected:true,oversizeLegacyRejected:true,unique:true,first:[1,2,3,4],second:[5,6,7],types:["image/jpeg","image/png"],rejectedType:true,rejectedSize:true,rejectedMissing:true});
     console.log("native photo blob store additive writes, reads and guards PASS");
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});
