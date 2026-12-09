@@ -17,9 +17,13 @@ const assert = require("node:assert/strict");
       try { await photos.saveNativePhoto(new Blob(["x"], {type:"text/plain"})); } catch { rejectedType=true; }
       try { await photos.saveNativePhoto(new Blob([new Uint8Array(12*1024*1024+1)], {type:"image/jpeg"})); } catch { rejectedSize=true; }
       try { await photos.readNativePhoto("00000000-0000-4000-8000-000000000000"); } catch { rejectedMissing=true; }
-      return {unique:id1!==id2,first:Array.from(new Uint8Array(await read1.arrayBuffer())),second:Array.from(new Uint8Array(await read2.arrayBuffer())),types:[read1.type,read2.type],rejectedType,rejectedSize,rejectedMissing};
+      const legacy=photos.decodeLegacyPhotoDataUrl("data:image/png;base64,AQID");
+      let malformedRejected=false,oversizeLegacyRejected=false;
+      try { photos.decodeLegacyPhotoDataUrl("data:image/png;base64,%%%"); } catch { malformedRejected=true; }
+      try { photos.decodeLegacyPhotoDataUrl("data:image/png;base64,"+"AAAA".repeat(4*1024*1024)); } catch { oversizeLegacyRejected=true; }
+      return {legacy:Array.from(new Uint8Array(await legacy.arrayBuffer())),malformedRejected,oversizeLegacyRejected,unique:id1!==id2,first:Array.from(new Uint8Array(await read1.arrayBuffer())),second:Array.from(new Uint8Array(await read2.arrayBuffer())),types:[read1.type,read2.type],rejectedType,rejectedSize,rejectedMissing};
     });
-    assert.deepEqual(result,{unique:true,first:[1,2,3,4],second:[5,6,7],types:["image/jpeg","image/png"],rejectedType:true,rejectedSize:true,rejectedMissing:true});
+    assert.deepEqual(result,{legacy:[1,2,3],malformedRejected:true,oversizeLegacyRejected:true,unique:true,first:[1,2,3,4],second:[5,6,7],types:["image/jpeg","image/png"],rejectedType:true,rejectedSize:true,rejectedMissing:true});
     console.log("native photo blob store additive writes, reads and guards PASS");
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});
