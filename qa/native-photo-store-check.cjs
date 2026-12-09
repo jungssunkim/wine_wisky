@@ -110,15 +110,15 @@ const assert = require("node:assert/strict");
       try {photos.validateStagedPhotoManifest(originalBottles,[...staged.slice(0,1),{...staged[1],bottleId:"wrong"}]);} catch {staleManifestRejected=true;}
       try {photos.validateStagedPhotoManifest(originalBottles,[{...staged[0],photoId:"invalid"},staged[1]]);} catch {invalidManifestIdRejected=true;}
 
+      let duplicateRejected=false;
+      try {await photos.stageLegacyBottlePhotos([{id:"same"},{id:"same"}]);} catch {duplicateRejected=true;}
+      const countPhotos=()=>new Promise((resolve,reject)=>{const req=indexedDB.open("cabinet-photo-v1");req.onsuccess=()=>{const db=req.result;const tx=db.transaction("photos","readonly");const count=tx.objectStore("photos").count();tx.oncomplete=()=>{resolve(count.result);db.close()};tx.onerror=()=>reject(tx.error)};req.onerror=()=>reject(req.error)});
       let malformedFieldRejected=false;
       const beforeMalformedField=await countPhotos();
       try { await photos.stageLegacyBottlePhotos([{id:"bad-field",bottleImageUrl:123}]); }
       catch { malformedFieldRejected=true; }
       const malformedFieldUnchanged=(await countPhotos())===beforeMalformedField;
       const nullableFieldAccepted=(await photos.stageLegacyBottlePhotos([{id:"null-field",bottleImageUrl:null}])).length===0;
-      let duplicateRejected=false;
-      try {await photos.stageLegacyBottlePhotos([{id:"same"},{id:"same"}]);} catch {duplicateRejected=true;}
-      const countPhotos=()=>new Promise((resolve,reject)=>{const req=indexedDB.open("cabinet-photo-v1");req.onsuccess=()=>{const db=req.result;const tx=db.transaction("photos","readonly");const count=tx.objectStore("photos").count();tx.oncomplete=()=>{resolve(count.result);db.close()};tx.onerror=()=>reject(tx.error)};req.onerror=()=>reject(req.error)});
       const beforeRejectedBatch=await countPhotos();
       const emptyBatch=await photos.stageLegacyBottlePhotos([{id:"no-photo",bottleImageUrl:"https://example.com/keep.jpg"}]);
       const emptyBatchUnchanged=(await countPhotos())===beforeRejectedBatch;
