@@ -58,6 +58,10 @@ export async function readNativePhoto(id: string): Promise<Blob> {
 /** Decode legacy inline photos before a future opt-in migration. This function
  * never changes or deletes the original bottle data. */
 export function decodeLegacyPhotoDataUrl(value: string): Blob {
+  // Bound input length before applying the Base64 regex: malformed giant strings
+  // must not consume unbounded parsing work or allocate decoded image memory.
+  if (typeof value !== "string" || value.length > 64 + Math.ceil(MAX_PHOTO_BYTES / 3) * 4)
+    throw new Error("기존 사진 형식 또는 용량이 올바르지 않습니다.");
   const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
   if (!match || match[2].length % 4 !== 0) throw new Error("기존 사진 형식이 올바르지 않습니다.");
   // Base64 is ~4/3 of binary size. Reject oversized payloads before decoding.
