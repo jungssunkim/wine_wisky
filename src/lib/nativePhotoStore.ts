@@ -87,3 +87,24 @@ export async function copyLegacyPhotoToNativeStore(dataUrl: string): Promise<str
     throw new Error("이전한 사진 검증에 실패했습니다. 기존 사진은 유지하세요.");
   return id;
 }
+
+/** Stage photo copies for a snapshot without modifying bottles or their inline URLs.
+ * Consumers must not replace the source snapshot until backup/export semantics are preserved. */
+export async function stageLegacyBottlePhotos(
+  bottles: ReadonlyArray<{ id: string; bottleImageUrl?: string; originalBottleImageUrl?: string }>
+): Promise<Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }>> {
+  const staged: Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }> = [];
+  const seen = new Set<string>();
+  for (const bottle of bottles) {
+    if (!bottle.id || seen.has(bottle.id)) throw new Error("중복되거나 누락된 병 식별자입니다. 사진 이전을 중단했습니다.");
+    seen.add(bottle.id);
+    for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
+      const value = bottle[field];
+      if (value?.startsWith("data:")) {
+        const photoId = await copyLegacyPhotoToNativeStore(value);
+        staged.push({ bottleId: bottle.id, field, photoId });
+      }
+    }
+  }
+  return staged;
+}
