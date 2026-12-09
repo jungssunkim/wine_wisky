@@ -54,3 +54,21 @@ export async function readNativePhoto(id: string): Promise<Blob> {
     });
   } finally { db.close(); }
 }
+
+/** Decode legacy inline photos before a future opt-in migration. This function
+ * never changes or deletes the original bottle data. */
+export function decodeLegacyPhotoDataUrl(value: string): Blob {
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match || match[2].length % 4 !== 0) throw new Error("기존 사진 형식이 올바르지 않습니다.");
+  // Base64 is ~4/3 of binary size. Reject oversized payloads before decoding.
+  if (match[2].length > Math.ceil(MAX_PHOTO_BYTES / 3) * 4) throw new Error("기존 사진 용량이 너무 큽니다.");
+  let bytes: Uint8Array;
+  try {
+    const decoded = atob(match[2]);
+    bytes = Uint8Array.from(decoded, char => char.charCodeAt(0));
+    if (btoa(decoded) !== match[2]) throw new Error("noncanonical");
+  } catch { throw new Error("기존 사진 데이터가 손상되었습니다."); }
+  const blob = new Blob([bytes], { type: match[1] });
+  validatePhoto(blob);
+  return blob;
+}
