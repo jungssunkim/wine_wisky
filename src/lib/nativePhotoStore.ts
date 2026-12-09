@@ -241,7 +241,14 @@ export async function createLegacyPhotoBackupCopy<T extends {
   for (const item of manifest) {
     const index = indices.get(item.bottleId);
     if (index === undefined) throw new Error("사진 백업 대상 병을 찾을 수 없습니다.");
-    copies[index][item.field] = await exportNativePhotoDataUrl(item.photoId);
+    const exported = await exportNativePhotoDataUrl(item.photoId);
+    // The stored blob may change after manifest verification but before export.
+    // Compare the actual exported bytes with the snapshotted legacy source.
+    // Never return a backup that silently substitutes a different photograph.
+    const original = copies[index][item.field];
+    if (typeof original !== "string" || exported !== original)
+      throw new Error("사진 백업 중 원본과 저장소 사진이 달라졌습니다.");
+    copies[index][item.field] = exported;
   }
   return copies;
 }
