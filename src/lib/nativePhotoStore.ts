@@ -68,7 +68,7 @@ export function decodeLegacyPhotoDataUrl(value: string): Blob {
     bytes = Uint8Array.from(decoded, char => char.charCodeAt(0));
     if (btoa(decoded) !== match[2]) throw new Error("noncanonical");
   } catch { throw new Error("기존 사진 데이터가 손상되었습니다."); }
-  const blob = new Blob([bytes], { type: match[1] });
+  const blob = new Blob([Uint8Array.from(bytes).buffer], { type: match[1] });
   validatePhoto(blob);
   return blob;
 }
