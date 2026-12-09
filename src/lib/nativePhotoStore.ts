@@ -167,3 +167,25 @@ export function validateStagedPhotoManifest(
   }
   if (seen.size !== expected.size) throw new Error("일부 사진 이전 참조가 누락되었습니다.");
 }
+
+/** Read-only verification before any future snapshot reference switch.
+ * A syntactically valid manifest alone cannot prove the blobs still exist or match. */
+export async function verifyStagedPhotoManifest(
+  bottles: ReadonlyArray<{ id: string; bottleImageUrl?: string; originalBottleImageUrl?: string }>,
+  staged: ReadonlyArray<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }>
+): Promise<void> {
+  validateStagedPhotoManifest(bottles, staged);
+  const originals = new Map(bottles.map(bottle => [bottle.id, bottle]));
+  for (const item of staged) {
+    const dataUrl = originals.get(item.bottleId)?.[item.field];
+    if (!dataUrl) throw new Error("사진 이전 원본을 찾을 수 없습니다.");
+    const original = decodeLegacyPhotoDataUrl(dataUrl);
+    const persisted = await readNativePhoto(item.photoId);
+    if (original.type !== persisted.type || original.size !== persisted.size)
+      throw new Error("이전 사진이 원본과 일치하지 않습니다.");
+    const [a, b] = await Promise.all([original.arrayBuffer(), persisted.arrayBuffer()]);
+    const source = new Uint8Array(a), target = new Uint8Array(b);
+    if (source.some((byte, index) => byte !== target[index]))
+      throw new Error("이전 사진이 원본과 일치하지 않습니다.");
+  }
+}
