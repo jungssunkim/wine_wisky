@@ -108,10 +108,22 @@ export async function stageLegacyBottlePhotos(
       }
     }
   }
-  const staged: Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }> = [];
-  for (const candidate of candidates) {
-    const photoId = await copyLegacyPhotoToNativeStore(candidate.dataUrl);
-    staged.push({ bottleId: candidate.bottleId, field: candidate.field, photoId });
-  }
+  // Decode all candidates before opening a write transaction. IndexedDB commits
+  // the entire batch or none of it, including quota/constraint failures.
+  const decoded = candidates.map(candidate => ({ ...candidate, blob: decodeLegacyPhotoDataUrl(candidate.dataUrl), photoId: crypto.randomUUID() }));
+  if (decoded.length === 0) return [];
+  const db = await openPhotoDB();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      const store = tx.objectStore(STORE);
+      for (const item of decoded) store.add(item.blob, item.photoId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("사진 일괄 저장 실패"));
+      tx.onabort = () => reject(tx.error ?? new Error("사진 일괄 저장 중단"));
+    });
+  } finally { db.close(); }
+  const staged: Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }> =
+    decoded.map(({ bottleId, field, photoId }) => ({ bottleId, field, photoId }));
   return staged;
 }
