@@ -102,7 +102,7 @@ export async function stageLegacyBottlePhotos(
     seen.add(bottle.id);
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
       const value = bottle[field];
-      if (value?.startsWith("data:")) {
+      if (typeof value === "string" && /^data:/i.test(value)) {
         // Decode once below, after collecting all candidates, before any write.
         candidates.push({ bottleId: bottle.id, field, dataUrl: value });
       }
@@ -151,7 +151,7 @@ export function validateStagedPhotoManifest(
     if (!bottle.id || bottleIds.has(bottle.id)) throw new Error("병 식별자가 중복되거나 누락되었습니다.");
     bottleIds.add(bottle.id);
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
-      if (bottle[field]?.startsWith("data:")) {
+      if (typeof bottle[field] === "string" && /^data:/i.test(bottle[field]!)) {
         decodeLegacyPhotoDataUrl(bottle[field]!);
         expected.add(JSON.stringify([bottle.id, field]));
       }
