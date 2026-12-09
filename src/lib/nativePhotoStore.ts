@@ -193,3 +193,28 @@ export async function verifyStagedPhotoManifest(
       throw new Error("이전 사진이 원본과 일치하지 않습니다.");
   }
 }
+
+
+/** Rehydrate an independently stored photo into the legacy JSON backup format.
+ * This is read-only: no snapshot fields or stored blobs are changed. */
+export async function exportNativePhotoDataUrl(id: string): Promise<string> {
+  const blob = await readNativePhoto(id);
+  const encoded = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === "string"
+      ? resolve(reader.result)
+      : reject(new Error("사진 백업 인코딩에 실패했습니다."));
+    reader.onerror = () => reject(reader.error ?? new Error("사진 백업 인코딩에 실패했습니다."));
+    reader.onabort = () => reject(new Error("사진 백업 인코딩이 중단되었습니다."));
+    reader.readAsDataURL(blob);
+  });
+  // Validate the exported representation, including the actual decoded bytes.
+  const roundtrip = decodeLegacyPhotoDataUrl(encoded);
+  if (roundtrip.type !== blob.type || roundtrip.size !== blob.size)
+    throw new Error("사진 백업 검증에 실패했습니다.");
+  const [source, target] = await Promise.all([blob.arrayBuffer(), roundtrip.arrayBuffer()]);
+  const a = new Uint8Array(source), b = new Uint8Array(target);
+  if (a.some((byte, index) => byte !== b[index]))
+    throw new Error("사진 백업 검증에 실패했습니다.");
+  return encoded;
+}
