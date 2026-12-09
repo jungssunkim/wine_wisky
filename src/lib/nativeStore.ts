@@ -80,13 +80,14 @@ export async function readPreservedNativeRecoveryRecord(key:string):Promise<unkn
 }
 
 /** Read-only health summary for a recovery screen; never repairs or deletes records. */
-export async function inspectNativeStorageHealth():Promise<{current:"missing"|"valid"|"damaged";previous:"missing"|"valid"|"damaged";preservedCount:number}>{
+export async function inspectNativeStorageHealth():Promise<{current:"missing"|"valid"|"damaged";previous:"missing"|"valid"|"damaged";currentBackupReady:boolean;previousBackupReady:boolean;preservedCount:number}>{
  const db=await openDB();
  try{return await new Promise((resolve,reject)=>{
   const tx=db.transaction(STORE,"readonly");const store=tx.objectStore(STORE);
   const current=store.get("current"),previous=store.get("previous"),keys=store.getAllKeys();
   const status=(value:unknown)=>value===undefined?"missing":validateSnapshot(value)?"valid":"damaged";
-  tx.oncomplete=()=>resolve({current:status(current.result),previous:status(previous.result),preservedCount:keys.result.filter(key=>typeof key==="string"&&/^unreadable-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)).length});
+  const backupReady=(value:unknown)=>{if(!validateSnapshot(value))return false;try{serializeBackup(value.bottles);return true;}catch{return false;}};
+  tx.oncomplete=()=>resolve({current:status(current.result),previous:status(previous.result),currentBackupReady:backupReady(current.result),previousBackupReady:backupReady(previous.result),preservedCount:keys.result.filter(key=>typeof key==="string"&&/^unreadable-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)).length});
   tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
  });}finally{db.close();}
 }
