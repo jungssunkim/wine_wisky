@@ -20,7 +20,7 @@ const assert = require("node:assert/strict");
       const legacy=photos.decodeLegacyPhotoDataUrl("data:image/png;base64,AQID");
       let malformedRejected=false,oversizeLegacyRejected=false;
       try { photos.decodeLegacyPhotoDataUrl("data:image/png;base64,%%%"); } catch { malformedRejected=true; }
-      try { photos.decodeLegacyPhotoDataUrl("data:image/png;base64,"+"AAAA".repeat(4*1024*1024)); } catch { oversizeLegacyRejected=true; }
+      try { photos.decodeLegacyPhotoDataUrl("data:image/png;base64,"+"AAAA".repeat(4*1024*1024+1)); } catch { oversizeLegacyRejected=true; }
       return {legacy:Array.from(new Uint8Array(await legacy.arrayBuffer())),malformedRejected,oversizeLegacyRejected,unique:id1!==id2,first:Array.from(new Uint8Array(await read1.arrayBuffer())),second:Array.from(new Uint8Array(await read2.arrayBuffer())),types:[read1.type,read2.type],rejectedType,rejectedSize,rejectedMissing};
     });
     assert.deepEqual(result,{legacy:[1,2,3],malformedRejected:true,oversizeLegacyRejected:true,unique:true,first:[1,2,3,4],second:[5,6,7],types:["image/jpeg","image/png"],rejectedType:true,rejectedSize:true,rejectedMissing:true});
