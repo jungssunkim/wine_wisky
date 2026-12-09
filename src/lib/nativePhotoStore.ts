@@ -159,7 +159,10 @@ export function validateStagedPhotoManifest(
     if (!bottle.id || bottleIds.has(bottle.id)) throw new Error("병 식별자가 중복되거나 누락되었습니다.");
     bottleIds.add(bottle.id);
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
-      if (typeof bottle[field] === "string" && /^data:/i.test(bottle[field]!)) {
+      const value = bottle[field];
+      if (value != null && typeof value !== "string")
+        throw new Error("사진 필드 형식이 올바르지 않습니다. 기존 데이터를 유지하세요.");
+      if (typeof value === "string" && /^data:/i.test(value)) {
         decodeLegacyPhotoDataUrl(bottle[field]!);
         expected.add(JSON.stringify([bottle.id, field]));
       }
