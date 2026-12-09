@@ -103,7 +103,7 @@ export async function stageLegacyBottlePhotos(
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
       const value = bottle[field];
       if (value?.startsWith("data:")) {
-        decodeLegacyPhotoDataUrl(value);
+        // Decode once below, after collecting all candidates, before any write.
         candidates.push({ bottleId: bottle.id, field, dataUrl: value });
       }
     }
