@@ -230,7 +230,9 @@ export async function createLegacyPhotoBackupCopy<T extends {
   staged: ReadonlyArray<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }>
 ): Promise<T[]> {
   await verifyStagedPhotoManifest(bottles, staged);
-  const copies = bottles.map(bottle => ({ ...bottle }));
+  // Backup copies must not share nested journal/metadata objects with live data.
+  // structuredClone preserves JSON-compatible fields without mutating the source.
+  const copies = bottles.map(bottle => structuredClone(bottle));
   const indices = new Map(copies.map((bottle, index) => [bottle.id, index]));
   for (const item of staged) {
     const index = indices.get(item.bottleId);
