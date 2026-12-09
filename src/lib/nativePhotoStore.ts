@@ -102,7 +102,7 @@ export async function stageLegacyBottlePhotos(
   const candidates: Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; dataUrl: string }> = [];
   const seen = new Set<string>();
   for (const bottle of bottles) {
-    if (!bottle.id || seen.has(bottle.id)) throw new Error("중복되거나 누락된 병 식별자입니다. 사진 이전을 중단했습니다.");
+    if (typeof bottle.id !== "string" || !bottle.id.trim() || seen.has(bottle.id)) throw new Error("중복되거나 누락된 병 식별자입니다. 사진 이전을 중단했습니다.");
     seen.add(bottle.id);
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
       const value = bottle[field];
@@ -156,7 +156,7 @@ export function validateStagedPhotoManifest(
   const expected = new Set<string>();
   const bottleIds = new Set<string>();
   for (const bottle of bottles) {
-    if (!bottle.id || bottleIds.has(bottle.id)) throw new Error("병 식별자가 중복되거나 누락되었습니다.");
+    if (typeof bottle.id !== "string" || !bottle.id.trim() || bottleIds.has(bottle.id)) throw new Error("병 식별자가 중복되거나 누락되었습니다.");
     bottleIds.add(bottle.id);
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
       const value = bottle[field];
