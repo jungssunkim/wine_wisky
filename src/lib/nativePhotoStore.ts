@@ -233,9 +233,12 @@ export async function createLegacyPhotoBackupCopy<T extends {
   // Live bottle edits during IndexedDB reads must not produce a mixed backup.
   // Backup copies must not share nested journal/metadata objects with live data.
   const copies = bottles.map(bottle => structuredClone(bottle));
-  await verifyStagedPhotoManifest(copies, staged);
+  // The manifest is caller-owned too: freeze its values before the first await.
+  // Otherwise an in-flight edit can redirect a verified backup to another blob.
+  const manifest = staged.map(item => ({ ...item }));
+  await verifyStagedPhotoManifest(copies, manifest);
   const indices = new Map(copies.map((bottle, index) => [bottle.id, index]));
-  for (const item of staged) {
+  for (const item of manifest) {
     const index = indices.get(item.bottleId);
     if (index === undefined) throw new Error("사진 백업 대상 병을 찾을 수 없습니다.");
     copies[index][item.field] = await exportNativePhotoDataUrl(item.photoId);
