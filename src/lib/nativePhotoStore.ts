@@ -93,7 +93,9 @@ export async function copyLegacyPhotoToNativeStore(dataUrl: string): Promise<str
 export async function stageLegacyBottlePhotos(
   bottles: ReadonlyArray<{ id: string; bottleImageUrl?: string; originalBottleImageUrl?: string }>
 ): Promise<Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }>> {
-  const staged: Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }> = [];
+  // Validate every candidate before the first write. A corrupt later bottle must
+  // not leave earlier photos partially staged in the independent database.
+  const candidates: Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; dataUrl: string }> = [];
   const seen = new Set<string>();
   for (const bottle of bottles) {
     if (!bottle.id || seen.has(bottle.id)) throw new Error("중복되거나 누락된 병 식별자입니다. 사진 이전을 중단했습니다.");
@@ -101,10 +103,15 @@ export async function stageLegacyBottlePhotos(
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
       const value = bottle[field];
       if (value?.startsWith("data:")) {
-        const photoId = await copyLegacyPhotoToNativeStore(value);
-        staged.push({ bottleId: bottle.id, field, photoId });
+        decodeLegacyPhotoDataUrl(value);
+        candidates.push({ bottleId: bottle.id, field, dataUrl: value });
       }
     }
+  }
+  const staged: Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }> = [];
+  for (const candidate of candidates) {
+    const photoId = await copyLegacyPhotoToNativeStore(candidate.dataUrl);
+    staged.push({ bottleId: candidate.bottleId, field: candidate.field, photoId });
   }
   return staged;
 }
