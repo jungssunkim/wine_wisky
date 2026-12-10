@@ -120,6 +120,11 @@ export async function stageLegacyBottlePhotos(
   // the entire batch or none of it, including quota/constraint failures.
   const decoded = candidates.map(candidate => ({ ...candidate, blob: decodeLegacyPhotoDataUrl(candidate.dataUrl), photoId: crypto.randomUUID() }));
   if (decoded.length === 0) return [];
+  // Refuse a clearly insufficient quota before opening the write transaction.
+  // Unknown estimates remain advisory; the original inline snapshot is untouched.
+  const capacity = await assessLegacyPhotoMigrationCapacity(bottles);
+  if (capacity.capacity === "insufficient")
+    throw new Error("사진 이전을 위한 저장공간이 부족합니다. 기존 사진은 유지됩니다.");
   const db = await openPhotoDB();
   try {
     await new Promise<void>((resolve, reject) => {
