@@ -200,6 +200,32 @@ const assert = require("node:assert/strict");
       return {migrationEstimate,migrationEstimateUnchanged,estimateRejectedCorrupt,estimateRejectedDuplicate,invalidKeyRejected,invalidKeyPreserved,invalidKeyRecovery,storageReadOnly,invalidStoredPhotoRejected,corruptRecordStillPresent,restoredInspection,numericBottleIdRejected,blankBottleIdRejected,numericManifestIdRejected,malformedManifestFieldRejected,malformedBackupFieldRejected,malformedFieldRejected,malformedFieldUnchanged,nullableFieldAccepted,hugeMalformedRejected,nonStringRejected,raceTriggered,raceRejected,raceSourceIntact,uppercaseDataRejected,uppercaseManifestRejected,uppercaseUnchanged,manifestEditIsolated,concurrentEditIsolated,nestedCopyIsolated,firstMalformedRejected,firstMalformedUnchanged,backupRoundtrip,sourceStillIntact,incompleteBackupRejected,corruptBackupRejected,exportedLegacy,exportedJpeg,missingExportRejected,aliasedPhotoRejected,corruptManifestRejected,missingBlobRejected,missingManifestRejected,duplicateManifestRejected,staleManifestRejected,invalidManifestIdRejected,malformedReferenceRejected,emptyBatchUnchanged,emptyBatchLength:emptyBatch.length,malformedBatchRejected,rejectedBatchUnchanged,stagedFields:staged.map(item=>[item.bottleId,item.field]),stagedBytes,originalUntouched:JSON.stringify(originalBottles)===before,duplicateRejected,copied:Array.from(new Uint8Array(await copied.arrayBuffer())),copiedType:copied.type,invalidCopyRejected,legacy:Array.from(new Uint8Array(await legacy.arrayBuffer())),malformedRejected,oversizeLegacyRejected,unique:id1!==id2,first:Array.from(new Uint8Array(await read1.arrayBuffer())),second:Array.from(new Uint8Array(await read2.arrayBuffer())),types:[read1.type,read2.type],rejectedType,rejectedSize,rejectedMissing};
     });
     assert.deepEqual(result,{migrationEstimate:{photoCount:2,totalBytes:6},migrationEstimateUnchanged:true,estimateRejectedCorrupt:true,estimateRejectedDuplicate:true,invalidKeyRejected:true,invalidKeyPreserved:true,invalidKeyRecovery:true,storageReadOnly:true,invalidStoredPhotoRejected:true,corruptRecordStillPresent:true,restoredInspection:true,numericBottleIdRejected:true,blankBottleIdRejected:true,numericManifestIdRejected:true,malformedManifestFieldRejected:true,malformedBackupFieldRejected:true,malformedFieldRejected:true,malformedFieldUnchanged:true,nullableFieldAccepted:true,hugeMalformedRejected:true,nonStringRejected:true,raceTriggered:true,raceRejected:true,raceSourceIntact:true,uppercaseDataRejected:true,uppercaseManifestRejected:true,uppercaseUnchanged:true,manifestEditIsolated:true,concurrentEditIsolated:true,nestedCopyIsolated:true,firstMalformedRejected:true,firstMalformedUnchanged:true,backupRoundtrip:true,sourceStillIntact:true,incompleteBackupRejected:true,corruptBackupRejected:true,exportedLegacy:"data:image/png;base64,AQID",exportedJpeg:"data:image/jpeg;base64,AQIDBA==",missingExportRejected:true,aliasedPhotoRejected:true,corruptManifestRejected:true,missingBlobRejected:true,missingManifestRejected:true,duplicateManifestRejected:true,staleManifestRejected:true,invalidManifestIdRejected:true,malformedReferenceRejected:true,emptyBatchUnchanged:true,emptyBatchLength:0,malformedBatchRejected:true,rejectedBatchUnchanged:true,stagedFields:[["a","bottleImageUrl"],["b","originalBottleImageUrl"]],stagedBytes:[[1,2,3],[1,2,4]],originalUntouched:true,duplicateRejected:true,copied:[1,2,3],copiedType:"image/png",invalidCopyRejected:true,legacy:[1,2,3],malformedRejected:true,oversizeLegacyRejected:true,unique:true,first:[1,2,3,4],second:[5,6,7],types:["image/jpeg","image/png"],rejectedType:true,rejectedSize:true,rejectedMissing:true});
+    const capacity = await page.evaluate(async () => {
+      const photos = await import("/src/lib/nativePhotoStore.ts");
+      const source = [{id:"capacity-test",bottleImageUrl:"data:image/png;base64,AQID"}];
+      const storage = navigator.storage;
+      const descriptor = Object.getOwnPropertyDescriptor(storage,"estimate");
+      try {
+        Object.defineProperty(storage,"estimate",{configurable:true,value:async()=>({usage:100,quota:105})});
+        const insufficient = await photos.assessLegacyPhotoMigrationCapacity(source);
+        Object.defineProperty(storage,"estimate",{configurable:true,value:async()=>({usage:100,quota:1000})});
+        const sufficient = await photos.assessLegacyPhotoMigrationCapacity(source);
+        Object.defineProperty(storage,"estimate",{configurable:true,value:async()=>{throw new Error("denied");}});
+        const unknown = await photos.assessLegacyPhotoMigrationCapacity(source);
+        const empty = await photos.assessLegacyPhotoMigrationCapacity([]);
+        return {insufficient,sufficient,unknown,empty,source};
+      } finally {
+        if (descriptor) Object.defineProperty(storage,"estimate",descriptor);
+        else delete storage.estimate;
+      }
+    });
+    assert.deepEqual(capacity,{
+      insufficient:{photoCount:1,totalBytes:3,capacity:"insufficient"},
+      sufficient:{photoCount:1,totalBytes:3,capacity:"sufficient"},
+      unknown:{photoCount:1,totalBytes:3,capacity:"unknown"},
+      empty:{photoCount:0,totalBytes:0,capacity:"sufficient"},
+      source:[{id:"capacity-test",bottleImageUrl:"data:image/png;base64,AQID"}]
+    });
     console.log("native photo blob store additive writes, reads and guards PASS");
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});
