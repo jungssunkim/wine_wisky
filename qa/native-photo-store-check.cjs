@@ -6,8 +6,8 @@ const photoStoreSource = fs.readFileSync("src/lib/nativePhotoStore.ts", "utf8");
 // A rounded aggregate must never be accepted as a safe migration byte estimate.
 assert.match(photoStoreSource, /Number\.isSafeInteger\(totalBytes \+ photo\.size\)/);
 // Storage diagnostics must reject unsafe aggregate sizes without mutating records.
-assert.match(photoStoreSource, /Number\\.isSafeInteger\\(photoCount \\+ 1\\)/);
-assert.match(photoStoreSource, /Number\\.isSafeInteger\\(totalBytes \\+ cursor\\.value\\.size\\)/);
+assert.match(photoStoreSource, /Number\.isSafeInteger\(photoCount \+ 1\)/);
+assert.match(photoStoreSource, /Number\.isSafeInteger\(totalBytes \+ cursor\.value\.size\)/);
 assert.match(photoStoreSource, /reject\\(new Error\\("사진 저장소 용량을 안전하게 계산할 수 없습니다\\."\\)\\)/);
 assert.match(photoStoreSource, /throw new Error\("사진 총용량을 안전하게 계산할 수 없습니다\."\)/);
 assert.match(photoStoreSource, /request\.onblocked\s*=\s*\(\)\s*=>\s*\{\s*blocked\s*=\s*true;/);
