@@ -212,8 +212,14 @@ const assert = require("node:assert/strict");
         const sufficient = await photos.assessLegacyPhotoMigrationCapacity(source);
         Object.defineProperty(storage,"estimate",{configurable:true,value:async()=>{throw new Error("denied");}});
         const unknown = await photos.assessLegacyPhotoMigrationCapacity(source);
+        Object.defineProperty(storage,"estimate",{configurable:true,value:async()=>({usage:110,quota:100})});
+        const inconsistent = await photos.assessLegacyPhotoMigrationCapacity(source);
+        Object.defineProperty(storage,"estimate",{configurable:true,value:async()=>({usage:1.5,quota:100})});
+        const fractional = await photos.assessLegacyPhotoMigrationCapacity(source);
+        Object.defineProperty(storage,"estimate",{configurable:true,value:async()=>({usage:Number.MAX_SAFE_INTEGER+1,quota:Number.MAX_SAFE_INTEGER+2})});
+        const unsafe = await photos.assessLegacyPhotoMigrationCapacity(source);
         const empty = await photos.assessLegacyPhotoMigrationCapacity([]);
-        return {insufficient,sufficient,unknown,empty,source};
+        return {insufficient,sufficient,unknown,inconsistent,fractional,unsafe,empty,source};
       } finally {
         if (descriptor) Object.defineProperty(storage,"estimate",descriptor);
         else delete storage.estimate;
@@ -223,6 +229,9 @@ const assert = require("node:assert/strict");
       insufficient:{photoCount:1,totalBytes:3,capacity:"insufficient"},
       sufficient:{photoCount:1,totalBytes:3,capacity:"sufficient"},
       unknown:{photoCount:1,totalBytes:3,capacity:"unknown"},
+      inconsistent:{photoCount:1,totalBytes:3,capacity:"unknown"},
+      fractional:{photoCount:1,totalBytes:3,capacity:"unknown"},
+      unsafe:{photoCount:1,totalBytes:3,capacity:"unknown"},
       empty:{photoCount:0,totalBytes:0,capacity:"sufficient"},
       source:[{id:"capacity-test",bottleImageUrl:"data:image/png;base64,AQID"}]
     });
