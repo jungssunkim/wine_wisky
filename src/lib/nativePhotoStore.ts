@@ -8,10 +8,17 @@ function openPhotoDB(): Promise<IDBDatabase> {
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
     };
+    let blocked = false;
     request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error("사진 저장소 사용 중"));
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error("사진 저장소 사용 중"));
+    };
     request.onsuccess = () => {
       const db = request.result;
+      // A blocked open can eventually succeed after its promise was rejected.
+      // Never leak that late connection or allow it to block future upgrades.
+      if (blocked) { db.close(); return; }
       db.onversionchange = () => db.close();
       resolve(db);
     };
