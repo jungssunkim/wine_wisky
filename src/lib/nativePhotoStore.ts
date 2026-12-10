@@ -263,3 +263,33 @@ export async function createLegacyPhotoBackupCopy<T extends {
   }
   return copies;
 }
+
+/** Read-only storage diagnostics for quota and migration planning.
+ * Never deletes, rewrites, or decodes existing photo records. */
+export async function inspectNativePhotoStorage(): Promise<{ photoCount: number; totalBytes: number }> {
+  const db = await openPhotoDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly");
+      const request = tx.objectStore(STORE).openCursor();
+      let photoCount = 0;
+      let totalBytes = 0;
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        // Unexpected records must be surfaced, not silently counted as usable photos.
+        if (!(cursor.value instanceof Blob)) {
+          reject(new Error("사진 저장소에 올바르지 않은 기록이 있습니다."));
+          return;
+        }
+        photoCount += 1;
+        totalBytes += cursor.value.size;
+        cursor.continue();
+      };
+      tx.oncomplete = () => resolve({ photoCount, totalBytes });
+      tx.onerror = () => reject(tx.error ?? new Error("사진 저장소 조회 실패"));
+      tx.onabort = () => reject(tx.error ?? new Error("사진 저장소 조회 중단"));
+      request.onerror = () => reject(request.error ?? new Error("사진 저장소 조회 실패"));
+    });
+  } finally { db.close(); }
+}
