@@ -8,7 +8,7 @@ assert.match(photoStoreSource, /Number\.isSafeInteger\(totalBytes \+ photo\.size
 // Storage diagnostics must reject unsafe aggregate sizes without mutating records.
 assert.match(photoStoreSource, /Number\.isSafeInteger\(photoCount \+ 1\)/);
 assert.match(photoStoreSource, /Number\.isSafeInteger\(totalBytes \+ cursor\.value\.size\)/);
-assert.match(photoStoreSource, /reject\\(new Error\\("사진 저장소 용량을 안전하게 계산할 수 없습니다\\."\\)\\)/);
+assert.ok(photoStoreSource.includes('reject(new Error("사진 저장소 용량을 안전하게 계산할 수 없습니다."))'), "Unsafe photo storage aggregate must reject");
 assert.match(photoStoreSource, /throw new Error\("사진 총용량을 안전하게 계산할 수 없습니다\."\)/);
 assert.match(photoStoreSource, /request\.onblocked\s*=\s*\(\)\s*=>\s*\{\s*blocked\s*=\s*true;/);
 assert.match(photoStoreSource, /if\s*\(blocked\)\s*\{\s*db\.close\(\);\s*return;\s*\}/);
