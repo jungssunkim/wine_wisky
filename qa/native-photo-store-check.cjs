@@ -91,6 +91,21 @@ const assert = require("node:assert/strict");
       catch { estimateRejectedCorrupt=true; }
       try { photos.estimateLegacyPhotoMigration([{id:"same"},{id:"same"}]); }
       catch { estimateRejectedDuplicate=true; }
+      // Known insufficient quota must reject before writing a single staged blob.
+      const storageDescriptor=Object.getOwnPropertyDescriptor(navigator,"storage");
+      const countBeforeQuota=await photos.inspectNativePhotoStorage();
+      let quotaRejected=false;
+      try {
+        Object.defineProperty(navigator,"storage",{configurable:true,value:{estimate:async()=>({usage:90,quota:100})}});
+        try { await photos.stageLegacyBottlePhotos(originalBottles); }
+        catch(error) { quotaRejected=String(error).includes("저장공간이 부족"); }
+      } finally {
+        if(storageDescriptor) Object.defineProperty(navigator,"storage",storageDescriptor);
+        else delete navigator.storage;
+      }
+      const countAfterQuota=await photos.inspectNativePhotoStorage();
+      if(!quotaRejected || JSON.stringify(countBeforeQuota)!==JSON.stringify(countAfterQuota))
+        throw new Error("Insufficient quota must reject staging without changing photo records");
       const before=JSON.stringify(originalBottles);
       const staged=await photos.stageLegacyBottlePhotos(originalBottles);
       const stagedBytes=await Promise.all(staged.map(async item=>Array.from(new Uint8Array(await (await photos.readNativePhoto(item.photoId)).arrayBuffer()))));
