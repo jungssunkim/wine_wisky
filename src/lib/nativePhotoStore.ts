@@ -278,8 +278,9 @@ export async function inspectNativePhotoStorage(): Promise<{ photoCount: number;
         const cursor = request.result;
         if (!cursor) return;
         // Unexpected records must be surfaced, not silently counted as usable photos.
-        if (!(cursor.value instanceof Blob)) {
-          reject(new Error("사진 저장소에 올바르지 않은 기록이 있습니다."));
+        try { validatePhoto(cursor.value); }
+        catch {
+          reject(new Error("사진 저장소에 손상되거나 지원하지 않는 사진 기록이 있습니다."));
           return;
         }
         photoCount += 1;
