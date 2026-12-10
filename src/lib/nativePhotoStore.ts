@@ -300,7 +300,7 @@ export async function assessLegacyPhotoMigrationCapacity(
       return { ...estimate, capacity: "unknown" };
     // IndexedDB metadata and transaction overhead are not included in raw Blob sizes.
     // Reserve 2x the input bytes as a conservative advisory margin.
-    return { ...estimate, capacity: quota - usage >= estimate.totalBytes * 2 ? "sufficient" : "insufficient" };
+    return { ...estimate, capacity: Math.floor((quota - usage) / 2) >= estimate.totalBytes ? "sufficient" : "insufficient" };
   } catch {
     return { ...estimate, capacity: "unknown" };
   }
