@@ -201,9 +201,17 @@ export async function verifyStagedPhotoManifest(
   bottles: ReadonlyArray<{ id: string; bottleImageUrl?: string; originalBottleImageUrl?: string }>,
   staged: ReadonlyArray<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }>
 ): Promise<void> {
-  validateStagedPhotoManifest(bottles, staged);
-  const originals = new Map(bottles.map(bottle => [bottle.id, bottle]));
-  for (const item of staged) {
+  // Freeze caller-owned inputs before the first asynchronous IndexedDB read.
+  // A live edit must not turn verification into a mixture of two snapshots.
+  const snapshot = bottles.map(bottle => ({
+    id: bottle.id,
+    bottleImageUrl: bottle.bottleImageUrl,
+    originalBottleImageUrl: bottle.originalBottleImageUrl
+  }));
+  const manifest = staged.map(item => ({ ...item }));
+  validateStagedPhotoManifest(snapshot, manifest);
+  const originals = new Map(snapshot.map(bottle => [bottle.id, bottle]));
+  for (const item of manifest) {
     const dataUrl = originals.get(item.bottleId)?.[item.field];
     if (!dataUrl) throw new Error("사진 이전 원본을 찾을 수 없습니다.");
     const original = decodeLegacyPhotoDataUrl(dataUrl);
