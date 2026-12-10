@@ -24,7 +24,7 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
   const duplicates = (pending?.bottles.length ?? 0) - additions;
   const tooMany = mode === "merge" && bottles.length + additions > MAX_BACKUP_BOTTLES;
   async function chooseFile(file?: File) {
-    if (!file) return;
+    if (!file || restoreInFlight.current || exportInFlight.current) return;
     const token = ++request.current;
     setPending(null); setConfirmed(false); setError(""); setMessage(""); setBusy(true);
     try {
@@ -88,6 +88,8 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
         <button className="camera-button" disabled={busy || tooMany || (mode === "replace" && !confirmed) || (mode === "merge" && additions === 0)} onClick={async () => {
           if (restoreInFlight.current || busy) return;
           restoreInFlight.current = true;
+          // Invalidate any pending asynchronous file read before changing the cabinet.
+          request.current += 1;
           setError(""); setMessage("");
           setBusy(true);
           try {
