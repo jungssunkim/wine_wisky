@@ -5,4 +5,10 @@ assert.match(source, /const exportInFlight = useRef\(false\)/);
 assert.match(source, /async function exportData\(\) \{\s*if \(exportInFlight\.current\) return;\s*exportInFlight\.current = true;/);
 assert.match(source, /finally \{ exportInFlight\.current = false; setBusy\(false\); \}/);
 assert.match(source, /disabled=\{blocked \|\| busy\} onClick=\{exportData\}/);
+// All three export paths share the same synchronous lock and release it on errors.
+assert.equal((source.match(/if\s*\(exportInFlight\.current\)\s*return;/g) || []).length, 3);
+assert.equal((source.match(/exportInFlight\.current\s*=\s*true;/g) || []).length, 3);
+assert.equal((source.match(/exportInFlight\.current\s*=\s*false;/g) || []).length, 3);
+assert.match(source, /recoveryBottles && <button className="secondary-button" disabled=\{busy\}/);
+assert.match(source, /typeof originalData === "string" && <button className="secondary-button" disabled=\{busy\}/);
 console.log("backup export concurrent invocation guard PASS");
