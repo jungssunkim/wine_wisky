@@ -56,10 +56,12 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
       <h2>내 술장 보관하기</h2>
       <p>{blocked ? "현재 표시된 예시 술장은 백업하지 않습니다." : "현재 " + bottles.length + "병 · 보유 " + bottles.filter(b => b.status === "owned").length + "병 · 기록 " + bottles.filter(b => b.status === "finished").length + "병"}</p>
       <button className="camera-button" disabled={blocked || busy} onClick={exportData}><Download size={18} />백업 파일 저장</button>
-      {blocked && recoveryBottles && <button className="secondary-button" onClick={async()=>{setError("");setMessage("");try{const data=serializeBackup(recoveryBottles);const name="wine-wisky-previous-snapshot.json";if(await shareBackup(name,data))setMessage("직전 정상 저장본을 공유 메뉴에서 외부에 보관해 주세요.");else{downloadText(name,data);setMessage("직전 정상 저장본 다운로드를 요청했어요.");}}catch(e){setError(e instanceof Error?e.message:"이전 저장본을 내보내지 못했어요.");}}}>직전 정상 저장본 내보내기 ({recoveryBottles.length}병)</button>}
-      {blocked && typeof originalData === "string" && <button className="secondary-button" onClick={async () => {
+      {blocked && recoveryBottles && <button className="secondary-button" disabled={busy} onClick={async()=>{if(exportInFlight.current)return;exportInFlight.current=true;setBusy(true);setError("");setMessage("");try{const data=serializeBackup(recoveryBottles);const name="wine-wisky-previous-snapshot.json";if(await shareBackup(name,data))setMessage("직전 정상 저장본을 공유 메뉴에서 외부에 보관해 주세요.");else{downloadText(name,data);setMessage("직전 정상 저장본 다운로드를 요청했어요.");}}catch(e){setError(e instanceof Error?e.message:"이전 저장본을 내보내지 못했어요.");}finally{exportInFlight.current=false;setBusy(false);}}}>직전 정상 저장본 내보내기 ({recoveryBottles.length}병)</button>}
+      {blocked && typeof originalData === "string" && <button className="secondary-button" disabled={busy} onClick={async () => {
+        if(exportInFlight.current)return;exportInFlight.current=true;setBusy(true);setError("");setMessage("");
         try { if(await shareUnreadableRecovery(originalData)){setMessage("공유 메뉴에서 원본 파일을 보관해 주세요.");return;} downloadText("wine-wisky-unreadable-original.txt", originalData); setMessage("원본 파일 다운로드를 요청했어요. 정상 백업 파일은 아닙니다."); }
         catch { setError("원본 파일을 내려받지 못했어요."); }
+        finally {exportInFlight.current=false;setBusy(false);}
       }}>읽지 못한 원본 파일 저장</button>}
       {blocked && recoveryBottles && <p className="backup-help">이전 저장본은 확인용으로만 내보냅니다. 손상된 최신 데이터는 자동 교체하거나 삭제하지 않습니다.</p>}
       <p className="backup-help">파일에는 내 사진과 메모가 포함돼요. 브라우저 데이터를 지우기 전에 파일을 보관해 주세요. 자동 동기화는 아닙니다.</p>
