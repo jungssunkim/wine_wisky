@@ -276,7 +276,7 @@ export async function assessLegacyPhotoMigrationCapacity(
       return { ...estimate, capacity: "unknown" };
     const { usage, quota } = await navigator.storage.estimate();
     if (typeof usage !== "number" || typeof quota !== "number" ||
-        !Number.isFinite(usage) || !Number.isFinite(quota) || usage < 0 || quota <= 0)
+        !Number.isSafeInteger(usage) || !Number.isSafeInteger(quota) || usage < 0 || quota <= 0 || usage > quota)
       return { ...estimate, capacity: "unknown" };
     // IndexedDB metadata and transaction overhead are not included in raw Blob sizes.
     // Reserve 2x the input bytes as a conservative advisory margin.
