@@ -324,6 +324,10 @@ export function estimateLegacyPhotoMigration(
       if (typeof value !== "string") throw new Error("사진 필드 형식이 올바르지 않습니다.");
       if (!/^data:/i.test(value)) continue;
       const photo = decodeLegacyPhotoDataUrl(value);
+      // Never report a rounded byte count as an exact migration requirement.
+      // An unsafe aggregate could incorrectly approve a storage preflight.
+      if (!Number.isSafeInteger(totalBytes + photo.size))
+        throw new Error("사진 총용량을 안전하게 계산할 수 없습니다.");
       photoCount += 1;
       totalBytes += photo.size;
     }
