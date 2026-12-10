@@ -277,8 +277,13 @@ export async function inspectNativePhotoStorage(): Promise<{ photoCount: number;
       request.onsuccess = () => {
         const cursor = request.result;
         if (!cursor) return;
-        // Unexpected records must be surfaced, not silently counted as usable photos.
-        try { validatePhoto(cursor.value); }
+        // A blob under an invalid key cannot be referenced safely by readNativePhoto.
+        // Report it as corruption rather than counting it as a healthy photo.
+        try {
+          if (typeof cursor.key !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cursor.key))
+            throw new Error("Invalid photo record key");
+          validatePhoto(cursor.value);
+        }
         catch {
           reject(new Error("사진 저장소에 손상되거나 지원하지 않는 사진 기록이 있습니다."));
           return;
