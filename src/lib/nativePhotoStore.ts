@@ -264,6 +264,31 @@ export async function createLegacyPhotoBackupCopy<T extends {
   return copies;
 }
 
+/** Preview the legacy photo migration without allocating IndexedDB records.
+ * A bad image rejects the whole estimate; source snapshots remain untouched. */
+export function estimateLegacyPhotoMigration(
+  bottles: ReadonlyArray<{ id: string; bottleImageUrl?: string; originalBottleImageUrl?: string }>
+): { photoCount: number; totalBytes: number } {
+  const ids = new Set<string>();
+  let photoCount = 0;
+  let totalBytes = 0;
+  for (const bottle of bottles) {
+    if (typeof bottle.id !== "string" || !bottle.id.trim() || ids.has(bottle.id))
+      throw new Error("중복되거나 누락된 병 식별자입니다.");
+    ids.add(bottle.id);
+    for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
+      const value = bottle[field];
+      if (value == null) continue;
+      if (typeof value !== "string") throw new Error("사진 필드 형식이 올바르지 않습니다.");
+      if (!/^data:/i.test(value)) continue;
+      const photo = decodeLegacyPhotoDataUrl(value);
+      photoCount += 1;
+      totalBytes += photo.size;
+    }
+  }
+  return { photoCount, totalBytes };
+}
+
 /** Read-only storage diagnostics for quota and migration planning.
  * Never deletes, rewrites, or decodes existing photo records. */
 export async function inspectNativePhotoStorage(): Promise<{ photoCount: number; totalBytes: number }> {
