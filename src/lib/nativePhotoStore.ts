@@ -371,6 +371,13 @@ export async function inspectNativePhotoStorage(): Promise<{ photoCount: number;
           reject(new Error("사진 저장소에 손상되거나 지원하지 않는 사진 기록이 있습니다."));
           return;
         }
+        // Diagnostics must not return rounded counts for very large stores.
+        // Keep every stored record untouched when an exact total is impossible.
+        if (!Number.isSafeInteger(photoCount + 1) ||
+            !Number.isSafeInteger(totalBytes + cursor.value.size)) {
+          reject(new Error("사진 저장소 용량을 안전하게 계산할 수 없습니다."));
+          return;
+        }
         photoCount += 1;
         totalBytes += cursor.value.size;
         cursor.continue();
