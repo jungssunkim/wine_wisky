@@ -3,6 +3,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 // A blocked IndexedDB open may later succeed; its connection must be closed.
 const photoStoreSource = fs.readFileSync("src/lib/nativePhotoStore.ts", "utf8");
+// A rounded aggregate must never be accepted as a safe migration byte estimate.
+assert.match(photoStoreSource, /Number\.isSafeInteger\(totalBytes \+ photo\.size\)/);
+assert.match(photoStoreSource, /throw new Error\("사진 총용량을 안전하게 계산할 수 없습니다\."\)/);
 assert.match(photoStoreSource, /request\.onblocked\s*=\s*\(\)\s*=>\s*\{\s*blocked\s*=\s*true;/);
 assert.match(photoStoreSource, /if\s*\(blocked\)\s*\{\s*db\.close\(\);\s*return;\s*\}/);
 (async () => {
