@@ -1,5 +1,10 @@
 const { chromium } = require("@playwright/test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+// A blocked IndexedDB open may later succeed; its connection must be closed.
+const photoStoreSource = fs.readFileSync("src/lib/nativePhotoStore.ts", "utf8");
+assert.match(photoStoreSource, /request\.onblocked\s*=\s*\(\)\s*=>\s*\{\s*blocked\s*=\s*true;/);
+assert.match(photoStoreSource, /if\s*\(blocked\)\s*\{\s*db\.close\(\);\s*return;\s*\}/);
 (async () => {
   const browser = await chromium.launch({headless:true,args:["--no-sandbox"]});
   try {
