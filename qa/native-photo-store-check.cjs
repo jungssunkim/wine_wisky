@@ -242,6 +242,10 @@ assert.match(photoStoreSource, /if\s*\(blocked\)\s*\{\s*db\.close\(\);\s*return;
         const insufficient = await photos.assessLegacyPhotoMigrationCapacity(source);
         Object.defineProperty(storage,"estimate",{configurable:true,value:async()=>({usage:100,quota:1000})});
         const sufficient = await photos.assessLegacyPhotoMigrationCapacity(source);
+        Object.defineProperty(storage,"estimate",{configurable:true,value:async()=>({usage:100,quota:106})});
+        const exactMargin = await photos.assessLegacyPhotoMigrationCapacity(source);
+        Object.defineProperty(storage,"estimate",{configurable:true,value:async()=>({usage:0,quota:Number.MAX_SAFE_INTEGER})});
+        const maximumSafeQuota = await photos.assessLegacyPhotoMigrationCapacity(source);
         Object.defineProperty(storage,"estimate",{configurable:true,value:async()=>{throw new Error("denied");}});
         const unknown = await photos.assessLegacyPhotoMigrationCapacity(source);
         Object.defineProperty(storage,"estimate",{configurable:true,value:async()=>({usage:110,quota:100})});
@@ -251,7 +255,7 @@ assert.match(photoStoreSource, /if\s*\(blocked\)\s*\{\s*db\.close\(\);\s*return;
         Object.defineProperty(storage,"estimate",{configurable:true,value:async()=>({usage:Number.MAX_SAFE_INTEGER+1,quota:Number.MAX_SAFE_INTEGER+2})});
         const unsafe = await photos.assessLegacyPhotoMigrationCapacity(source);
         const empty = await photos.assessLegacyPhotoMigrationCapacity([]);
-        return {insufficient,sufficient,unknown,inconsistent,fractional,unsafe,empty,source};
+        return {insufficient,sufficient,exactMargin,maximumSafeQuota,unknown,inconsistent,fractional,unsafe,empty,source};
       } finally {
         if (descriptor) Object.defineProperty(storage,"estimate",descriptor);
         else delete storage.estimate;
@@ -260,6 +264,8 @@ assert.match(photoStoreSource, /if\s*\(blocked\)\s*\{\s*db\.close\(\);\s*return;
     assert.deepEqual(capacity,{
       insufficient:{photoCount:1,totalBytes:3,capacity:"insufficient"},
       sufficient:{photoCount:1,totalBytes:3,capacity:"sufficient"},
+      exactMargin:{photoCount:1,totalBytes:3,capacity:"sufficient"},
+      maximumSafeQuota:{photoCount:1,totalBytes:3,capacity:"sufficient"},
       unknown:{photoCount:1,totalBytes:3,capacity:"unknown"},
       inconsistent:{photoCount:1,totalBytes:3,capacity:"unknown"},
       fractional:{photoCount:1,totalBytes:3,capacity:"unknown"},
