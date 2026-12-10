@@ -12,7 +12,10 @@ assert.equal((source.match(/exportInFlight\.current\s*=\s*false;/g) || []).lengt
 assert.match(source, /recoveryBottles && <button className="secondary-button" disabled=\{busy\}/);
 assert.match(source, /typeof originalData === "string" && <button className="secondary-button" disabled=\{busy\}/);
 // File reads must not complete after a restore begins or overlap active exports.
-assert.match(source, /async function chooseFile\(file\?: File\) \{\s*if \(!file \|\| restoreInFlight\.current \|\| exportInFlight\.current\) return;/);
+assert.match(source, /async function chooseFile\(file\?: File\) \{\s*if \(!file \|\| importInFlight\.current \|\| restoreInFlight\.current \|\| exportInFlight\.current\) return;/);
 assert.match(source, /restoreInFlight\.current = true;\s*\/\/ Invalidate any pending asynchronous file read before changing the cabinet\.\s*request\.current \+= 1;/);
 assert.match(source, /if \(restoreInFlight\.current \|\| exportInFlight\.current \|\| busy\) return;/);
+assert.match(source, /const importInFlight = useRef\(false\)/);
+assert.match(source, /importInFlight\.current = true;\s*const token = \+\+request\.current;/);
+assert.match(source, /finally \{\s*importInFlight\.current = false;/);
 console.log("backup export concurrent invocation guard PASS");
