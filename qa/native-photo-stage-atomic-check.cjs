@@ -35,6 +35,21 @@ const assert = require("node:assert/strict");
       const bottles = [{ id: "valid", bottleImageUrl: good, journal: [{ note: "keep" }] }];
       const staged = await photos.stageLegacyBottlePhotos(bottles);
       await photos.verifyStagedPhotoManifest(bottles, staged);
+      // A forged manifest must never authorize a reference switch or backup.
+      const forgedManifests = [
+        [],
+        [...staged, staged[0]],
+        [{ ...staged[0], bottleId: "other" }],
+        [{ ...staged[0], photoId: "not-a-uuid" }]
+      ];
+      const forgedRejected = [];
+      for (const forged of forgedManifests) {
+        let verifyFailed = false;
+        let backupFailed = false;
+        try { await photos.verifyStagedPhotoManifest(bottles, forged); } catch { verifyFailed = true; }
+        try { await photos.createLegacyPhotoBackupCopy(bottles, forged); } catch { backupFailed = true; }
+        forgedRejected.push(verifyFailed && backupFailed);
+      }
       const backup = await photos.createLegacyPhotoBackupCopy(bottles, staged);
       backup[0].journal[0].note = "changed only in copy";
       // Simulate a same-size, same-MIME stored-photo corruption. A metadata-only
@@ -60,7 +75,7 @@ const assert = require("node:assert/strict");
         backupPhoto: backup[0].bottleImageUrl,
         originalPhoto: bottles[0].bottleImageUrl,
         originalJournal: bottles[0].journal[0].note,
-        tamper, verifyRejected, exportRejected
+        tamper, verifyRejected, exportRejected, forgedRejected
       };
     });
     assert.equal(result.rejected, true, "Corrupt later photo must reject entire staging batch");
@@ -69,6 +84,7 @@ const assert = require("node:assert/strict");
     assert.equal(result.stagedCount, 1);
     assert.equal(result.backupPhoto, result.originalPhoto, "Legacy backup must preserve photo bytes");
     assert.equal(result.originalJournal, "keep", "Backup copy must not alias nested live data");
+    assert.deepEqual(result.forgedRejected, [true, true, true, true], "Incomplete, duplicate or forged manifests must be rejected");
     assert.equal(result.tamper, true);
     assert.equal(result.verifyRejected, true, "Same-size tampered photo must fail verification");
     assert.equal(result.exportRejected, true, "Tampered photo must never enter a legacy backup");
