@@ -2,11 +2,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const source = fs.readFileSync("src/pages/BackupPage.tsx", "utf8");
 assert.match(source, /const exportInFlight = useRef\(false\)/);
-assert.match(source, /async function exportData\(\) \{\s*if \(exportInFlight\.current\) return;\s*exportInFlight\.current = true;/);
+assert.match(source, /async function exportData\(\) \{\s*if \(exportInFlight\.current \|\| restoreInFlight\.current\) return;\s*exportInFlight\.current = true;/);
 assert.match(source, /finally \{ exportInFlight\.current = false; setBusy\(false\); \}/);
 assert.match(source, /disabled=\{blocked \|\| busy\} onClick=\{exportData\}/);
 // All three export paths share the same synchronous lock and release it on errors.
-assert.equal((source.match(/if\s*\(exportInFlight\.current\)\s*return;/g) || []).length, 3);
+assert.equal((source.match(/if\s*\(exportInFlight\.current\s*\|\|\s*restoreInFlight\.current\)\s*return;/g) || []).length, 3);
 assert.equal((source.match(/exportInFlight\.current\s*=\s*true;/g) || []).length, 3);
 assert.equal((source.match(/exportInFlight\.current\s*=\s*false;/g) || []).length, 3);
 assert.match(source, /recoveryBottles && <button className="secondary-button" disabled=\{busy\}/);
@@ -14,4 +14,5 @@ assert.match(source, /typeof originalData === "string" && <button className="sec
 // File reads must not complete after a restore begins or overlap active exports.
 assert.match(source, /async function chooseFile\(file\?: File\) \{\s*if \(!file \|\| restoreInFlight\.current \|\| exportInFlight\.current\) return;/);
 assert.match(source, /restoreInFlight\.current = true;\s*\/\/ Invalidate any pending asynchronous file read before changing the cabinet\.\s*request\.current \+= 1;/);
+assert.match(source, /if \(restoreInFlight\.current \|\| exportInFlight\.current \|\| busy\) return;/);
 console.log("backup export concurrent invocation guard PASS");
