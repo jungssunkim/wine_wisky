@@ -264,6 +264,28 @@ export async function createLegacyPhotoBackupCopy<T extends {
   return copies;
 }
 
+/** Read-only storage preflight. Quota estimates are advisory, never permission to
+ * delete photos or replace the legacy snapshot. Unknown capacity is explicit. */
+export async function assessLegacyPhotoMigrationCapacity(
+  bottles: ReadonlyArray<{ id: string; bottleImageUrl?: string; originalBottleImageUrl?: string }>
+): Promise<{ photoCount: number; totalBytes: number; capacity: "sufficient" | "insufficient" | "unknown" }> {
+  const estimate = estimateLegacyPhotoMigration(bottles);
+  if (estimate.photoCount === 0) return { ...estimate, capacity: "sufficient" };
+  try {
+    if (typeof navigator === "undefined" || !navigator.storage?.estimate)
+      return { ...estimate, capacity: "unknown" };
+    const { usage, quota } = await navigator.storage.estimate();
+    if (typeof usage !== "number" || typeof quota !== "number" ||
+        !Number.isFinite(usage) || !Number.isFinite(quota) || usage < 0 || quota <= 0)
+      return { ...estimate, capacity: "unknown" };
+    // IndexedDB metadata and transaction overhead are not included in raw Blob sizes.
+    // Reserve 2x the input bytes as a conservative advisory margin.
+    return { ...estimate, capacity: quota - usage >= estimate.totalBytes * 2 ? "sufficient" : "insufficient" };
+  } catch {
+    return { ...estimate, capacity: "unknown" };
+  }
+}
+
 /** Preview the legacy photo migration without allocating IndexedDB records.
  * A bad image rejects the whole estimate; source snapshots remain untouched. */
 export function estimateLegacyPhotoMigration(
