@@ -37,12 +37,30 @@ const assert = require("node:assert/strict");
       await photos.verifyStagedPhotoManifest(bottles, staged);
       const backup = await photos.createLegacyPhotoBackupCopy(bottles, staged);
       backup[0].journal[0].note = "changed only in copy";
+      // Simulate a same-size, same-MIME stored-photo corruption. A metadata-only
+      // comparison must not accept the substituted bytes or export them.
+      const tamper = await new Promise((resolve, reject) => {
+        const open = indexedDB.open("cabinet-photo-v1", 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction("photos", "readwrite");
+          tx.objectStore("photos").put(new Blob([new Uint8Array([3, 2, 1])], { type: "image/png" }), staged[0].photoId);
+          tx.oncomplete = () => { db.close(); resolve(true); };
+          tx.onerror = () => { db.close(); reject(tx.error); };
+        };
+      });
+      let verifyRejected = false;
+      let exportRejected = false;
+      try { await photos.verifyStagedPhotoManifest(bottles, staged); } catch { verifyRejected = true; }
+      try { await photos.createLegacyPhotoBackupCopy(bottles, staged); } catch { exportRejected = true; }
       return {
         rejected, before, afterInvalid, afterValid: await count(),
         stagedCount: staged.length,
         backupPhoto: backup[0].bottleImageUrl,
         originalPhoto: bottles[0].bottleImageUrl,
-        originalJournal: bottles[0].journal[0].note
+        originalJournal: bottles[0].journal[0].note,
+        tamper, verifyRejected, exportRejected
       };
     });
     assert.equal(result.rejected, true, "Corrupt later photo must reject entire staging batch");
@@ -51,6 +69,9 @@ const assert = require("node:assert/strict");
     assert.equal(result.stagedCount, 1);
     assert.equal(result.backupPhoto, result.originalPhoto, "Legacy backup must preserve photo bytes");
     assert.equal(result.originalJournal, "keep", "Backup copy must not alias nested live data");
+    assert.equal(result.tamper, true);
+    assert.equal(result.verifyRejected, true, "Same-size tampered photo must fail verification");
+    assert.equal(result.exportRejected, true, "Tampered photo must never enter a legacy backup");
     console.log("Photo staging atomicity and legacy backup isolation: passed");
   } finally {
     await browser.close();
