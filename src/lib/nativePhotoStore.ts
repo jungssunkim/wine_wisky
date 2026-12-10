@@ -340,6 +340,8 @@ export function estimateLegacyPhotoMigration(
       // An unsafe aggregate could incorrectly approve a storage preflight.
       if (!Number.isSafeInteger(totalBytes + photo.size))
         throw new Error("사진 총용량을 안전하게 계산할 수 없습니다.");
+      if (!Number.isSafeInteger(photoCount + 1))
+        throw new Error("사진 개수를 안전하게 계산할 수 없습니다.");
       photoCount += 1;
       totalBytes += photo.size;
     }
