@@ -1,0 +1,58 @@
+const { chromium } = require("@playwright/test");
+const assert = require("node:assert/strict");
+
+// Isolated browser context: no user collection or persistent profile is touched.
+(async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage();
+    await page.goto("http://127.0.0.1:5173");
+    const result = await page.evaluate(async () => {
+      const photos = await import("/src/lib/nativePhotoStore.ts");
+      const good = "data:image/png;base64,AQID";
+      const bad = "data:image/png;base64,INVALID!";
+      const count = () => new Promise((resolve, reject) => {
+        const open = indexedDB.open("cabinet-photo-v1", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("photos");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction("photos", "readonly");
+          const req = tx.objectStore("photos").count();
+          tx.oncomplete = () => { resolve(req.result); db.close(); };
+          tx.onerror = () => { reject(tx.error); db.close(); };
+        };
+      });
+      const before = await count();
+      let rejected = false;
+      try {
+        await photos.stageLegacyBottlePhotos([
+          { id: "valid", bottleImageUrl: good },
+          { id: "corrupt", bottleImageUrl: bad }
+        ]);
+      } catch { rejected = true; }
+      const afterInvalid = await count();
+      const bottles = [{ id: "valid", bottleImageUrl: good, journal: [{ note: "keep" }] }];
+      const staged = await photos.stageLegacyBottlePhotos(bottles);
+      await photos.verifyStagedPhotoManifest(bottles, staged);
+      const backup = await photos.createLegacyPhotoBackupCopy(bottles, staged);
+      backup[0].journal[0].note = "changed only in copy";
+      return {
+        rejected, before, afterInvalid, afterValid: await count(),
+        stagedCount: staged.length,
+        backupPhoto: backup[0].bottleImageUrl,
+        originalPhoto: bottles[0].bottleImageUrl,
+        originalJournal: bottles[0].journal[0].note
+      };
+    });
+    assert.equal(result.rejected, true, "Corrupt later photo must reject entire staging batch");
+    assert.equal(result.afterInvalid, result.before, "Prevalidation must not write partial photos");
+    assert.equal(result.afterValid, result.before + 1, "Valid staging must persist exactly one photo");
+    assert.equal(result.stagedCount, 1);
+    assert.equal(result.backupPhoto, result.originalPhoto, "Legacy backup must preserve photo bytes");
+    assert.equal(result.originalJournal, "keep", "Backup copy must not alias nested live data");
+    console.log("Photo staging atomicity and legacy backup isolation: passed");
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });
