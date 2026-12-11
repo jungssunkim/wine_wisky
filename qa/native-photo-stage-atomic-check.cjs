@@ -34,6 +34,7 @@ const assert = require("node:assert/strict");
       const afterInvalid = await count();
       const bottles = [{ id: "valid", bottleImageUrl: good, journal: [{ note: "keep" }] }];
       const staged = await photos.stageLegacyBottlePhotos(bottles);
+      const countAfterValid = await count();
       await photos.verifyStagedPhotoManifest(bottles, staged);
       // A forged manifest must never authorize a reference switch or backup.
       const forgedManifests = [
@@ -79,6 +80,7 @@ const assert = require("node:assert/strict");
       const dualBottles = [{ id: "dual", bottleImageUrl: good,
         originalBottleImageUrl: "data:image/png;base64,BAUG" }];
       const dualStaged = await photos.stageLegacyBottlePhotos(dualBottles);
+      const countAfterDual = await count();
       await photos.verifyStagedPhotoManifest(dualBottles, dualStaged);
       const dualBackup = await photos.createLegacyPhotoBackupCopy(dualBottles, dualStaged);
       const dualFieldsPreserved = dualStaged.length === 2 &&
@@ -102,7 +104,7 @@ const assert = require("node:assert/strict");
       try { await photos.verifyStagedPhotoManifest(bottles, staged); } catch { verifyRejected = true; }
       try { await photos.createLegacyPhotoBackupCopy(bottles, staged); } catch { exportRejected = true; }
       return {
-        rejected, before, afterInvalid, afterValid: await count(),
+        rejected, before, afterInvalid, countAfterValid, countAfterDual, afterValid: await count(),
         stagedCount: staged.length,
         backupPhoto: backup[0].bottleImageUrl,
         originalPhoto: bottles[0].bottleImageUrl,
@@ -113,7 +115,9 @@ const assert = require("node:assert/strict");
     });
     assert.equal(result.rejected, true, "Corrupt later photo must reject entire staging batch");
     assert.equal(result.afterInvalid, result.before, "Prevalidation must not write partial photos");
-    assert.equal(result.afterValid, result.before + 1, "Valid staging must persist exactly one photo");
+    assert.equal(result.countAfterValid, result.before + 1, "Single-photo staging must persist exactly one photo");
+    assert.equal(result.countAfterDual, result.countAfterValid + 2, "Dual-field staging must persist exactly two additional photos");
+    assert.equal(result.afterValid, result.countAfterDual, "Verification, backup and tamper checks must not create extra photos");
     assert.equal(result.stagedCount, 1);
     assert.equal(result.backupPhoto, result.originalPhoto, "Legacy backup must preserve photo bytes");
     assert.equal(result.originalJournal, "keep", "Backup copy must not alias nested live data");
