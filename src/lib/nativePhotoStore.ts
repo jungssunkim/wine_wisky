@@ -219,12 +219,20 @@ export async function verifyStagedPhotoManifest(
 ): Promise<void> {
   // Freeze caller-owned inputs before the first asynchronous IndexedDB read.
   // A live edit must not turn verification into a mixture of two snapshots.
-  const snapshot = bottles.map(bottle => ({
-    id: bottle.id,
-    bottleImageUrl: bottle.bottleImageUrl,
-    originalBottleImageUrl: bottle.originalBottleImageUrl
-  }));
-  const manifest = staged.map(item => ({ ...item }));
+  // Validate container shape before copying fields: null entries must produce
+  // the same explicit data-protection error as malformed identifiers.
+  if (!Array.isArray(bottles) || !Array.isArray(staged))
+    throw new Error("사진 이전 입력 형식이 올바르지 않습니다.");
+  const snapshot = bottles.map(bottle => {
+    if (!bottle || typeof bottle !== "object")
+      throw new Error("병 식별자가 중복되거나 누락되었습니다.");
+    return {
+      id: bottle.id,
+      bottleImageUrl: bottle.bottleImageUrl,
+      originalBottleImageUrl: bottle.originalBottleImageUrl
+    };
+  });
+  const manifest = staged.map(item => item && typeof item === "object" ? { ...item } : item);
   validateStagedPhotoManifest(snapshot, manifest);
   const originals = new Map(snapshot.map(bottle => [bottle.id, bottle]));
   for (const item of manifest) {
