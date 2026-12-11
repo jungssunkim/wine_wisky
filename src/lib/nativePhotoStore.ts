@@ -302,6 +302,19 @@ export async function createLegacyPhotoBackupCopy<T extends {
   // Capture one immutable-in-practice export snapshot before the first await.
   // Live bottle edits during IndexedDB reads must not produce a mixed backup.
   // Backup copies must not share nested journal/metadata objects with live data.
+  // A malformed export must fail before cloning or reading any photo records.
+  // In particular, null bottle entries should never trigger an incidental
+  // structuredClone/property-access exception during backup creation.
+  if (!Array.isArray(bottles) || !Array.isArray(staged))
+    throw new Error("사진 백업 입력 형식이 올바르지 않습니다.");
+  for (const bottle of bottles) {
+    if (!bottle || typeof bottle !== "object")
+      throw new Error("병 식별자가 중복되거나 누락되었습니다.");
+  }
+  for (const item of staged) {
+    if (!item || typeof item !== "object")
+      throw new Error("사진 이전 참조 목록 형식이 올바르지 않습니다.");
+  }
   const copies = bottles.map(bottle => structuredClone(bottle));
   // The manifest is caller-owned too: freeze its values before the first await.
   // Otherwise an in-flight edit can redirect a verified backup to another blob.
