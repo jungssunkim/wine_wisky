@@ -53,6 +53,25 @@ const assert = require("node:assert/strict");
         try { await photos.createLegacyPhotoBackupCopy(bottles, forged); } catch { backupFailed = true; }
         forgedRejected.push(verifyFailed && backupFailed);
       }
+      // Malformed caller-owned arrays must fail before any IndexedDB read or
+      // snapshot replacement; preserve the existing staged photo count.
+      const malformedInputs = [
+        [null, staged],
+        [[null], staged],
+        [[undefined], staged],
+        [bottles, null],
+        [bottles, [null]]
+      ];
+      const malformedRejected = [];
+      const countBeforeMalformed = await count();
+      for (const [source, manifest] of malformedInputs) {
+        let verifyFailed = false;
+        let backupFailed = false;
+        try { await photos.verifyStagedPhotoManifest(source, manifest); } catch { verifyFailed = true; }
+        try { await photos.createLegacyPhotoBackupCopy(source, manifest); } catch { backupFailed = true; }
+        malformedRejected.push(verifyFailed && backupFailed);
+      }
+      const countAfterMalformed = await count();
       const backup = await photos.createLegacyPhotoBackupCopy(bottles, staged);
       backup[0].journal[0].note = "changed only in copy";
       // Simulate a same-size, same-MIME stored-photo corruption. A metadata-only
@@ -78,7 +97,8 @@ const assert = require("node:assert/strict");
         backupPhoto: backup[0].bottleImageUrl,
         originalPhoto: bottles[0].bottleImageUrl,
         originalJournal: bottles[0].journal[0].note,
-        tamper, verifyRejected, exportRejected, forgedRejected
+        tamper, verifyRejected, exportRejected, forgedRejected,
+        malformedRejected, countBeforeMalformed, countAfterMalformed
       };
     });
     assert.equal(result.rejected, true, "Corrupt later photo must reject entire staging batch");
@@ -88,6 +108,8 @@ const assert = require("node:assert/strict");
     assert.equal(result.backupPhoto, result.originalPhoto, "Legacy backup must preserve photo bytes");
     assert.equal(result.originalJournal, "keep", "Backup copy must not alias nested live data");
     assert.deepEqual(result.forgedRejected, [true, true, true, true, true, true, true], "Incomplete, duplicate or forged manifests must be rejected");
+    assert.deepEqual(result.malformedRejected, [true, true, true, true, true], "Malformed verification inputs must reject safely");
+    assert.equal(result.countBeforeMalformed, result.countAfterMalformed, "Malformed inputs must not write photos");
     assert.equal(result.tamper, true);
     assert.equal(result.verifyRejected, true, "Same-size tampered photo must fail verification");
     assert.equal(result.exportRejected, true, "Tampered photo must never enter a legacy backup");
