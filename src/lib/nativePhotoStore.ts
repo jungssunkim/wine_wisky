@@ -111,6 +111,8 @@ export async function stageLegacyBottlePhotos(
 ): Promise<Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }>> {
   // Validate every candidate before the first write. A corrupt later bottle must
   // not leave earlier photos partially staged in the independent database.
+  if (!Array.isArray(bottles))
+    throw new Error("사진 이전 입력 형식이 올바르지 않습니다.");
   const candidates: Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; dataUrl: string }> = [];
   const seen = new Set<string>();
   for (const bottle of bottles) {
