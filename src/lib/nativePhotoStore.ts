@@ -208,11 +208,11 @@ export function validateStagedPhotoManifest(
     const key = JSON.stringify([item.bottleId, item.field]);
     // Each source field must own its staged copy. Aliased IDs can make a later
     // photo replacement silently change another bottle during migration.
-    if (!expected.has(key) || seen.has(key) || seenPhotoIds.has(item.photoId) ||
+    if (!expected.has(key) || seen.has(key) || seenPhotoIds.has(item.photoId.toLowerCase()) ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.photoId))
       throw new Error("사진 이전 참조 목록이 원본과 일치하지 않습니다.");
     seen.add(key);
-    seenPhotoIds.add(item.photoId);
+    seenPhotoIds.add(item.photoId.toLowerCase());
   }
   if (seen.size !== expected.size) throw new Error("일부 사진 이전 참조가 누락되었습니다.");
 }
