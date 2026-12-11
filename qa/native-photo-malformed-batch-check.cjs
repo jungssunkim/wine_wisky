@@ -28,10 +28,26 @@ const assert = require("node:assert/strict");
         } catch { rejected = true; }
         failures.push(rejected);
       }
+      const invalidBatches = [
+        [{ id: "duplicate", bottleImageUrl: valid }, { id: "duplicate", bottleImageUrl: valid }],
+        [{ id: "valid", bottleImageUrl: valid }, { id: "", bottleImageUrl: valid }],
+        [{ id: "valid", bottleImageUrl: valid }, { id: "bad-type", originalBottleImageUrl: 42 }],
+        [{ id: "valid", bottleImageUrl: valid }, { id: "bad-type", bottleImageUrl: { url: valid } }]
+      ];
+      const rejectedInvalidBatches = [];
+      for (const batch of invalidBatches) {
+        try {
+          await photos.stageLegacyBottlePhotos(batch);
+          rejectedInvalidBatches.push(false);
+        } catch {
+          rejectedInvalidBatches.push(true);
+        }
+      }
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures };
+      return { before, after, failures, rejectedInvalidBatches };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
+    assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
     assert.deepEqual(result.after, result.before, "Rejected batch must not write earlier valid photos");
     console.log("Malformed late-photo batch atomicity: passed");
   } finally {
