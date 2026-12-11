@@ -48,6 +48,7 @@ jobs:
           npm run test:ocr
           npm run test:pairing
           npm run test:management
+          node qa/review-fixes-check.cjs
           node qa/extended-check.cjs
           node qa/stability-check.cjs
           node qa/inventory-check.cjs
