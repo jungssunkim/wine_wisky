@@ -232,7 +232,11 @@ export async function verifyStagedPhotoManifest(
       originalBottleImageUrl: bottle.originalBottleImageUrl
     };
   });
-  const manifest = staged.map(item => item && typeof item === "object" ? { ...item } : item);
+  const manifest = staged.map(item => {
+    if (!item || typeof item !== "object")
+      throw new Error("사진 이전 참조 목록 형식이 올바르지 않습니다.");
+    return { bottleId: item.bottleId, field: item.field, photoId: item.photoId };
+  });
   validateStagedPhotoManifest(snapshot, manifest);
   const originals = new Map(snapshot.map(bottle => [bottle.id, bottle]));
   for (const item of manifest) {
