@@ -56,6 +56,13 @@ const KEY = 'wine-wisky:cabinet:v1';
   await page.getByRole('textbox',{name:'기록 검색',exact:true}).fill('완병과 함께');
   await page.getByRole('combobox',{name:'정렬',exact:true}).selectOption('name');
   await page.getByRole('button',{name:'The Balvenie DoubleWood 12',exact:true}).click();
+  // Finished bottles are intentionally excluded from owned-only pairing. Restore it
+  // before testing the pairing roundtrip, and verify the tasting survives restore.
+  await page.getByRole('button',{name:'보유 술장으로 되돌리기',exact:true}).click();
+  record=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).bottles.find(b=>b.name==='The Balvenie DoubleWood 12'),KEY);
+  assert.equal(record.status,'owned');
+  assert.equal(record.tastings?.length,1);
+  assert.equal(record.tastings[0].note,'완병과 함께 저장할 메모');
   await page.getByRole('button',{name:'뒤로',exact:true}).click();
   assert.equal(await page.getByRole('textbox',{name:'기록 검색',exact:true}).inputValue(),'완병과 함께');
   assert.equal(await page.getByRole('combobox',{name:'정렬',exact:true}).inputValue(),'name');
