@@ -368,6 +368,8 @@ export async function assessLegacyPhotoMigrationCapacity(
 export function estimateLegacyPhotoMigration(
   bottles: ReadonlyArray<{ id: string; bottleImageUrl?: string; originalBottleImageUrl?: string }>
 ): { photoCount: number; totalBytes: number } {
+  if (!Array.isArray(bottles))
+    throw new Error("사진 이전 입력 형식이 올바르지 않습니다.");
   const ids = new Set<string>();
   let photoCount = 0;
   let totalBytes = 0;
