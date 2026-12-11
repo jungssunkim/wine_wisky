@@ -32,7 +32,8 @@ const assert = require("node:assert/strict");
         [{ id: "duplicate", bottleImageUrl: valid }, { id: "duplicate", bottleImageUrl: valid }],
         [{ id: "valid", bottleImageUrl: valid }, { id: "", bottleImageUrl: valid }],
         [{ id: "valid", bottleImageUrl: valid }, { id: "bad-type", originalBottleImageUrl: 42 }],
-        [{ id: "valid", bottleImageUrl: valid }, { id: "bad-type", bottleImageUrl: { url: valid } }]
+        [{ id: "valid", bottleImageUrl: valid }, { id: "bad-type", bottleImageUrl: { url: valid } }],
+        [{ id: "valid", bottleImageUrl: valid }, null]
       ];
       const rejectedInvalidBatches = [];
       for (const batch of invalidBatches) {
@@ -47,7 +48,7 @@ const assert = require("node:assert/strict");
       return { before, after, failures, rejectedInvalidBatches };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
-    assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
+    assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
     assert.deepEqual(result.after, result.before, "Rejected batch must not write earlier valid photos");
     console.log("Malformed late-photo batch atomicity: passed");
   } finally {
