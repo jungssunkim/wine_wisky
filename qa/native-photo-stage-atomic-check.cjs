@@ -46,6 +46,17 @@ const assert = require("node:assert/strict");
         [{ ...staged[0], field: "unexpected" }],
         [{ ...staged[0], photoId: null }]
       ];
+      // UUIDs are case-insensitive identifiers. A manifest must not reuse one
+      // stored photo for two fields by changing only letter case.
+      const sharedUuid = "abcdef12-3456-4abc-8def-123456789abc";
+      const caseAliasBottles = [{ id: "case-alias", bottleImageUrl: good, originalBottleImageUrl: good }];
+      const caseAliasManifest = [
+        { bottleId: "case-alias", field: "bottleImageUrl", photoId: sharedUuid },
+        { bottleId: "case-alias", field: "originalBottleImageUrl", photoId: sharedUuid.toUpperCase() }
+      ];
+      let caseAliasRejected = false;
+      try { photos.validateStagedPhotoManifest(caseAliasBottles, caseAliasManifest); }
+      catch { caseAliasRejected = true; }
       const forgedRejected = [];
       for (const forged of forgedManifests) {
         let verifyFailed = false;
@@ -110,7 +121,7 @@ const assert = require("node:assert/strict");
         originalPhoto: bottles[0].bottleImageUrl,
         originalJournal: bottles[0].journal[0].note,
         tamper, verifyRejected, exportRejected, forgedRejected, dualFieldsPreserved,
-        malformedRejected, countBeforeMalformed, countAfterMalformed
+        malformedRejected, countBeforeMalformed, countAfterMalformed, caseAliasRejected
       };
     });
     assert.equal(result.rejected, true, "Corrupt later photo must reject entire staging batch");
@@ -125,6 +136,7 @@ const assert = require("node:assert/strict");
     assert.deepEqual(result.malformedRejected, [true, true, true, true, true], "Malformed verification inputs must reject safely");
     assert.equal(result.countBeforeMalformed, result.countAfterMalformed, "Malformed inputs must not write photos");
     assert.equal(result.dualFieldsPreserved, true, "Both manifest photo fields must round-trip through legacy backup");
+    assert.equal(result.caseAliasRejected, true, "Case-variant UUID aliases must not share a staged photo");
     assert.equal(result.tamper, true);
     assert.equal(result.verifyRejected, true, "Same-size tampered photo must fail verification");
     assert.equal(result.exportRejected, true, "Tampered photo must never enter a legacy backup");
