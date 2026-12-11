@@ -40,7 +40,10 @@ const assert = require("node:assert/strict");
         [],
         [...staged, staged[0]],
         [{ ...staged[0], bottleId: "other" }],
-        [{ ...staged[0], photoId: "not-a-uuid" }]
+        [{ ...staged[0], photoId: "not-a-uuid" }],
+        [null],
+        [{ ...staged[0], field: "unexpected" }],
+        [{ ...staged[0], photoId: null }]
       ];
       const forgedRejected = [];
       for (const forged of forgedManifests) {
@@ -84,7 +87,7 @@ const assert = require("node:assert/strict");
     assert.equal(result.stagedCount, 1);
     assert.equal(result.backupPhoto, result.originalPhoto, "Legacy backup must preserve photo bytes");
     assert.equal(result.originalJournal, "keep", "Backup copy must not alias nested live data");
-    assert.deepEqual(result.forgedRejected, [true, true, true, true], "Incomplete, duplicate or forged manifests must be rejected");
+    assert.deepEqual(result.forgedRejected, [true, true, true, true, true, true, true], "Incomplete, duplicate or forged manifests must be rejected");
     assert.equal(result.tamper, true);
     assert.equal(result.verifyRejected, true, "Same-size tampered photo must fail verification");
     assert.equal(result.exportRejected, true, "Tampered photo must never enter a legacy backup");
