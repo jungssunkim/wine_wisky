@@ -114,8 +114,25 @@ const assert = require("node:assert/strict");
         catch (error) { capacityRejected = error instanceof Error && /사진 이전 입력 형식/.test(error.message); }
         malformedEstimates.push(estimateRejected && capacityRejected);
       }
+      // IndexedDB photo keys are generated as lowercase UUIDs. A case-changed
+      // manifest ID must fail synchronously before any photo read or export.
+      const noncanonicalPhotoIds = [];
+      for (const photoId of [
+        "A1234567-89ab-4cde-8fab-123456789abc",
+        "a1234567-89AB-4cde-8fab-123456789abc"
+      ]) {
+        try {
+          photos.validateStagedPhotoManifest(
+            [{ id: "case-test", bottleImageUrl: valid }],
+            [{ bottleId: "case-test", field: "bottleImageUrl", photoId }]
+          );
+          noncanonicalPhotoIds.push(false);
+        } catch (error) {
+          noncanonicalPhotoIds.push(error instanceof Error && /참조 목록/.test(error.message));
+        }
+      }
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates };
+      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
     assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
@@ -125,6 +142,7 @@ const assert = require("node:assert/strict");
     assert.deepEqual(result.malformedManifestContainers, [true, true, true, true, true, true], "Malformed manifest containers must fail explicitly");
     assert.deepEqual(result.malformedBackupInputs, [true, true, true, true], "Malformed backup inputs must fail explicitly without accessing photo storage");
     assert.deepEqual(result.malformedEstimates, [true, true, true, true, true], "Invalid preflight inputs must reject without storage access");
+    assert.deepEqual(result.noncanonicalPhotoIds, [true, true], "Uppercase photo IDs must be rejected before reading IndexedDB");
     assert.deepEqual(result.after, result.before, "Rejected batch must not write earlier valid photos");
     console.log("Malformed late-photo batch atomicity: passed");
   } finally {
