@@ -195,6 +195,10 @@ export function validateStagedPhotoManifest(
   const seen = new Set<string>();
   const seenPhotoIds = new Set<string>();
   for (const item of staged) {
+    if (!item || typeof item.bottleId !== "string" ||
+        (item.field !== "bottleImageUrl" && item.field !== "originalBottleImageUrl") ||
+        typeof item.photoId !== "string")
+      throw new Error("사진 이전 참조 목록 형식이 올바르지 않습니다.");
     const key = JSON.stringify([item.bottleId, item.field]);
     // Each source field must own its staged copy. Aliased IDs can make a later
     // photo replacement silently change another bottle during migration.
