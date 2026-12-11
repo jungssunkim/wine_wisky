@@ -193,7 +193,8 @@ export function validateStagedPhotoManifest(
       if (value != null && typeof value !== "string")
         throw new Error("사진 필드 형식이 올바르지 않습니다. 기존 데이터를 유지하세요.");
       if (typeof value === "string" && /^data:/i.test(value)) {
-        decodeLegacyPhotoDataUrl(bottle[field]!);
+        // Decode the value already read; a getter must not swap the image mid-validation.
+        decodeLegacyPhotoDataUrl(value);
         expected.add(JSON.stringify([bottle.id, field]));
       }
     }
