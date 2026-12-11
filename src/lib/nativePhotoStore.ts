@@ -46,7 +46,7 @@ export async function saveNativePhoto(blob: Blob): Promise<string> {
 }
 /** Missing photo references are explicit errors, never silently blank images. */
 export async function readNativePhoto(id: string): Promise<Blob> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) throw new Error("올바르지 않은 사진 참조입니다.");
+  if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)) throw new Error("올바르지 않은 사진 참조입니다.");
   const db = await openPhotoDB();
   try {
     return await new Promise<Blob>((resolve, reject) => {
