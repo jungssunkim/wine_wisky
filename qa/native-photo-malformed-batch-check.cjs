@@ -54,12 +54,24 @@ const assert = require("node:assert/strict");
         try { check(); nullCases.push(false); }
         catch (error) { nullCases.push(error instanceof Error && /병 식별자/.test(error.message)); }
       }
+      // Malformed manifest records must fail with a controlled error before
+      // any asynchronous photo read, rather than an implicit property access.
+      const invalidManifests = [];
+      for (const manifest of [[null], [42], [undefined]]) {
+        try {
+          await photos.verifyStagedPhotoManifest([{ id: "valid", bottleImageUrl: valid }], manifest);
+          invalidManifests.push(false);
+        } catch (error) {
+          invalidManifests.push(error instanceof Error && /참조 목록 형식/.test(error.message));
+        }
+      }
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures, rejectedInvalidBatches, nullCases };
+      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
     assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
     assert.deepEqual(result.nullCases, [true, true], "Preflight and manifest validation must reject null bottles explicitly");
+    assert.deepEqual(result.invalidManifests, [true, true, true], "Malformed manifests must fail explicitly");
     assert.deepEqual(result.after, result.before, "Rejected batch must not write earlier valid photos");
     console.log("Malformed late-photo batch atomicity: passed");
   } finally {
