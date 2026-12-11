@@ -74,14 +74,29 @@ const assert = require("node:assert/strict");
           invalidContainers.push(error instanceof Error && /사진 이전 입력 형식/.test(error.message));
         }
       }
+      const malformedManifestContainers = [];
+      for (const [bottles, manifest] of [
+        [null, []], [undefined, []], [{}, []],
+        [[{ id: "valid", bottleImageUrl: valid }], null],
+        [[{ id: "valid", bottleImageUrl: valid }], undefined],
+        [[{ id: "valid", bottleImageUrl: valid }], {}]
+      ]) {
+        try {
+          photos.validateStagedPhotoManifest(bottles, manifest);
+          malformedManifestContainers.push(false);
+        } catch (error) {
+          malformedManifestContainers.push(error instanceof Error && /사진 이전 입력 형식/.test(error.message));
+        }
+      }
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers };
+      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
     assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
     assert.deepEqual(result.nullCases, [true, true], "Preflight and manifest validation must reject null bottles explicitly");
     assert.deepEqual(result.invalidManifests, [true, true, true], "Malformed manifests must fail explicitly");
     assert.deepEqual(result.invalidContainers, [true, true, true, true, true], "Malformed batch containers must fail explicitly");
+    assert.deepEqual(result.malformedManifestContainers, [true, true, true, true, true, true], "Malformed manifest containers must fail explicitly");
     assert.deepEqual(result.after, result.before, "Rejected batch must not write earlier valid photos");
     console.log("Malformed late-photo batch atomicity: passed");
   } finally {
