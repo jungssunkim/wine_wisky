@@ -240,7 +240,12 @@ export async function verifyStagedPhotoManifest(
   validateStagedPhotoManifest(snapshot, manifest);
   const originals = new Map(snapshot.map(bottle => [bottle.id, bottle]));
   for (const item of manifest) {
-    const dataUrl = originals.get(item.bottleId)?.[item.field];
+    const originalBottle = originals.get(item.bottleId);
+    // Explicitly narrow the manifest field for TypeScript and reject unknown keys
+    // through validateStagedPhotoManifest before reading persisted photo bytes.
+    const dataUrl = item.field === "bottleImageUrl"
+      ? originalBottle?.bottleImageUrl
+      : originalBottle?.originalBottleImageUrl;
     if (!dataUrl) throw new Error("사진 이전 원본을 찾을 수 없습니다.");
     const original = decodeLegacyPhotoDataUrl(dataUrl);
     const persisted = await readNativePhoto(item.photoId);
