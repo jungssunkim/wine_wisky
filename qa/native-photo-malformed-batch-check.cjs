@@ -140,8 +140,23 @@ const assert = require("node:assert/strict");
         try { await photos.readNativePhoto(photoId); invalidReadIds.push(false); }
         catch (error) { invalidReadIds.push(error instanceof Error && /올바르지 않은 사진 참조/.test(error.message)); }
       }
+      // A mutable legacy getter must be read once during manifest validation.
+      // The first valid image is the snapshot; a second read can be corrupt.
+      let photoReads = 0;
+      const changingBottle = { id: "getter-test", get bottleImageUrl() {
+        photoReads += 1;
+        return photoReads === 1 ? valid : "data:image/png;base64,broken!";
+      } };
+      let stableManifestValidation = false;
+      try {
+        photos.validateStagedPhotoManifest(
+          [changingBottle],
+          [{ bottleId: "getter-test", field: "bottleImageUrl", photoId: "a1234567-89ab-4cde-8fab-123456789abc" }]
+        );
+        stableManifestValidation = photoReads === 1;
+      } catch { stableManifestValidation = false; }
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds };
+      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds, stableManifestValidation };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
     assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
@@ -153,6 +168,7 @@ const assert = require("node:assert/strict");
     assert.deepEqual(result.malformedEstimates, [true, true, true, true, true], "Invalid preflight inputs must reject without storage access");
     assert.deepEqual(result.noncanonicalPhotoIds, [true, true], "Uppercase photo IDs must be rejected before reading IndexedDB");
     assert.deepEqual(result.invalidReadIds, [true, true, true, true, true], "Invalid photo reads must fail before opening storage");
+    assert.equal(result.stableManifestValidation, true, "Manifest validation must not re-read mutable photo fields");
     assert.deepEqual(result.after, result.before, "Rejected batch must not write earlier valid photos");
     console.log("Malformed late-photo batch atomicity: passed");
   } finally {
