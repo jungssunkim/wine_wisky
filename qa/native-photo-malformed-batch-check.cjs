@@ -102,8 +102,20 @@ const assert = require("node:assert/strict");
           malformedBackupInputs.push(error instanceof Error && message.test(error.message));
         }
       }
+      // Both read-only preflight entry points must reject malformed containers
+      // before estimating storage or treating invalid input as an empty collection.
+      const malformedEstimates = [];
+      for (const batch of [null, undefined, {}, "not-an-array", 42]) {
+        let estimateRejected = false;
+        let capacityRejected = false;
+        try { photos.estimateLegacyPhotoMigration(batch); }
+        catch (error) { estimateRejected = error instanceof Error && /사진 이전 입력 형식/.test(error.message); }
+        try { await photos.assessLegacyPhotoMigrationCapacity(batch); }
+        catch (error) { capacityRejected = error instanceof Error && /사진 이전 입력 형식/.test(error.message); }
+        malformedEstimates.push(estimateRejected && capacityRejected);
+      }
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs };
+      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
     assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
@@ -112,6 +124,7 @@ const assert = require("node:assert/strict");
     assert.deepEqual(result.invalidContainers, [true, true, true, true, true], "Malformed batch containers must fail explicitly");
     assert.deepEqual(result.malformedManifestContainers, [true, true, true, true, true, true], "Malformed manifest containers must fail explicitly");
     assert.deepEqual(result.malformedBackupInputs, [true, true, true, true], "Malformed backup inputs must fail explicitly without accessing photo storage");
+    assert.deepEqual(result.malformedEstimates, [true, true, true, true, true], "Invalid preflight inputs must reject without storage access");
     assert.deepEqual(result.after, result.before, "Rejected batch must not write earlier valid photos");
     console.log("Malformed late-photo batch atomicity: passed");
   } finally {
