@@ -88,8 +88,22 @@ const assert = require("node:assert/strict");
           malformedManifestContainers.push(error instanceof Error && /사진 이전 입력 형식/.test(error.message));
         }
       }
+      const malformedBackupInputs = [];
+      for (const [bottles, manifest, message] of [
+        [null, [], /사진 백업 입력 형식/],
+        [[{ id: "valid", bottleImageUrl: valid }], null, /사진 백업 입력 형식/],
+        [[null], [], /병 식별자/],
+        [[{ id: "valid", bottleImageUrl: valid }], [null], /참조 목록 형식/]
+      ]) {
+        try {
+          await photos.createLegacyPhotoBackupCopy(bottles, manifest);
+          malformedBackupInputs.push(false);
+        } catch (error) {
+          malformedBackupInputs.push(error instanceof Error && message.test(error.message));
+        }
+      }
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers };
+      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
     assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
@@ -97,6 +111,7 @@ const assert = require("node:assert/strict");
     assert.deepEqual(result.invalidManifests, [true, true, true], "Malformed manifests must fail explicitly");
     assert.deepEqual(result.invalidContainers, [true, true, true, true, true], "Malformed batch containers must fail explicitly");
     assert.deepEqual(result.malformedManifestContainers, [true, true, true, true, true, true], "Malformed manifest containers must fail explicitly");
+    assert.deepEqual(result.malformedBackupInputs, [true, true, true, true], "Malformed backup inputs must fail explicitly without accessing photo storage");
     assert.deepEqual(result.after, result.before, "Rejected batch must not write earlier valid photos");
     console.log("Malformed late-photo batch atomicity: passed");
   } finally {
