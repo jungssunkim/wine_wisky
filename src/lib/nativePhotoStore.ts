@@ -88,6 +88,11 @@ export function decodeLegacyPhotoDataUrl(value: string): Blob {
  * The caller must keep the original inline photo until its own snapshot transaction succeeds. */
 export async function copyLegacyPhotoToNativeStore(dataUrl: string): Promise<string> {
   const original = decodeLegacyPhotoDataUrl(dataUrl);
+  // Apply the same conservative quota preflight as batch staging. If the
+  // browser reports insufficient space, leave the legacy inline photo alone.
+  const capacity = await assessPhotoBytesCapacity(1, original.size);
+  if (capacity.capacity === "insufficient")
+    throw new Error("사진 이전을 위한 저장공간이 부족합니다. 기존 사진은 유지됩니다.");
   const id = await saveNativePhoto(original);
   const persisted = await readNativePhoto(id);
   if (persisted.type !== original.type || persisted.size !== original.size)
