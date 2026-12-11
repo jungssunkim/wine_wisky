@@ -180,7 +180,7 @@ export function validateStagedPhotoManifest(
   const expected = new Set<string>();
   const bottleIds = new Set<string>();
   for (const bottle of bottles) {
-    if (typeof bottle.id !== "string" || !bottle.id.trim() || bottleIds.has(bottle.id)) throw new Error("병 식별자가 중복되거나 누락되었습니다.");
+    if (!bottle || typeof bottle.id !== "string" || !bottle.id.trim() || bottleIds.has(bottle.id)) throw new Error("병 식별자가 중복되거나 누락되었습니다.");
     bottleIds.add(bottle.id);
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
       const value = bottle[field];
@@ -332,7 +332,7 @@ export function estimateLegacyPhotoMigration(
   let photoCount = 0;
   let totalBytes = 0;
   for (const bottle of bottles) {
-    if (typeof bottle.id !== "string" || !bottle.id.trim() || ids.has(bottle.id))
+    if (!bottle || typeof bottle.id !== "string" || !bottle.id.trim() || ids.has(bottle.id))
       throw new Error("중복되거나 누락된 병 식별자입니다.");
     ids.add(bottle.id);
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
