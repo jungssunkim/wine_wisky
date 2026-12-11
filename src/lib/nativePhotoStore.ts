@@ -114,7 +114,7 @@ export async function stageLegacyBottlePhotos(
   const candidates: Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; dataUrl: string }> = [];
   const seen = new Set<string>();
   for (const bottle of bottles) {
-    if (typeof bottle.id !== "string" || !bottle.id.trim() || seen.has(bottle.id)) throw new Error("중복되거나 누락된 병 식별자입니다. 사진 이전을 중단했습니다.");
+    if (!bottle || typeof bottle.id !== "string" || !bottle.id.trim() || seen.has(bottle.id)) throw new Error("중복되거나 누락된 병 식별자입니다. 사진 이전을 중단했습니다.");
     seen.add(bottle.id);
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
       const value = bottle[field];
