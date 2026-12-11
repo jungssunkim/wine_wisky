@@ -44,11 +44,22 @@ const assert = require("node:assert/strict");
           rejectedInvalidBatches.push(true);
         }
       }
+      // Preflight and manifest validation must reject null records with a
+      // controlled error, not silently approve a partial migration.
+      const nullCases = [];
+      for (const check of [
+        () => photos.estimateLegacyPhotoMigration([{ id: "valid", bottleImageUrl: valid }, null]),
+        () => photos.validateStagedPhotoManifest([{ id: "valid", bottleImageUrl: valid }, null], [])
+      ]) {
+        try { check(); nullCases.push(false); }
+        catch (error) { nullCases.push(error instanceof Error && /병 식별자/.test(error.message)); }
+      }
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures, rejectedInvalidBatches };
+      return { before, after, failures, rejectedInvalidBatches, nullCases };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
     assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
+    assert.deepEqual(result.nullCases, [true, true], "Preflight and manifest validation must reject null bottles explicitly");
     assert.deepEqual(result.after, result.before, "Rejected batch must not write earlier valid photos");
     console.log("Malformed late-photo batch atomicity: passed");
   } finally {
