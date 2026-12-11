@@ -34,13 +34,30 @@ export function BottleJournal({ bottle, onUpdate }: { bottle: Bottle; onUpdate: 
     } else setMessage("저장하지 못했어요. 입력 내용은 유지됩니다.");
   }
   async function changeStatus() {
-    if (draftKey!==baseline.current) {setMessage("작성 중인 시음 기록을 먼저 저장하거나 취소해 주세요.");return;}
+    // A finish/restore action must not silently discard an unsaved tasting draft.
+    const hasDraft = draftKey !== baseline.current || !!editId;
+    if (hasDraft && rating !== "" && (!Number.isFinite(Number(rating)) || Number(rating) < 0 || Number(rating) > 5)) {
+      setMessage("평점은 0~5 사이로 입력해 주세요."); return;
+    }
+    if (hasDraft && !date) { setMessage("시음 날짜를 선택해 주세요."); return; }
+    if (hasDraft && !editId && (bottle.tastings?.length ?? 0) >= 200) {
+      setMessage("한 병에 최대 200개의 시음 기록을 저장할 수 있어요."); return;
+    }
+    const entry = hasDraft && (rating !== "" || note.trim() || flavors.length || serving)
+      ? { id: editId ?? crypto.randomUUID(), date, rating: rating === "" ? undefined : Number(rating), note: note.trim(), flavors, serving: serving || undefined }
+      : undefined;
+    const tastings = entry
+      ? editId ? (bottle.tastings ?? []).map(t => t.id === editId ? entry : t) : [...(bottle.tastings ?? []), entry]
+      : bottle.tastings;
+    const latest = tastings?.[tastings.length - 1];
+    const updated = entry ? { ...bottle, tastings, rating: latest?.rating, tastingNote: latest?.note } : bottle;
     setMessage("");
     const today = new Date();
     const finishedAt = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join(".");
     const finished = bottle.status === "owned";
-    if(finished&&(bottle.quantity??1)>1){if(await onUpdate({...bottle,quantity:(bottle.quantity??1)-1,remainingMl:undefined,openedAt:undefined})){setConfirmFinish(false);setMessage("한 병을 차감했어요. 남은 병은 술장에 유지됩니다.");}return;}
-    if (await onUpdate({ ...bottle, status: finished ? "finished" : "owned", finishedAt: finished ? finishedAt : undefined, remainingMl: finished ? 0 : undefined, quantity:finished?0:1 })) {
+    if(finished&&(bottle.quantity??1)>1){if(await onUpdate({...updated,quantity:(bottle.quantity??1)-1,remainingMl:undefined,openedAt:undefined})){if(hasDraft)resetDraft();setConfirmFinish(false);setMessage("한 병을 차감했어요. 남은 병은 술장에 유지됩니다.");}return;}
+    if (await onUpdate({ ...updated, status: finished ? "finished" : "owned", finishedAt: finished ? finishedAt : undefined, remainingMl: finished ? 0 : undefined, quantity:finished?0:1 })) {
+      if(hasDraft)resetDraft();
       setConfirmFinish(false);
       setMessage(finished ? "빈 병 기록에 남겼어요." : "보유 술장으로 되돌렸어요.");
     }
