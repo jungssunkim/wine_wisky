@@ -57,6 +57,7 @@ jobs:
           node qa/native-photo-store-check.cjs
           node qa/native-photo-quota-boundary-check.cjs
           node qa/native-photo-stage-atomic-check.cjs
+          node qa/native-photo-single-quota-check.cjs
           node qa/native-backup-share-check.cjs
           node qa/backup-export-concurrency-check.cjs
           node qa/recovery-download-mime-check.cjs
