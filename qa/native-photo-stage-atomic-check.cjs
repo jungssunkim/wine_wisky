@@ -74,6 +74,16 @@ const assert = require("node:assert/strict");
       const countAfterMalformed = await count();
       const backup = await photos.createLegacyPhotoBackupCopy(bottles, staged);
       backup[0].journal[0].note = "changed only in copy";
+      // Exercise both allowed manifest fields: TypeScript must narrow the key,
+      // and verification must read the matching original rather than the other photo.
+      const dualBottles = [{ id: "dual", bottleImageUrl: good,
+        originalBottleImageUrl: "data:image/png;base64,BAUG" }];
+      const dualStaged = await photos.stageLegacyBottlePhotos(dualBottles);
+      await photos.verifyStagedPhotoManifest(dualBottles, dualStaged);
+      const dualBackup = await photos.createLegacyPhotoBackupCopy(dualBottles, dualStaged);
+      const dualFieldsPreserved = dualStaged.length === 2 &&
+        dualBackup[0].bottleImageUrl === dualBottles[0].bottleImageUrl &&
+        dualBackup[0].originalBottleImageUrl === dualBottles[0].originalBottleImageUrl;
       // Simulate a same-size, same-MIME stored-photo corruption. A metadata-only
       // comparison must not accept the substituted bytes or export them.
       const tamper = await new Promise((resolve, reject) => {
@@ -97,7 +107,7 @@ const assert = require("node:assert/strict");
         backupPhoto: backup[0].bottleImageUrl,
         originalPhoto: bottles[0].bottleImageUrl,
         originalJournal: bottles[0].journal[0].note,
-        tamper, verifyRejected, exportRejected, forgedRejected,
+        tamper, verifyRejected, exportRejected, forgedRejected, dualFieldsPreserved,
         malformedRejected, countBeforeMalformed, countAfterMalformed
       };
     });
@@ -110,6 +120,7 @@ const assert = require("node:assert/strict");
     assert.deepEqual(result.forgedRejected, [true, true, true, true, true, true, true], "Incomplete, duplicate or forged manifests must be rejected");
     assert.deepEqual(result.malformedRejected, [true, true, true, true, true], "Malformed verification inputs must reject safely");
     assert.equal(result.countBeforeMalformed, result.countAfterMalformed, "Malformed inputs must not write photos");
+    assert.equal(result.dualFieldsPreserved, true, "Both manifest photo fields must round-trip through legacy backup");
     assert.equal(result.tamper, true);
     assert.equal(result.verifyRejected, true, "Same-size tampered photo must fail verification");
     assert.equal(result.exportRejected, true, "Tampered photo must never enter a legacy backup");
