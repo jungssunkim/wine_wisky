@@ -179,6 +179,10 @@ export function validateStagedPhotoManifest(
   bottles: ReadonlyArray<{ id: string; bottleImageUrl?: string; originalBottleImageUrl?: string }>,
   staged: ReadonlyArray<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; photoId: string }>
 ): void {
+  // Reject malformed containers before iterating: an invalid manifest must
+  // never be mistaken for an empty or verified photo migration.
+  if (!Array.isArray(bottles) || !Array.isArray(staged))
+    throw new Error("사진 이전 입력 형식이 올바르지 않습니다.");
   const expected = new Set<string>();
   const bottleIds = new Set<string>();
   for (const bottle of bottles) {
