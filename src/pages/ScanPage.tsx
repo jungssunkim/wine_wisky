@@ -27,6 +27,16 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
   useUnsavedChanges(!!photo || !!text || busy);
   useEffect(() => () => { generation.current++; task.current?.cancel(); }, []);
   function cancel() { generation.current++; task.current?.cancel(); task.current = undefined; setBusy(false); setMessage("인식을 취소했어요. 글자를 직접 입력할 수도 있어요."); }
+  // The browser/Android Back action must not silently discard an OCR draft.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (busy) { event.preventDefault(); cancel(); return; }
+      if (seed) { event.preventDefault(); leave(() => setSeed(undefined)); }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [busy, seed, leave]);
   function pickPhoto(source:"CAMERA"|"PHOTOS") {
     // The HTML file input is supported by Android WebView without the optional
     // Capacitor Camera plugin. Keep this synchronous to preserve user activation.
