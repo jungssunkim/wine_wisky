@@ -1,4 +1,3 @@
-import { hasNativeCameraBridge, isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { useConfirmLeave, useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Camera, ImagePlus } from "lucide-react";
@@ -28,26 +27,11 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
   useUnsavedChanges(!!photo || !!text || busy);
   useEffect(() => () => { generation.current++; task.current?.cancel(); }, []);
   function cancel() { generation.current++; task.current?.cancel(); task.current = undefined; setBusy(false); setMessage("인식을 취소했어요. 글자를 직접 입력할 수도 있어요."); }
-  async function pickPhoto(source:"CAMERA"|"PHOTOS") {
-    // Open the system chooser synchronously from the user's click. Android
-    // debug shells may expose a Camera proxy without a working native plugin.
-    if (isNativeAndroid() || !hasNativeCameraBridge()) {
-      (source === "CAMERA" ? camera : album).current?.click();
-      return;
-    }
-    const token=++generation.current;
-    setBusy(true);setError("");
-    try {const file=await nativePhoto(source);if(token===generation.current&&file)await selectPhoto(file);}
-    catch(e){
-      if(token!==generation.current)return;
-      // The native Camera plugin may be absent from an older/debug Android shell.
-      // Fall back to the system file input instead of blocking bottle registration.
-      if(e instanceof Error&&e.message==="카메라 모듈을 사용할 수 없어요."){
-        (source==="CAMERA"?camera:album).current?.click();
-        setMessage("기기 기본 사진 선택 기능으로 전환했어요.");
-      }else setError(e instanceof Error?e.message:"사진을 가져오지 못했어요.");
-    }
-    finally{if(token===generation.current)setBusy(false);}
+  function pickPhoto(source:"CAMERA"|"PHOTOS") {
+    // The HTML file input is supported by Android WebView without the optional
+    // Capacitor Camera plugin. Keep this synchronous to preserve user activation.
+    setError("");
+    (source==="CAMERA"?camera:album).current?.click();
   }
   async function selectPhoto(file?: File) {
     if (!file) return;
@@ -91,8 +75,8 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     <input hidden ref={camera} type="file" aria-label="라벨 촬영 파일" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
     <input hidden ref={album} type="file" aria-label="라벨 사진 파일" accept="image/jpeg,image/png,image/webp" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
     <div className="photo-actions">
-      <button className="secondary-button" disabled={busy} onClick={() => void pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>
-      <button className="secondary-button" disabled={busy} onClick={() => void pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
+      <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>
+      <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
     </div>
     {photo && <img className="scan-photo" src={photo} alt="선택한 술 라벨" />}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
