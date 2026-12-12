@@ -116,8 +116,11 @@ export async function stageLegacyBottlePhotos(
   const candidates: Array<{ bottleId: string; field: "bottleImageUrl" | "originalBottleImageUrl"; dataUrl: string }> = [];
   const seen = new Set<string>();
   for (const bottle of bottles) {
-    if (!bottle || typeof bottle.id !== "string" || !bottle.id.trim() || seen.has(bottle.id)) throw new Error("중복되거나 누락된 병 식별자입니다. 사진 이전을 중단했습니다.");
-    seen.add(bottle.id);
+    // Capture the identifier once: a mutable getter must not redirect staged
+    // photos to another bottle after duplicate validation.
+    const bottleId = bottle?.id;
+    if (typeof bottleId !== "string" || !bottleId.trim() || seen.has(bottleId)) throw new Error("중복되거나 누락된 병 식별자입니다. 사진 이전을 중단했습니다.");
+    seen.add(bottleId);
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
       const value = bottle[field];
       // Null/undefined are valid empty legacy fields, but malformed values must
@@ -126,7 +129,7 @@ export async function stageLegacyBottlePhotos(
         throw new Error("사진 필드 형식이 올바르지 않습니다. 기존 데이터를 유지하세요.");
       if (typeof value === "string" && /^data:/i.test(value)) {
         // Decode once below, after collecting all candidates, before any write.
-        candidates.push({ bottleId: bottle.id, field, dataUrl: value });
+        candidates.push({ bottleId, field, dataUrl: value });
       }
     }
   }
