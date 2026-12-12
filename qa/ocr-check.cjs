@@ -6,8 +6,49 @@ const assert = require('node:assert/strict');
   const page=await browser.newPage({viewport:{width,height:844}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:5173');
+  if (width === 360) {
+   // Capacitor Android injects nativePromise, not necessarily registerPlugin.
+   // The camera action must reach the native bridge instead of reporting
+   // "카메라 모듈을 사용할 수 없어요."
+   const nativeCall = await page.evaluate(async () => {
+    const previous = window.Capacitor;
+    const calls = [];
+    window.Capacitor = {
+     getPlatform: () => 'android',
+     nativePromise: async (plugin, method, args) => {
+      calls.push({plugin, method, source: args.source});
+      return {}; // Android user cancelled the picker; no photo to read.
+     }
+    };
+    try {
+     const {nativePhoto} = await import('/src/lib/nativeBridge.ts');
+     const result = await nativePhoto('CAMERA');
+     return {calls, cancelled: result === undefined};
+    } finally {
+     if (previous === undefined) delete window.Capacitor;
+     else window.Capacitor = previous;
+    }
+   });
+   assert(nativeCall.cancelled);
+   assert.deepEqual(nativeCall.calls,[{plugin:'Camera',method:'getPhoto',source:'CAMERA'}]);
+  }
+
   await page.getByRole('button',{name:'술 추가',exact:true}).click();
   await page.getByRole('button',{name:'사진으로 술 찾기 · 영문 라벨',exact:true}).click();
+  if(width===360) {
+   // Reproduce the reported Android shell with no Camera proxy: both buttons
+   // must offer the system picker instead of leaving the user stuck.
+   await page.evaluate(()=>{window.__cameraNativeCalls=0;window.Capacitor={getPlatform:()=> 'android',registerPlugin:()=>({getPhoto:async()=>{window.__cameraNativeCalls++;throw Error('Plugin is not implemented');}})};});
+   for(const buttonName of ['라벨 촬영','라벨 사진 선택']) {
+    const chooserPromise=page.waitForEvent('filechooser');
+    await page.getByRole('button',{name:buttonName,exact:true}).click();
+    const chooser=await chooserPromise;
+    assert(chooser.isMultiple()===false);
+    assert.equal(await page.locator('.form-error').count(),0);
+   }
+   assert.equal(await page.evaluate(()=>window.__cameraNativeCalls),0,'System chooser must bypass broken native Camera proxy');
+   await page.evaluate(()=>{delete window.Capacitor;});
+  }
   const label=page.getByRole('textbox',{name:'라벨 글자 확인·수정',exact:true});
   if(width===360) {
    const png=await page.evaluate(()=>{
@@ -24,6 +65,17 @@ const assert = require('node:assert/strict');
    await page.waitForFunction(()=>/JOHNNIE/i.test(document.querySelector('.scan-query textarea')?.value??''),{},{timeout:120000});
    await page.getByRole('button',{name:'이 후보 확인 · Johnnie Walker Black Label',exact:true}).waitFor({timeout:10000});
    console.log('Real browser OCR recognised the generated English label and produced the correct candidate.');
+  }
+  if(width===360) {
+   // The user can return from the confirmation editor without losing the
+   // selected image or accidentally creating a bottle.
+   await label.fill('JOHNNIE WALKER BLACK LABEL 40% 700ml');
+   await page.getByRole('button',{name:'글자로 제품 후보 찾기',exact:true}).click();
+   await page.getByRole('button',{name:'이 후보 확인 · Johnnie Walker Black Label',exact:true}).click();
+   page.once('dialog',dialog=>dialog.accept());
+   await page.keyboard.press('Escape');
+   await page.getByRole('heading',{name:'사진으로 술 찾기'}).waitFor();
+   assert.equal(await page.locator('.scan-photo').count(),1);
   }
   await label.fill('Johnnie Walker Double Black');
   await page.getByRole('button',{name:'글자로 제품 후보 찾기',exact:true}).click();
@@ -81,7 +133,7 @@ const assert = require('node:assert/strict');
  // Network failure and cancellation are deterministic, isolated tests; the smoke test above uses actual OCR.
  for(const scenario of ['failure','cancel']) {
   const page=await browser.newPage({viewport:{width:360,height:844}});
-  await page.route('**/tesseract.min.js',route=>scenario==='failure'?route.abort():new Promise(resolve=>setTimeout(()=>{route.abort().then(resolve).catch(resolve)},3000)));
+  await page.context().route('**/worker.min.js',route=>scenario==='failure'?route.abort():new Promise(resolve=>setTimeout(()=>{route.abort().then(resolve).catch(resolve)},3000)));
   await page.goto('http://127.0.0.1:5173');
   await page.getByRole('button',{name:'술 추가',exact:true}).click();
   await page.getByRole('button',{name:'사진으로 술 찾기 · 영문 라벨',exact:true}).click();

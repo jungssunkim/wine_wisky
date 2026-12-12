@@ -1,11 +1,13 @@
+import { useAndroidBack } from "../hooks/useAndroidBack";
+import { shareBackup, shareUnreadableRecovery } from "../lib/nativeBridge";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Download, Upload } from "lucide-react";
 import type { Bottle } from "../types";
 import { downloadText, serializeBackup, parseBackup, MAX_BACKUP_BYTES, MAX_BACKUP_BOTTLES } from "../lib/cabinetData";
 
-export function BackupPage({ bottles, blocked, originalData, onRestore, onBack }: {
-  bottles: Bottle[]; blocked: boolean; originalData?: string | null;
-  onRestore: (incoming: Bottle[], mode: "merge" | "replace") => boolean; onBack: () => void;
+export function BackupPage({ bottles, blocked, originalData, recoveryBottles, onRestore, onBack }: {
+  bottles: Bottle[]; blocked: boolean; originalData?: string | null; recoveryBottles?: Bottle[];
+  onRestore: (incoming: Bottle[], mode: "merge" | "replace") => Promise<boolean>; onBack: () => void;
 }) {
   const [pending, setPending] = useState<{ bottles: Bottle[]; filename: string } | null>(null);
   const [mode, setMode] = useState<"merge" | "replace">(blocked ? "replace" : "merge");
@@ -15,13 +17,24 @@ export function BackupPage({ bottles, blocked, originalData, onRestore, onBack }
   const [message, setMessage] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const request = useRef(0);
+  const importInFlight = useRef(false);
+  const restoreInFlight = useRef(false);
+  const exportInFlight = useRef(false);
   useEffect(() => () => { request.current += 1; }, []);
+  function handleBack() {
+    if (busy || importInFlight.current || restoreInFlight.current || exportInFlight.current) return true;
+    if (pending) { setPending(null); setConfirmed(false); setError(""); }
+    else onBack();
+    return true;
+  }
+  useAndroidBack(10, handleBack);
   const existingIds = new Set(bottles.map(b => b.id));
   const additions = pending?.bottles.filter(b => !existingIds.has(b.id)).length ?? 0;
   const duplicates = (pending?.bottles.length ?? 0) - additions;
   const tooMany = mode === "merge" && bottles.length + additions > MAX_BACKUP_BOTTLES;
   async function chooseFile(file?: File) {
-    if (!file) return;
+    if (!file || importInFlight.current || restoreInFlight.current || exportInFlight.current) return;
+    importInFlight.current = true;
     const token = ++request.current;
     setPending(null); setConfirmed(false); setError(""); setMessage(""); setBusy(true);
     try {
@@ -31,28 +44,37 @@ export function BackupPage({ bottles, blocked, originalData, onRestore, onBack }
     } catch (e) {
       if (request.current === token) setError(e instanceof Error ? e.message : "파일을 읽지 못했어요.");
     } finally {
+      importInFlight.current = false;
       if (request.current === token) setBusy(false);
     }
   }
-  function exportData() {
+  async function exportData() {
+    if (importInFlight.current || exportInFlight.current || restoreInFlight.current) return;
+    exportInFlight.current = true;
+    setBusy(true);
     setError(""); setMessage("");
     try {
       const date = new Date().toISOString().slice(0, 10);
-      downloadText("wine-wisky-backup-" + date + ".json", serializeBackup(bottles));
-      setMessage("백업 파일 다운로드를 요청했어요. 다운로드 폴더에서 확인해 주세요.");
+      const name="wine-wisky-backup-"+date+".json";const data=serializeBackup(bottles);
+      if(await shareBackup(name,data))setMessage("공유 메뉴에서 백업 파일을 외부에 보관해 주세요.");else{downloadText(name,data);setMessage("백업 파일 다운로드를 요청했어요. 다운로드 폴더에서 확인해 주세요.");}
     } catch (e) { setError(e instanceof Error ? e.message : "백업 파일을 만들지 못했어요."); }
+    finally { exportInFlight.current = false; setBusy(false); }
   }
   return <main className="page backup-page">
-    <header className="topbar"><div><span className="eyebrow">KEEP YOUR COLLECTION</span><h1>백업·복원</h1></div><button className="icon-button" aria-label="술장으로 돌아가기" onClick={onBack}><ChevronLeft /></button></header>
+    <header className="topbar"><div><span className="eyebrow">KEEP YOUR COLLECTION</span><h1>백업·복원</h1></div><button className="icon-button" aria-label="술장으로 돌아가기" disabled={busy} onClick={handleBack}><ChevronLeft /></button></header>
     <p className="intro-copy">사진, 평점, 시음 메모와 빈 병 기록을 하나의 파일에 담아요. 다른 기기에서도 이 파일로 술장을 옮길 수 있어요.</p>
     <section className="backup-section">
       <h2>내 술장 보관하기</h2>
       <p>{blocked ? "현재 표시된 예시 술장은 백업하지 않습니다." : "현재 " + bottles.length + "병 · 보유 " + bottles.filter(b => b.status === "owned").length + "병 · 기록 " + bottles.filter(b => b.status === "finished").length + "병"}</p>
-      <button className="camera-button" disabled={blocked} onClick={exportData}><Download size={18} />백업 파일 저장</button>
-      {blocked && typeof originalData === "string" && <button className="secondary-button" onClick={() => {
-        try { downloadText("wine-wisky-unreadable-original.json", originalData); setMessage("원본 파일 다운로드를 요청했어요. 정상 백업 파일은 아닙니다."); }
+      <button className="camera-button" disabled={blocked || busy} onClick={exportData}><Download size={18} />백업 파일 저장</button>
+      {blocked && recoveryBottles && <button className="secondary-button" disabled={busy} onClick={async()=>{if(importInFlight.current || exportInFlight.current || restoreInFlight.current)return;exportInFlight.current=true;setBusy(true);setError("");setMessage("");try{const data=serializeBackup(recoveryBottles);const name="wine-wisky-previous-snapshot.json";if(await shareBackup(name,data))setMessage("직전 정상 저장본을 공유 메뉴에서 외부에 보관해 주세요.");else{downloadText(name,data);setMessage("직전 정상 저장본 다운로드를 요청했어요.");}}catch(e){setError(e instanceof Error?e.message:"이전 저장본을 내보내지 못했어요.");}finally{exportInFlight.current=false;setBusy(false);}}}>직전 정상 저장본 내보내기 ({recoveryBottles.length}병)</button>}
+      {blocked && typeof originalData === "string" && <button className="secondary-button" disabled={busy} onClick={async () => {
+        if(importInFlight.current || exportInFlight.current || restoreInFlight.current)return;exportInFlight.current=true;setBusy(true);setError("");setMessage("");
+        try { if(await shareUnreadableRecovery(originalData)){setMessage("공유 메뉴에서 원본 파일을 보관해 주세요.");return;} downloadText("wine-wisky-unreadable-original.txt", originalData); setMessage("원본 파일 다운로드를 요청했어요. 정상 백업 파일은 아닙니다."); }
         catch { setError("원본 파일을 내려받지 못했어요."); }
+        finally {exportInFlight.current=false;setBusy(false);}
       }}>읽지 못한 원본 파일 저장</button>}
+      {blocked && recoveryBottles && <p className="backup-help">이전 저장본은 확인용으로만 내보냅니다. 손상된 최신 데이터는 자동 교체하거나 삭제하지 않습니다.</p>}
       <p className="backup-help">파일에는 내 사진과 메모가 포함돼요. 브라우저 데이터를 지우기 전에 파일을 보관해 주세요. 자동 동기화는 아닙니다.</p>
     </section>
     <section className="backup-section">
@@ -74,13 +96,22 @@ export function BackupPage({ bottles, blocked, originalData, onRestore, onBack }
         {mode === "merge" ? <p>새로 추가 {additions}병 · 같은 ID {duplicates}병은 현재 기록을 유지합니다.</p> : <p>{blocked ? "읽지 못한 기존 데이터의 원본을 이 브라우저에 별도 보관한 뒤 교체합니다." : "현재 술장 전체를 파일 속 " + pending.bottles.length + "병으로 교체합니다. 파일에 없는 병은 없어집니다."}</p>}
         {mode === "replace" && <label className="restore-confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>현재 데이터가 교체되는 것을 확인했습니다</span></label>}
         {tooMany && <p className="form-error">추가하면 1,000병을 초과합니다. 더 작은 백업 파일을 선택해 주세요.</p>}
-        <button className="camera-button" disabled={busy || tooMany || (mode === "replace" && !confirmed) || (mode === "merge" && additions === 0)} onClick={() => {
+        <button className="camera-button" disabled={busy || tooMany || (mode === "replace" && !confirmed) || (mode === "merge" && additions === 0)} onClick={async () => {
+          if (importInFlight.current || restoreInFlight.current || exportInFlight.current || busy) return;
+          restoreInFlight.current = true;
+          // Invalidate any pending asynchronous file read before changing the cabinet.
+          request.current += 1;
           setError(""); setMessage("");
-          if (!onRestore(pending.bottles, mode)) { setError("복원하지 못했어요. 기존 술장은 그대로입니다. 저장 공간과 상단 안내를 확인해 주세요."); return; }
-          setMessage(mode === "merge" ? additions + "병을 추가했어요." : pending.bottles.length + "병으로 술장을 복원했어요.");
-          setPending(null); setConfirmed(false);
+          setBusy(true);
+          try {
+            if (!await onRestore(pending.bottles, mode)) { setError("복원하지 못했어요. 기존 술장은 그대로입니다. 저장 공간과 상단 안내를 확인해 주세요."); return; }
+            setMessage(mode === "merge" ? additions + "병을 추가했어요." : pending.bottles.length + "병으로 술장을 복원했어요.");
+            setPending(null); setConfirmed(false);
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "복원 중 오류가 발생했습니다. 기존 데이터를 확인해 주세요.");
+          } finally { restoreInFlight.current = false; setBusy(false); }
         }}>이 내용으로 복원</button>
-        <button className="secondary-button" onClick={() => { setPending(null); setConfirmed(false); setError(""); }}>복원 취소</button>
+        <button className="secondary-button" disabled={busy} onClick={() => { setPending(null); setConfirmed(false); setError(""); }}>복원 취소</button>
       </div>}
     </section>
     {error && <p className="form-error" role="alert">{error}</p>}

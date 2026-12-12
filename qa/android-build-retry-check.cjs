@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { spawnSync } = require('node:child_process');
+const script = 'scripts/build-android.sh';
+const source = fs.readFileSync(script, 'utf8');
+const syntax = spawnSync('bash', ['-n', script], { encoding: 'utf8' });
+assert.equal(syntax.status, 0, syntax.stderr);
+assert.match(source, /set -euo pipefail/);
+assert.match(source, /assembleDebug assembleRelease 2>&1 \| tee "\$log_file"/);
+assert.match(source, /grep -Eq 'Received status code 429\|Too Many Requests'/);
+assert.match(source, /if ! grep -Eq[\s\S]*?exit 1/);
+assert.match(source, /sleep \$\(\(attempt \* 60\)\)/);
+assert.match(source, /for attempt in 1 2 3 4 5; do/);
+assert.match(source, /if \[ "\$attempt" -eq 5 \]; then exit 1; fi/);
+assert.match(source, /attempt \$attempt\/5/);
+const workflow = fs.readFileSync('.github/workflows/android.yml', 'utf8');
+assert.match(workflow, /concurrency:\s*\n\s*group: android-\$\{\{ github\.ref \}\}\s*\n\s*cancel-in-progress: false/, 'Queued APK builds must not cancel an in-flight verification');
+console.log('Android retry policy and bash syntax PASS');

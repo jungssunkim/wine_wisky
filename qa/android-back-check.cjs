@@ -1,0 +1,53 @@
+const {chromium}=require('@playwright/test');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ try {
+  const page=await browser.newPage({viewport:{width:412,height:844}});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const back=async(confirm)=> {
+   if(confirm!==undefined)page.once('dialog',d=>confirm?d.accept():d.dismiss());
+   return page.evaluate(()=>!window.dispatchEvent(new Event('cabinet:android-back',{cancelable:true})));
+  };
+  const heading=name=>page.getByRole('heading',{name,exact:true}).waitFor();
+  await page.goto('http://127.0.0.1:5173');
+  await heading('나의 술장');
+  assert.equal(await back(),false,'Root back may background, not exit');
+  await page.getByRole('button',{name:'기록',exact:true}).click();
+  await heading('비워낸 기록');
+  assert.equal(await back(),true);
+  await heading('나의 술장');
+  await page.getByRole('button',{name:'The Balvenie DoubleWood 12',exact:true}).click();
+  await page.getByRole('button',{name:'잘못 등록한 병 삭제',exact:true}).click();
+  assert.equal(await back(),true);
+  assert.equal(await page.getByRole('group',{name:'병 삭제 확인'}).count(),0);
+  await heading('한 병의 이야기');
+  await page.getByRole('button',{name:'술 정보 수정',exact:true}).click();
+  await page.getByRole('textbox',{name:'제품명 *',exact:true}).fill('저장하지 않은 변경');
+  assert.equal(await back(false),true);
+  await heading('술 정보 수정');
+  assert.equal(await page.getByRole('textbox',{name:'제품명 *',exact:true}).inputValue(),'저장하지 않은 변경');
+  assert.equal(await back(true),true);
+  await heading('한 병의 이야기');
+  assert.equal(await back(),true);
+  await heading('나의 술장');
+  await page.getByRole('button',{name:'술 추가',exact:true}).click();
+  await page.getByRole('button',{name:'사진으로 술 찾기 · 영문 라벨',exact:true}).click();
+  await page.getByRole('textbox',{name:'라벨 글자 확인·수정',exact:true}).fill('유지할 내용');
+  assert.equal(await back(false),true);
+  assert.equal(await page.getByRole('textbox',{name:'라벨 글자 확인·수정',exact:true}).inputValue(),'유지할 내용');
+  assert.equal(await back(true),true);
+  await heading('새로운 한 병');
+  assert.equal(await back(),true);
+  await heading('나의 술장');
+  assert.equal(await back(),false);
+  await page.getByRole('button',{name:'MY',exact:true}).click();
+  await page.getByRole('textbox',{name:'구매 예정 제품명',exact:true}).fill('나중에 살 병');
+  assert.equal(await back(false),true);
+  assert.equal(await page.getByRole('textbox',{name:'구매 예정 제품명',exact:true}).inputValue(),'나중에 살 병');
+  assert.equal(await back(true),true);
+  await heading('나의 술장');
+  assert.deepEqual(errors,[]);
+  console.log('Android back event: root, tab, detail, delete cancel, protected edit/scan/wishlist drafts PASS');
+ } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1)});

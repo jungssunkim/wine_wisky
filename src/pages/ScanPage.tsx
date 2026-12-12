@@ -1,12 +1,15 @@
+import { useAndroidBack } from "../hooks/useAndroidBack";
+import { useConfirmLeave, useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Camera, ImagePlus } from "lucide-react";
 import type { Bottle } from "../types";
 import { prepareBottlePhoto } from "../lib/bottlePhoto";
-import { readLabel } from "../lib/labelOcr";
+import { readLabel, type OcrLanguage } from "../lib/labelOcr";
 import { makeScanDraft, matchProducts, productCatalog, type CatalogProduct } from "../data/productCatalog";
 import { BottleEditor } from "../components/BottleEditor";
 
-export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => boolean; onBack: () => void}) {
+export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<boolean>; onBack: () => void}) {
+  const [language,setLanguage]=useState<OcrLanguage>("eng");
   const [photo, setPhoto] = useState<string>();
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
@@ -20,8 +23,34 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => boolean;
   const album = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
   const task = useRef<ReturnType<typeof readLabel>>();
+  const leave = useConfirmLeave();
+  // The scan draft is guarded by the parent while the editor handles its own changes.
+  useUnsavedChanges(!!photo || !!text || busy);
   useEffect(() => () => { generation.current++; task.current?.cancel(); }, []);
   function cancel() { generation.current++; task.current?.cancel(); task.current = undefined; setBusy(false); setMessage("인식을 취소했어요. 글자를 직접 입력할 수도 있어요."); }
+  function handleBack() {
+    if (busy) cancel();
+    else if (seed) leave(() => setSeed(undefined));
+    else leave(onBack);
+    return true;
+  }
+  useAndroidBack(20, handleBack);
+  // Escape is also supported in a desktop/browser test environment.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (busy) { event.preventDefault(); cancel(); return; }
+      if (seed) { event.preventDefault(); leave(() => setSeed(undefined)); }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [busy, seed, leave]);
+  function pickPhoto(source:"CAMERA"|"PHOTOS") {
+    // The HTML file input is supported by Android WebView without the optional
+    // Capacitor Camera plugin. Keep this synchronous to preserve user activation.
+    setError("");
+    (source==="CAMERA"?camera:album).current?.click();
+  }
   async function selectPhoto(file?: File) {
     if (!file) return;
     const token = ++generation.current;
@@ -33,17 +62,48 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => boolean;
     } catch(e) { if (token === generation.current) setError(e instanceof Error ? e.message : "사진을 읽지 못했어요."); }
     finally { if (token === generation.current) setBusy(false); }
   }
+  async function rotatePhoto() {
+    if (!photo || busy) return;
+    const token = ++generation.current;
+    setBusy(true); setError("");
+    try {
+      const source = new Image();
+      source.src = photo;
+      await source.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = source.naturalHeight;
+      canvas.height = source.naturalWidth;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("사진을 회전할 수 없어요.");
+      ctx.translate(canvas.width, 0);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(source, 0, 0);
+      // Reuse the same adaptive compressor as camera/gallery imports. A busy
+      // label must not become impossible to save merely because it was rotated.
+      const rotatedBlob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
+      if (!rotatedBlob) throw new Error("회전한 사진을 저장할 수 없어요.");
+      const rotated = await prepareBottlePhoto(new File([rotatedBlob], "rotated-label.jpg", {type:"image/jpeg"}));
+      if (token !== generation.current) return;
+      if (token !== generation.current) return;
+      setPhoto(rotated); setText(""); setQuery(""); setSearched(false);
+      setMessage("사진을 시계 방향으로 90도 회전했어요.");
+    } catch (e) {
+      if (token === generation.current) setError(e instanceof Error ? e.message : "사진을 회전하지 못했어요.");
+    } finally {
+      if (token === generation.current) setBusy(false);
+    }
+  }
   async function recognize() {
     if (!photo || busy) return;
     const token = ++generation.current;
     setBusy(true); setError(""); setSearched(false);
-    const job = readLabel(photo, value => { if (generation.current === token) setMessage(value); });
+    const job = readLabel(photo, value => { if (generation.current === token) setMessage(value); },language);
     task.current = job;
     try {
       const result = await job.promise;
       if (generation.current !== token) return;
       setText(result); setQuery(result); setSearched(true);
-      setMessage(result ? "읽은 글자를 확인해 주세요. 제품 후보는 확정 결과가 아닙니다." : "읽을 수 있는 영문을 찾지 못했어요. 글자를 입력하거나 다시 촬영해 주세요.");
+      setMessage(result ? "읽은 글자를 확인해 주세요. 제품 후보는 확정 결과가 아닙니다." : "읽을 수 있는 글자를 찾지 못했어요. 글자를 입력하거나 다시 촬영해 주세요.");
     } catch(e) { if (generation.current === token) setError(e instanceof Error ? e.message : "인식에 실패했어요."); }
     finally { if (generation.current === token) { setBusy(false); task.current = undefined; } }
   }
@@ -51,7 +111,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => boolean;
     setSeed(makeScanDraft(text, photo, product)); setConfirmed(!product); setError("");
   }
   if (seed) return <main className="page scan-page">
-    <header className="topbar"><div><span className="eyebrow">CONFIRM YOUR BOTTLE</span><h1>제품 확인</h1></div><button className="icon-button" aria-label="인식 결과로 돌아가기" onClick={() => setSeed(undefined)}><ChevronLeft /></button></header>
+    <header className="topbar"><div><span className="eyebrow">CONFIRM YOUR BOTTLE</span><h1>제품 확인</h1></div><button className="icon-button" aria-label="인식 결과로 돌아가기" onClick={handleBack}><ChevronLeft /></button></header>
     <p className="intro-copy">제품명·연산을 확인하고 실제 병에 적힌 도수와 용량을 검토해 주세요. 가격과 페어링은 추정해서 채우지 않습니다.</p>
     {seed.sourceLinks?.map(link => <a className="source-link" href={link.url} key={link.url} target="_blank" rel="noopener noreferrer">{link.title} 열기 ↗</a>)}
     {!!seed.sourceLinks?.length && <label className="restore-confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>라벨과 비교했고 이 제품이 맞습니다</span></label>}
@@ -59,17 +119,19 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => boolean;
   </main>;
   const matches = matchProducts(query);
   return <main className="page scan-page">
-    <header className="topbar"><div><span className="eyebrow">READ THE LABEL</span><h1>사진으로 술 찾기</h1></div><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={onBack}><ChevronLeft /></button></header>
-    <p className="intro-copy">영문 라벨 읽기 · 사진은 기기 안에서 처리합니다. 첫 실행에는 인식 엔진 다운로드를 위한 인터넷 연결이 필요해요.</p>
-    <input hidden ref={camera} type="file" aria-label="라벨 촬영 파일" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+    <header className="topbar"><div><span className="eyebrow">READ THE LABEL</span><h1>사진으로 술 찾기</h1></div><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={handleBack}><ChevronLeft /></button></header>
+    <p className="intro-copy">다국어 라벨 읽기 · 사진은 기기 안에서 처리합니다. 첫 실행에는 인식 엔진 다운로드를 위한 인터넷 연결이 필요해요.</p>
+    <input hidden ref={camera} type="file" aria-label="라벨 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
     <input hidden ref={album} type="file" aria-label="라벨 사진 파일" accept="image/jpeg,image/png,image/webp" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
     <div className="photo-actions">
-      <button className="secondary-button" disabled={busy} onClick={() => camera.current?.click()}><Camera size={18} />라벨 촬영</button>
-      <button className="secondary-button" disabled={busy} onClick={() => album.current?.click()}><ImagePlus size={18} />라벨 사진 선택</button>
+      <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>
+      <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
     </div>
-    {photo && <img className="scan-photo" src={photo} alt="선택한 술 라벨" />}
-    <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 현재 한글·중문 OCR은 지원하지 않습니다.</p>
-    <button className="camera-button scan-read" disabled={!photo || busy} onClick={() => void recognize()}>영문 라벨 읽기</button>
+    {photo && <><img className="scan-photo" src={photo} alt="선택한 술 라벨" /><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto()}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); setText(""); setQuery(""); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
+    <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
+    {photo && <p className="backup-help">라벨 읽기 없이 사진을 유지한 채 직접 등록할 수도 있어요.</p>}
+    <label>라벨 언어<select aria-label="라벨 언어" disabled={busy} value={language} onChange={e=>setLanguage(e.target.value as OcrLanguage)}><option value="eng">영어</option><option value="kor">한국어 + 영어</option><option value="jpn">일본어 + 영어</option><option value="chi_sim">중국어 간체 + 영어</option></select></label>
+    <button className="camera-button scan-read" disabled={!photo || busy} onClick={() => void recognize()}>{language==="eng"?"영문 라벨 읽기":"선택 언어 라벨 읽기"}</button>
     {busy && <button className="secondary-button scan-read" onClick={cancel}>인식 취소</button>}
     <p className="backup-message" role="status">{message}</p>
     {error && <p className="form-error" role="alert">{error}</p>}
@@ -87,7 +149,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => boolean;
         <button className="camera-button" onClick={() => choose(p)}>이 후보 확인 · {p.name}</button>
       </div>)}
       {!!text.trim() && <a className="source-link" href={"https://www.google.com/search?q=" + encodeURIComponent(text.trim().slice(0, 250))} target="_blank" rel="noopener noreferrer">이 글자로 웹에서 검색하기 ↗</a>}
-      <button className="secondary-button scan-read" onClick={() => choose()}>직접 입력으로 진행</button>
     </section>}
+    {(photo || searched) && <button className="secondary-button scan-read" disabled={busy} onClick={() => choose()}>직접 입력으로 진행</button>}
   </main>;
 }

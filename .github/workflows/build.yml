@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,10 +43,46 @@ jobs:
           npm run test:mobile
           npm run test:persistence
           npm run test:manual
+          node qa/photo-compression-fallback-check.cjs
           npm run test:backup
+          node qa/photo-registration-check.cjs
+          node qa/android-back-check.cjs
           npm run test:ocr
           npm run test:pairing
           npm run test:management
+          node qa/review-fixes-check.cjs
+          node qa/extended-check.cjs
+          node qa/stability-check.cjs
+          node qa/inventory-check.cjs
+          node qa/my-check.cjs
+          node qa/backup-restore-guard-check.cjs
+          node qa/native-photo-check.cjs
+          node qa/native-photo-store-check.cjs
+          node qa/native-photo-quota-boundary-check.cjs
+          node qa/native-photo-stage-atomic-check.cjs
+          node qa/native-photo-single-quota-check.cjs
+          node qa/native-photo-malformed-batch-check.cjs
+          node qa/native-backup-share-check.cjs
+          node qa/backup-export-concurrency-check.cjs
+          node qa/recovery-download-mime-check.cjs
+          node qa/native-store-check.cjs
+          node qa/native-backup-size-guard-check.cjs
+          node qa/native-legacy-previous-protection-check.cjs
+          node qa/native-blocked-mutation-check.cjs
+          node qa/native-missing-current-check.cjs
+          node qa/native-previous-guard-check.cjs
+          node qa/native-archived-write-guard-check.cjs
+          node qa/native-archived-initialization-check.cjs
+          node qa/native-unknown-record-check.cjs
+          node qa/legacy-recovery-check.cjs
+          node qa/legacy-oversize-check.cjs
+          node qa/wishlist-check.cjs
+          node qa/barcode-check.cjs
+          node qa/external-product-check.cjs
+          node qa/catalog-check.cjs
+          node qa/cutout-check.cjs
+          node qa/smart-pairing-check.cjs
+          node qa/preferences-expiry-check.cjs
 
       - name: Check production build under repository path
         run: node qa/production-check.cjs
@@ -72,7 +108,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write

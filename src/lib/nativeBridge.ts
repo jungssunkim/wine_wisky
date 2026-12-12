@@ -1,0 +1,126 @@
+import { parseBackup } from "./cabinetData";
+type Plugin = {writeFile:(args:Record<string,unknown>)=>Promise<{uri:string}>;share:(args:Record<string,unknown>)=>Promise<unknown>};
+type CameraPlugin = {getPhoto:(args:Record<string,unknown>)=>Promise<{webPath?:string;format?:string}>};
+type Native = {getPlatform?:()=>string;registerPlugin?:<T>(name:string)=>T;nativePromise?:(plugin:string,method:string,options:Record<string,unknown>)=>Promise<unknown>;Plugins?:{Filesystem?:Plugin;Share?:Plugin;Camera?:CameraPlugin}};
+function nativePlugin<T>(name:"Camera"|"Filesystem"|"Share"):T|undefined {
+ const bridge=cap();
+ // Capacitor 7 does not populate Plugins until a JavaScript proxy is registered.
+ // Keep pre-registered plugins usable in browser QA and older native shells.
+ const existing=bridge?.Plugins?.[name];
+ if(existing)return existing as T;
+ if(bridge?.registerPlugin)return bridge.registerPlugin<T>(name);
+ // Android injects nativePromise even when the JS @capacitor/core proxy was
+ // not bundled. The web-only Vite build must not require native packages.
+ if(bridge?.nativePromise){
+  const call=(method:string,args:Record<string,unknown>)=>bridge.nativePromise!(name,method,args);
+  if(name==="Camera")return {getPhoto:(args:Record<string,unknown>)=>call("getPhoto",args)} as T;
+  if(name==="Filesystem")return {writeFile:(args:Record<string,unknown>)=>call("writeFile",args)} as T;
+  return {share:(args:Record<string,unknown>)=>call("share",args)} as T;
+ }
+ return undefined;
+}
+function cap():Native|undefined {return (window as unknown as {Capacitor?:Native}).Capacitor;}
+export function isNativeAndroid(){return cap()?.getPlatform?.()==="android";}
+// Used before an async boundary: Android file inputs require a direct user gesture.
+export function hasNativeCameraBridge(){const bridge=cap();return !!(bridge?.Plugins?.Camera||bridge?.registerPlugin||bridge?.nativePromise);}
+export async function shareBackup(filename:string,contents:string):Promise<boolean>{
+ if(!isNativeAndroid())return false;
+ // A backup must stay inside the cache directory and within the legacy JSON import limit.
+ if(!/^[a-zA-Z0-9가-힣._-]{1,120}\.json$/.test(filename)||filename.startsWith("."))throw new Error("백업 파일 이름이 올바르지 않습니다.");
+ if(new Blob([contents]).size>10*1024*1024)throw new Error("10MB 이하의 백업 파일만 공유할 수 있어요.");
+ // Do not present truncated or malformed JSON as a successful backup export.
+ try{parseBackup(contents);}catch{throw new Error("공유할 술장 백업의 형식이나 데이터가 올바르지 않습니다.");}
+ const fs=nativePlugin<Plugin>("Filesystem");const share=nativePlugin<Plugin>("Share");
+ if(!fs||!share)throw new Error("안드로이드 파일 공유 모듈을 사용할 수 없어요.");
+ // A repeated export must not overwrite a still-pending share target in the cache.
+ const uniqueFilename=filename.replace(/\.json$/, "-"+crypto.randomUUID()+".json");
+ const saved=await fs.writeFile({path:uniqueFilename,data:contents,directory:"CACHE",encoding:"utf8"});
+ // Never pass a remote or executable URL into Android's file sharing intent.
+ if(typeof saved?.uri!=="string"||!(/^(?:file:\/\/\/[^\s?#]+|content:\/\/[^\s/?#]+\/[^\s?#]+)$/.test(saved.uri)))throw new Error("백업 파일 경로를 확인하지 못했어요.");
+ await share.share({title:"술장 백업",files:[saved.uri],dialogTitle:"백업 파일 보관"});
+ return true;
+}
+
+
+// Export unreadable legacy bytes for recovery without requiring valid backup JSON.
+// This is deliberately separate from shareBackup: normal backups stay validated.
+export async function shareUnreadableRecovery(contents:string):Promise<boolean>{
+ if(!isNativeAndroid())return false;
+ if(new Blob([contents]).size>10*1024*1024)throw new Error("10MB 이하의 복구 원본만 공유할 수 있어요.");
+ const fs=nativePlugin<Plugin>("Filesystem"),share=nativePlugin<Plugin>("Share");
+ if(!fs||!share)throw new Error("안드로이드 파일 공유 모듈을 사용할 수 없어요.");
+ const saved=await fs.writeFile({path:"wine-wisky-unreadable-"+crypto.randomUUID()+".txt",data:contents,directory:"CACHE",encoding:"utf8"});
+ if(typeof saved?.uri!=="string"||!(/^(?:file:\/\/\/[^\s?#]+|content:\/\/[^\s/?#]+\/[^\s?#]+)$/.test(saved.uri)))throw new Error("복구 원본 파일 경로를 확인하지 못했어요.");
+ await share.share({title:"술장 복구 원본 (정상 백업 아님)",files:[saved.uri],dialogTitle:"복구 원본 별도 보관"});
+ return true;
+}
+
+export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefined>{
+ const camera=nativePlugin<CameraPlugin>("Camera");
+ if(!camera)throw new Error("카메라 모듈을 사용할 수 없어요.");
+ try {
+ const photo=await camera.getPhoto({source,resultType:"uri",quality:85,width:1600,height:1600,correctOrientation:true,saveToGallery:false});
+ if(!photo.webPath)return undefined;
+ // Camera paths must be local to the app; never fetch an arbitrary remote URL.
+ const photoUrl=new URL(photo.webPath,window.location.href);
+ const sameOrigin=photoUrl.origin===window.location.origin;
+ const capacitorLocal=photoUrl.protocol==="capacitor:"&&photoUrl.hostname==="localhost";
+ if((!sameOrigin&&!capacitorLocal)||photoUrl.username||photoUrl.password)throw new Error("카메라 사진 경로가 올바르지 않습니다.");
+ // Never silently rename an unsupported native camera format to JPEG.
+ if(photo.format&&!["jpeg","jpg","png","webp"].includes(photo.format.toLowerCase()))throw new Error("지원하지 않는 사진 형식입니다. JPEG, PNG 또는 WebP를 선택해 주세요.");
+ // Refuse redirects before following them: a local photo URL must never fetch a remote destination.
+ const response=await fetch(photo.webPath,{redirect:"error"});
+ if(!response.ok)throw new Error("사진을 읽지 못했어요.");
+ // fetch follows redirects by default; reject a redirected remote destination.
+ if(response.redirected)throw new Error("카메라 사진의 리디렉션 경로를 확인하지 못했어요.");
+ if(response.url){
+  const finalUrl=new URL(response.url,window.location.href);
+  if((finalUrl.origin!==window.location.origin&&!(finalUrl.protocol==="capacitor:"&&finalUrl.hostname==="localhost"))||finalUrl.username||finalUrl.password)throw new Error("카메라 사진 경로가 올바르지 않습니다.");
+ }
+ // HTTP 206 is an incomplete range, even if its declared length matches the bytes received.
+ if(response.status===206)throw new Error("사진 데이터가 일부만 전송되었습니다.");
+ // Reject an HTML/error response masquerading as a camera image before storing it.
+ const responseType=response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+ if(responseType&&!["image/jpeg","image/png","image/webp"].includes(responseType))throw new Error("사진 파일 형식이 올바르지 않습니다.");
+ const lengthHeader=response.headers.get("content-length");
+ const reportedSize=lengthHeader===null?undefined:Number(lengthHeader);
+ if(lengthHeader!==null&&(reportedSize===undefined||!Number.isSafeInteger(reportedSize)||reportedSize<0))throw new Error("사진 크기 정보가 올바르지 않습니다.");
+ if(reportedSize!==undefined&&reportedSize>10*1024*1024)throw new Error("10MB 이하의 사진을 선택해 주세요.");
+ // Stream with a hard cap: a missing/incorrect Content-Length must not
+ // force the WebView to buffer an arbitrarily large camera response.
+ const limit=10*1024*1024;
+ let blob:Blob;
+ if(response.body){
+  const reader=response.body.getReader();
+  const chunks:ArrayBuffer[]=[];
+  let size=0;
+  try{
+   while(true){
+    const {done,value}=await reader.read();
+    if(done)break;
+    size+=value.byteLength;
+    if(size>limit)throw new Error("10MB 이하의 사진을 선택해 주세요.");
+    // A hostile stream of tiny chunks can exhaust memory despite the byte cap.
+    if(chunks.length>=4096)throw new Error("사진 데이터가 너무 잘게 나뉘어 전송되었습니다.");
+    // Copy into an owned ArrayBuffer; BlobPart rejects SharedArrayBuffer-backed views.
+    chunks.push(Uint8Array.from(value).buffer);
+   }
+  }catch(e){await reader.cancel().catch(()=>{});throw e;}
+  finally{reader.releaseLock();}
+  blob=new Blob(chunks);
+ }else {
+  // Without a readable stream we cannot enforce a hard byte limit while buffering.
+  // Fail closed rather than trusting an absent or forged Content-Length.
+  throw new Error("사진 데이터 스트림을 읽을 수 없어요. 다른 사진으로 시도해 주세요.");
+ }
+ if(!blob.size||blob.size>limit)throw new Error("10MB 이하의 사진을 선택해 주세요.");
+ // A truncated camera response must never be accepted as a complete photo.
+ if(reportedSize!==undefined&&blob.size!==reportedSize)throw new Error("사진 데이터가 일부만 전송되었습니다.");
+ const format=photo.format?.toLowerCase();
+ const mime=format==="png"?"image/png":format==="webp"?"image/webp":format==="jpeg"||format==="jpg"?"image/jpeg":responseType;
+ if(!mime||!["image/jpeg","image/png","image/webp"].includes(mime))throw new Error("사진 파일 형식을 확인하지 못했어요.");
+ // Never label a response as a different image format than the bytes served.
+ if(responseType&&responseType!==mime)throw new Error("사진 파일 형식이 일치하지 않습니다.");
+ return new File([blob],"bottle."+ (mime==="image/jpeg"?"jpg":mime.split("/")[1]),{type:mime});
+ }catch(e){if(e instanceof Error&&/cancel|cancelled|canceled/i.test(e.message))return undefined;throw e;}
+}

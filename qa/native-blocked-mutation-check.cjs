@@ -1,0 +1,10 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const source=fs.readFileSync("src/hooks/useCabinet.ts","utf8");
+const commit=source.slice(source.indexOf("async function commit("),source.indexOf("\n  return {\n    loading,saving"));
+assert.ok(commit.includes("if(snapshot.blocked && !recover)return false;"),"Blocked native writes must require explicit recovery");
+assert.ok(commit.indexOf("if(snapshot.blocked && !recover)return false;")<commit.indexOf("if(native){"),"Recovery guard must apply to native before any write");
+assert.ok(commit.includes("restoreBlockedNativeSnapshot(data)"),"Explicit native restore must remain available");
+assert.ok(commit.includes("writeNativeSnapshot(data,current.current)"),"Normal native saves must keep compare-and-write protection");
+assert.ok(source.includes('if (snapshot.blocked && mode !== "replace") return false;'),"Blocked restore must require replacement");
+console.log("blocked native mutation guard PASS");

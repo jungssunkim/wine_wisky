@@ -1,0 +1,158 @@
+const { chromium } = require("@playwright/test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const source = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
+const editor = fs.readFileSync("src/components/BottleEditor.tsx", "utf8");
+// File inputs must open synchronously from the user tap in Android WebView.
+assert.match(editor, /function pickPhoto\(source:"CAMERA"\|"PHOTOS"\)\s*\{[\s\S]*?\(source==="CAMERA"\?cameraRef:albumRef\)\.current\?\.click\(\);/);
+assert.doesNotMatch(editor, /async function pickPhoto/);
+assert.doesNotMatch(editor, /await nativePhoto\(source\)/);
+assert.match(editor, /capture="environment"/);
+assert.match(editor, /async function selectPhoto\(file\?: File\)/);
+assert.match(source, /const chunks:ArrayBuffer\[\]=\[\]/);
+// Native Capacitor 7 plugins need a JS proxy; the bridge alone is not sufficient.
+assert.match(source, /registerPlugin\?:/);
+assert.match(source, /nativePlugin<CameraPlugin>\("Camera"\)/);
+assert.match(source, /nativePlugin<Plugin>\("Filesystem"\)/);
+assert.match(source, /nativePlugin<Plugin>\("Share"\)/);
+assert.match(source, /chunks\.push\(Uint8Array\.from\(value\)\.buffer\)/);
+// Guard TypeScript narrowing: check undefined before comparing optional header size.
+assert.match(source, /reportedSize===undefined\|\|!Number\.isSafeInteger\(reportedSize\)\|\|reportedSize<0/);
+// Number.isFinite does not narrow number | undefined in TypeScript.
+assert.match(source, /reportedSize!==undefined&&reportedSize>10\*1024\*1024/);
+assert.doesNotMatch(source, /Number\.isFinite\(reportedSize\)&&reportedSize>/);
+// A literal backslash-n after // would comment out chunks.push and silently drop photo bytes.
+assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
+(async () => {
+ const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+ try {
+  const page = await browser.newPage();
+  await page.goto("http://127.0.0.1:5173");
+  const result = await page.evaluate(async () => {
+   const { nativePhoto } = await import("/src/lib/nativeBridge.ts");
+   const originalFetch = window.fetch;
+   const originalCap = window.Capacitor;
+   let payload = new Uint8Array([1,2,3]);
+   let declared = null;
+   let responseType = null;
+   let photoFormat = "jpeg";
+   let photoPath = "/mock-photo";
+   let fetchCount = 0;
+   let redirectBlockedAtFetch = false;
+   window.Capacitor = { getPlatform: () => "android", Plugins: { Camera: { getPhoto: async () => ({ webPath: photoPath, format: photoFormat }) } } };
+   window.fetch = async (_url, options) => { fetchCount++; redirectBlockedAtFetch = options?.redirect === "error";
+    return new Response(payload, { headers: { ...(declared === null ? {} : { "content-length": String(declared) }), ...(responseType === null ? {} : { "content-type": responseType }) } }); };
+   try {
+    // Capacitor 7: plugin proxy may be registered lazily instead of in Plugins.
+    const pluginCalls = [];
+    window.Capacitor = {
+      getPlatform: () => "android",
+      registerPlugin: name => {
+        pluginCalls.push(name);
+        if (name === "Camera") return { getPhoto: async () => ({webPath: "/mock-photo", format: "jpeg"}) };
+        throw new Error("unexpected plugin");
+      }
+    };
+    responseType = "image/jpeg";
+    const registeredPhoto = await nativePhoto("CAMERA");
+    const lazyRegistrationWorks = registeredPhoto?.size === 3 && pluginCalls.join(",") === "Camera" && redirectBlockedAtFetch;
+    window.Capacitor = { getPlatform: () => "android", Plugins: { Camera: { getPhoto: async () => ({ webPath: photoPath, format: photoFormat }) } } };
+    responseType = null;
+    const normalFetch = window.fetch;
+    window.fetch = async () => new Response(payload, { status: 206, headers: { "content-type": "image/jpeg" } });
+    let partialResponseRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { partialResponseRejected = /일부만 전송/.test(String(e)); }
+    window.fetch = normalFetch;
+    const redirectedFetch = window.fetch;
+    window.fetch = async () => { const redirected = new Response(payload, {headers: {"content-type": "image/jpeg"}}); Object.defineProperty(redirected, "url", {value: "https://example.com/redirected-photo"}); return redirected; };
+    let redirectedRemoteRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { redirectedRemoteRejected = /경로/.test(String(e)); }
+    window.fetch = async () => { const hidden = new Response(payload, {headers: {"content-type": "image/jpeg"}}); Object.defineProperty(hidden, "redirected", {value: true}); return hidden; };
+    let hiddenRedirectRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { hiddenRedirectRejected = /리디렉션 경로/.test(String(e)); }
+    window.fetch = async () => { const local = new Response(payload, {headers: {"content-type": "image/jpeg"}}); Object.defineProperty(local, "redirected", {value: true}); Object.defineProperty(local, "url", {value: window.location.origin + "/different-photo"}); return local; };
+    let localRedirectRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { localRedirectRejected = /리디렉션 경로/.test(String(e)); }
+    window.fetch = redirectedFetch;
+    photoPath = "https://example.com/steal";
+    const beforeRemote = fetchCount;
+    let remoteRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { remoteRejected = /경로/.test(String(e)); }
+    const remoteNotFetched = fetchCount === beforeRemote;
+    photoPath = "/mock-photo";
+    photoFormat = "heic";
+    let unsupportedRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { unsupportedRejected = /지원하지 않는 사진 형식/.test(String(e)); }
+    photoFormat = "jpeg";
+    responseType = "text/html";
+    let htmlRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { htmlRejected = /형식/.test(String(e)); }
+    responseType = "image/jpeg; charset=binary";
+    declared = 11 * 1024 * 1024;
+    let headerRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { headerRejected = /10MB/.test(String(e)); }
+    declared = 4;
+    responseType = "image/jpeg";
+    let truncatedRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { truncatedRejected = /일부만 전송/.test(String(e)); }
+    declared = -1;
+    let invalidLengthRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { invalidLengthRejected = /크기 정보/.test(String(e)); }
+    declared = "NaN";
+    let nonnumericRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { nonnumericRejected = /크기 정보/.test(String(e)); }
+    declared = 1.5;
+    let fractionalRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { fractionalRejected = /크기 정보/.test(String(e)); }
+    declared = null;
+    responseType = "image/png";
+    let mismatchRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { mismatchRejected = /일치하지/.test(String(e)); }
+    responseType = "image/jpeg";
+    payload = new Uint8Array(10 * 1024 * 1024 + 1);
+    let actualRejected = false;
+    try { await nativePhoto("CAMERA"); } catch (e) { actualRejected = /10MB/.test(String(e)); }
+    payload = new Uint8Array([1,2,3]);
+    photoFormat = "PNG"; responseType = "image/png";
+    const uppercase = await nativePhoto("PHOTOS");
+    photoFormat = undefined; responseType = "image/webp";
+    const inferred = await nativePhoto("PHOTOS");
+    responseType = null;
+    let unknownRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { unknownRejected = /형식을 확인/.test(String(e)); }
+    photoFormat = "jpeg"; responseType = "image/jpeg";
+    const small = await nativePhoto("PHOTOS");
+    payload = new Uint8Array([]);
+    let emptyRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { emptyRejected = /10MB/.test(String(e)); }
+    let cancelled = false, reads = 0;
+    window.fetch = async () => new Response(new ReadableStream({
+      pull(controller) {
+        // The browser may prefetch another pull before cancellation propagates.
+        // Keep the stream pending rather than erroring on that extra pull.
+        if (reads < 2) {
+          reads++;
+          controller.enqueue(new Uint8Array(6 * 1024 * 1024));
+        }
+      },
+      cancel() { cancelled = true; }
+    }));
+    let streamedRejected = false;
+    try { await nativePhoto("CAMERA"); } catch (e) { streamedRejected = /10MB/.test(String(e)); }
+    window.fetch = async () => { const response = new Response(new Uint8Array([1,2,3]), {headers: {"content-type":"image/jpeg"}}); Object.defineProperty(response,"body",{value:null}); return response; };
+    let missingStreamRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { missingStreamRejected = /스트림/.test(String(e)); }
+    let fragmentedCancelled = false, fragments = 0;
+    window.fetch = async () => new Response(new ReadableStream({
+      pull(controller) { fragments++; controller.enqueue(new Uint8Array([1])); },
+      cancel() { fragmentedCancelled = true; }
+    }), {headers: {"content-type":"image/jpeg"}});
+    let fragmentedRejected = false;
+    try { await nativePhoto("CAMERA"); } catch (e) { fragmentedRejected = /잘게 나뉘어/.test(String(e)); }
+    return { localRedirectRejected, fragmentedRejected, fragmentedCancelled, fragmentsBounded: fragments <= 4098, lazyRegistrationWorks, hiddenRedirectRejected, redirectedRemoteRejected, partialResponseRejected, remoteRejected, remoteNotFetched, unsupportedRejected, htmlRejected, headerRejected, truncatedRejected, invalidLengthRejected, nonnumericRejected, fractionalRejected, mismatchRejected, actualRejected, smallAccepted: small?.size === 3 && small?.type === "image/jpeg", uppercaseAccepted: uppercase?.type === "image/png", inferredAccepted: inferred?.type === "image/webp", unknownRejected, emptyRejected, streamedRejected, missingStreamRejected, cancelled, stoppedEarly: reads === 2 };
+   } finally { window.fetch = originalFetch; window.Capacitor = originalCap; }
+  });
+  assert.deepEqual(result, { localRedirectRejected: true, fragmentedRejected: true, fragmentedCancelled: true, fragmentsBounded: true, lazyRegistrationWorks: true, hiddenRedirectRejected: true, redirectedRemoteRejected: true, partialResponseRejected: true, remoteRejected: true, remoteNotFetched: true, unsupportedRejected: true, htmlRejected: true, headerRejected: true, truncatedRejected: true, invalidLengthRejected: true, nonnumericRejected: true, fractionalRejected: true, mismatchRejected: true, actualRejected: true, smallAccepted: true, uppercaseAccepted: true, inferredAccepted: true, unknownRejected: true, emptyRejected: true, streamedRejected: true, missingStreamRejected: true, cancelled: true, stoppedEarly: true });
+  console.log("native photo size limits PASS");
+ } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });

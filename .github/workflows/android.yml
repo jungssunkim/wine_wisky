@@ -1,0 +1,143 @@
+name: Android APK
+on:
+  push:
+    branches: [codex/android-mvp]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  debug-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      native_smoke: ${{ steps.native-changes.outputs.enabled }}
+    env:
+      CABINET_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect changes requiring Android emulator smoke
+        id: native-changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo enabled=true >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only "$BEFORE" "$GITHUB_SHA" > /tmp/cabinet-changed.txt
+            if grep -Eq '^(.github/workflows/android\.yml|scripts/(android/|build-android\.sh|prepare-android\.cjs|sign-android\.sh)|qa/android-emulator-smoke|src/(App\.tsx|hooks/useAndroidBack\.tsx|pages/(ScanPage|BarcodePage|AddPage)\.tsx|components/BottleEditor\.tsx|lib/(bottlePhoto|nativeBridge|nativeStore|nativePhotoStore)\.ts))' /tmp/cabinet-changed.txt; then
+              echo enabled=true >> "$GITHUB_OUTPUT"
+            else
+              echo enabled=false >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Android command line tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify Android build retry policy and signing disclosure
+        run: |
+          node qa/android-build-retry-check.cjs
+          node qa/android-signing-check.cjs
+          node qa/android-upgrade-check.cjs
+          node qa/android-native-config-check.cjs
+      - name: Check optional stable signing configuration
+        id: signing
+        env:
+          CABINET_SIGNING_KEYSTORE_B64: ${{ secrets.CABINET_SIGNING_KEYSTORE_B64 }}
+          CABINET_SIGNING_STORE_PASSWORD: ${{ secrets.CABINET_SIGNING_STORE_PASSWORD }}
+          CABINET_SIGNING_KEY_ALIAS: ${{ secrets.CABINET_SIGNING_KEY_ALIAS }}
+          CABINET_SIGNING_KEY_PASSWORD: ${{ secrets.CABINET_SIGNING_KEY_PASSWORD }}
+          CABINET_SIGNER_SHA256: ${{ vars.CABINET_SIGNER_SHA256 }}
+        run: node scripts/android-signing-config.cjs
+      - name: Build Android APK
+        run: bash scripts/build-android.sh
+      - name: Verify signing with disposable CI test certificate
+        run: bash qa/android-signing-smoke.sh
+      - name: Inspect packaged camera visibility and permissions
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree artifacts/cabinet-debug.apk AndroidManifest.xml > /tmp/cabinet-manifest.txt
+          grep -F 'android.media.action.IMAGE_CAPTURE' /tmp/cabinet-manifest.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions artifacts/cabinet-debug.apk > artifacts/APK-PERMISSIONS.txt
+          if grep -Eq 'android.permission.(READ_MEDIA_IMAGES|READ_MEDIA_VIDEO|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE)' artifacts/APK-PERMISSIONS.txt; then
+            echo 'Unexpected broad media permission in packaged APK' >&2
+            exit 1
+          fi
+          unzip -p artifacts/cabinet-debug.apk assets/capacitor.plugins.json > artifacts/NATIVE-PLUGINS.json
+          node -e 'const p=require("./artifacts/NATIVE-PLUGINS.json"); for(const n of ["camera","filesystem","share"]) if(!p.some(x=>x.pkg==="@capacitor/"+n)) process.exit(1)'
+      - name: Verify APK signature and record public certificate fingerprint
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose artifacts/cabinet-debug.apk
+          sha256sum artifacts/cabinet-debug.apk > artifacts/SHA256SUMS.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs artifacts/cabinet-debug.apk > artifacts/SIGNER-CERTIFICATE.txt
+          grep -F 'Signer #1 certificate SHA-256 digest:' artifacts/SIGNER-CERTIFICATE.txt
+          echo 'DEBUG APK ONLY: CI debug signing identity is not stable across runners.' > artifacts/INSTALL-WARNING.txt
+          echo 'Do not uninstall an app with unsaved data or assume this APK can update an earlier install.' >> artifacts/INSTALL-WARNING.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cabinet-android-debug
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Sign and verify stable APK with pinned owner certificate
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          CABINET_SIGNING_KEYSTORE_B64: ${{ secrets.CABINET_SIGNING_KEYSTORE_B64 }}
+          CABINET_SIGNING_STORE_PASSWORD: ${{ secrets.CABINET_SIGNING_STORE_PASSWORD }}
+          CABINET_SIGNING_KEY_ALIAS: ${{ secrets.CABINET_SIGNING_KEY_ALIAS }}
+          CABINET_SIGNING_KEY_PASSWORD: ${{ secrets.CABINET_SIGNING_KEY_PASSWORD }}
+          CABINET_SIGNER_SHA256: ${{ vars.CABINET_SIGNER_SHA256 }}
+        run: bash scripts/sign-android.sh android/app/build/outputs/apk/release/app-release-unsigned.apk stable-artifacts
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          name: cabinet-android-stable
+          path: stable-artifacts/
+          if-no-files-found: error
+          retention-days: 30
+
+  native-smoke:
+    needs: debug-apk
+    if: needs.debug-apk.outputs.native_smoke == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cabinet-android-debug
+          path: artifacts
+      - name: Install and exercise real Android 16 WebView APK
+        run: bash qa/android-emulator-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cabinet-android-smoke-report
+          path: android-smoke-report/
+          if-no-files-found: warn
+          retention-days: 7

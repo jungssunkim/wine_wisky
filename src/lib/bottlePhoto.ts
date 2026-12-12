@@ -4,11 +4,27 @@ export const isLocalPhoto = (value: unknown): value is string =>
   typeof value === "string" && value.length <= MAX_PHOTO_LENGTH &&
   /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
 
+// Some Android content providers omit MIME metadata. Accept only a
+// recognizable supported image signature when the declared MIME is absent
+// or generic; never trust an extension or an arbitrary binary payload.
+export async function supportedPhotoFile(file: File): Promise<boolean> {
+  if (!file.size || file.size > 10 * 1024 * 1024) return false;
+  const type = file.type.toLowerCase();
+  if (["image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp"].includes(type)) return true;
+  if (type && type !== "application/octet-stream") return false;
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const jpeg = bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+  const png = bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((byte, i) => bytes[i] === byte);
+  const webp = bytes.length >= 12 && [82,73,70,70].every((byte, i) => bytes[i] === byte) &&
+    [87,69,66,80].every((byte, i) => bytes[i + 8] === byte);
+  return jpeg || png || webp;
+}
+
 export async function prepareBottlePhoto(file: File): Promise<string> {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+  if (!file.size || file.size > 10 * 1024 * 1024) throw new Error("10MB 이하의 사진을 선택해 주세요.");
+  if (!await supportedPhotoFile(file)) {
     throw new Error("JPG, PNG, WebP 사진을 선택해 주세요. HEIC 사진은 JPG로 변환해 주세요.");
   }
-  if (!file.size || file.size > 10 * 1024 * 1024) throw new Error("10MB 이하의 사진을 선택해 주세요.");
   const url = URL.createObjectURL(file);
   try {
     const image = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -30,9 +46,26 @@ export async function prepareBottlePhoto(file: File): Promise<string> {
     context.fillStyle = "#211811";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const photo = canvas.toDataURL("image/jpeg", 0.78);
-    if (!isLocalPhoto(photo)) throw new Error("사진 용량을 충분히 줄이지 못했어요. 더 작은 사진을 선택해 주세요.");
-    return photo;
+    // Busy labels and high-detail photos can exceed the legacy JSON photo limit.
+    // Retry at lower JPEG quality and resolution before rejecting a valid image.
+    for (const quality of [0.78, 0.65, 0.5]) {
+      const photo = canvas.toDataURL("image/jpeg", quality);
+      if (isLocalPhoto(photo)) return photo;
+    }
+    for (const maxEdge of [640, 480, 360]) {
+      const scale = Math.min(1, maxEdge / Math.max(canvas.width, canvas.height));
+      const smaller = document.createElement("canvas");
+      smaller.width = Math.max(1, Math.round(canvas.width * scale));
+      smaller.height = Math.max(1, Math.round(canvas.height * scale));
+      const smallerContext = smaller.getContext("2d");
+      if (!smallerContext) throw new Error("이 브라우저에서 사진을 처리할 수 없어요.");
+      smallerContext.drawImage(canvas, 0, 0, smaller.width, smaller.height);
+      for (const quality of [0.65, 0.5]) {
+        const photo = smaller.toDataURL("image/jpeg", quality);
+        if (isLocalPhoto(photo)) return photo;
+      }
+    }
+    throw new Error("사진 용량을 충분히 줄이지 못했어요. 더 작은 사진을 선택해 주세요.");
   } finally {
     URL.revokeObjectURL(url);
   }
