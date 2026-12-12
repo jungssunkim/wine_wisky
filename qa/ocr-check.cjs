@@ -6,6 +6,33 @@ const assert = require('node:assert/strict');
   const page=await browser.newPage({viewport:{width,height:844}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:5173');
+  if (width === 360) {
+   // Capacitor Android injects nativePromise, not necessarily registerPlugin.
+   // The camera action must reach the native bridge instead of reporting
+   // "카메라 모듈을 사용할 수 없어요."
+   const nativeCall = await page.evaluate(async () => {
+    const previous = window.Capacitor;
+    const calls = [];
+    window.Capacitor = {
+     getPlatform: () => 'android',
+     nativePromise: async (plugin, method, args) => {
+      calls.push({plugin, method, source: args.source});
+      return {}; // Android user cancelled the picker; no photo to read.
+     }
+    };
+    try {
+     const {nativePhoto} = await import('/src/lib/nativeBridge.ts');
+     const result = await nativePhoto('CAMERA');
+     return {calls, cancelled: result === undefined};
+    } finally {
+     if (previous === undefined) delete window.Capacitor;
+     else window.Capacitor = previous;
+    }
+   });
+   assert(nativeCall.cancelled);
+   assert.deepEqual(nativeCall.calls,[{plugin:'Camera',method:'getPhoto',source:'CAMERA'}]);
+  }
+
   await page.getByRole('button',{name:'술 추가',exact:true}).click();
   await page.getByRole('button',{name:'사진으로 술 찾기 · 영문 라벨',exact:true}).click();
   const label=page.getByRole('textbox',{name:'라벨 글자 확인·수정',exact:true});
