@@ -300,8 +300,17 @@ const assert = require("node:assert/strict");
       } finally {
         crypto.randomUUID = originalRandomUUID;
       }
+      // Successful single-photo saves must return a readable reference whose
+      // persisted bytes exactly match the original input.
+      const expectedBytes = new Uint8Array([0, 1, 2, 253, 254, 255]);
+      const savedId = await photos.saveNativePhoto(new Blob([expectedBytes], { type: "image/png" }));
+      const savedPhoto = await photos.readNativePhoto(savedId);
+      const verifiedSingleSave = savedPhoto.type === "image/png" &&
+        savedPhoto.size === expectedBytes.length &&
+        (await savedPhoto.arrayBuffer()).byteLength === expectedBytes.length &&
+        Array.from(new Uint8Array(await savedPhoto.arrayBuffer())).every((value, index) => value === expectedBytes[index]);
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds, stableManifestValidation, stableValidationBottleId, stableManifestId, stableStagedBottleId, stablePreflightBottleId, rejectsMutableDuplicatePreflight, rejectsUppercaseStorageKey, rejectsCollidingIds, invalidSinglePhotoIds };
+      return { verifiedSingleSave, before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds, stableManifestValidation, stableValidationBottleId, stableManifestId, stableStagedBottleId, stablePreflightBottleId, rejectsMutableDuplicatePreflight, rejectsUppercaseStorageKey, rejectsCollidingIds, invalidSinglePhotoIds };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
     assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
@@ -322,8 +331,9 @@ const assert = require("node:assert/strict");
     assert.equal(result.stableStagedBottleId, true, "Staging must not re-read mutable bottle IDs");
     assert.equal(result.stablePreflightBottleId, true, "Preflight must capture bottle IDs once");
     assert.equal(result.rejectsMutableDuplicatePreflight, true, "Preflight must reject mutable duplicate bottle IDs");
-    assert.equal(result.after.photoCount, result.before.photoCount + 1, "Only the explicitly staged valid getter photo may be added");
-    assert.equal(result.after.totalBytes, result.before.totalBytes + 3, "Rejected batches must not add photo bytes");
+    assert.equal(result.verifiedSingleSave, true, "Saved photo must roundtrip byte-for-byte");
+    assert.equal(result.after.photoCount, result.before.photoCount + 2, "Only the explicitly staged valid getter photo may be added");
+    assert.equal(result.after.totalBytes, result.before.totalBytes + 9, "Rejected batches must not add photo bytes");
     console.log("Malformed late-photo batch atomicity: passed");
   } finally {
     await browser.close();
