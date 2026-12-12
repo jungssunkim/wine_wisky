@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
    await page.getByRole('button',{name:'술 추가',exact:true}).click();
    await page.getByRole('button',{name:'사진으로 술 찾기 · 영문 라벨',exact:true}).click();
    // Reproduce an Android shell that exposes a broken Camera proxy.
-   // Restore it before saving to exercise the ordinary browser persistence path.
+   // Keep the native platform active through save and reload: Android uses IndexedDB.
    await page.getByRole('button',{name:'안드로이드 카메라로 다시 시도'}).click();
    await page.getByText('네이티브 사진 모듈을 열지 못했어요. 아래 기본 파일 선택 버튼으로 다시 시도해 주세요.').waitFor();
    const chooserPromise=page.waitForEvent('filechooser');
@@ -87,7 +87,6 @@ const assert = require('node:assert/strict');
    const image=await page.locator('.scan-photo').getAttribute('src');
    assert(image.startsWith('data:image/jpeg;base64,'));
    assert.equal(await page.locator('.form-error').count(),0);
-   await page.evaluate(()=>{delete window.Capacitor});
    // Do not invoke OCR or a remote service: a valid photo alone is enough.
    await page.getByRole('button',{name:'직접 입력으로 진행',exact:true}).click();
    await page.getByRole('textbox',{name:'제품명 *',exact:true}).fill(name);
@@ -97,12 +96,20 @@ const assert = require('node:assert/strict');
    await page.getByRole('heading',{name:'나의 술장',exact:true}).waitFor();
    await page.reload();
    await page.getByRole('button',{name,exact:true}).waitFor();
-   const saved=await page.evaluate(name=>JSON.parse(localStorage.getItem('wine-wisky:cabinet:v1')).bottles.find(b=>b.name===name),name);
+   const saved=await page.evaluate(async name=>{
+    if(window.Capacitor?.getPlatform?.()!=='android') throw Error('Native platform was lost during registration');
+    const {readNativeSnapshot}=await import('/src/lib/nativeStore.ts');
+    const snapshot=await readNativeSnapshot();
+    if(!snapshot)throw Error('Native IndexedDB snapshot missing');
+    if(localStorage.getItem('wine-wisky:cabinet:v1')!==null)throw Error('Unexpected legacy web storage write');
+    return snapshot.bottles.find(b=>b.name===name);
+   },name);
+   assert(saved,'Saved bottle must exist in the native snapshot');
    assert.equal(saved.bottleImageUrl,image);
    assert.equal(saved.volumeMl,700);
    assert.deepEqual(errors,[]);
    await page.close();
   }
-  console.log('Camera and gallery chooser, invalid-image recovery, photo-only registration and reload PASS');
+  console.log('Android bridge simulation: camera/gallery chooser, invalid-image recovery, rotation, photo registration and IndexedDB reload PASS');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

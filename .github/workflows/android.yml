@@ -29,7 +29,7 @@ jobs:
             echo enabled=true >> "$GITHUB_OUTPUT"
           else
             git diff --name-only "$BEFORE" "$GITHUB_SHA" > /tmp/cabinet-changed.txt
-            if grep -Eq '^(.github/workflows/android\.yml|scripts/(android/|build-android\.sh|prepare-android\.cjs|sign-android\.sh)|qa/android-emulator-smoke|src/(App\.tsx|hooks/useAndroidBack\.tsx|pages/(ScanPage|BarcodePage|AddPage)\.tsx|components/BottleEditor\.tsx|lib/(bottlePhoto|nativeBridge|nativeStore|nativePhotoStore)\.ts))' /tmp/cabinet-changed.txt; then
+            if grep -Eq '^(.github/workflows/android\.yml|scripts/(android/|build-android\.sh|prepare-android\.cjs|sign-android\.sh)|qa/(android-emulator-smoke|photo-registration-check\.cjs)|src/(App\.tsx|hooks/useAndroidBack\.tsx|pages/(ScanPage|BarcodePage|AddPage)\.tsx|components/BottleEditor\.tsx|lib/(bottlePhoto|nativeBridge|nativeStore|nativePhotoStore)\.ts))' /tmp/cabinet-changed.txt; then
               echo enabled=true >> "$GITHUB_OUTPUT"
             else
               echo enabled=false >> "$GITHUB_OUTPUT"
