@@ -66,6 +66,15 @@ const assert = require('node:assert/strict');
    await page.getByRole('button',{name:'이 후보 확인 · Johnnie Walker Black Label',exact:true}).waitFor({timeout:10000});
    console.log('Real browser OCR recognised the generated English label and produced the correct candidate.');
   }
+  if(width===360) {
+   // The user can return from the confirmation editor without losing the
+   // selected image or accidentally creating a bottle.
+   await label.fill('JOHNNIE WALKER BLACK LABEL 40% 700ml');
+   await page.getByRole('button',{name:'글자로 제품 후보 찾기',exact:true}).click();
+   await page.getByRole('button',{name:'이 후보 확인 · Johnnie Walker Black Label',exact:true}).click();
+   await page.keyboard.press('Escape');
+   await page.getByRole('heading',{name:'사진으로 술 찾기'}).waitFor();
+  }
   await label.fill('Johnnie Walker Double Black');
   await page.getByRole('button',{name:'글자로 제품 후보 찾기',exact:true}).click();
   assert.equal(await page.locator('.scan-candidate').count(),0);
