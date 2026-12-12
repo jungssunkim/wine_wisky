@@ -9,12 +9,13 @@ const assert = require('node:assert/strict');
   ]) {
    const page=await browser.newPage({viewport:{width:412,height:844}});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
+   // Native Android detection happens during React render; inject before navigation.
+   await page.addInitScript(() => { window.Capacitor={getPlatform:()=> 'android',registerPlugin:()=>({getPhoto:async()=>{throw Error('Camera unavailable')}})}; });
    await page.goto('http://127.0.0.1:5173');
    await page.getByRole('button',{name:'술 추가',exact:true}).click();
    await page.getByRole('button',{name:'사진으로 술 찾기 · 영문 라벨',exact:true}).click();
    // Reproduce an Android shell that exposes a broken Camera proxy.
    // Restore it before saving to exercise the ordinary browser persistence path.
-   await page.evaluate(()=>{window.Capacitor={getPlatform:()=> 'android',registerPlugin:()=>({getPhoto:async()=>{throw Error('Camera unavailable')}})}});
    await page.getByRole('button',{name:'안드로이드 카메라로 다시 시도'}).click();
    await page.getByText('네이티브 사진 모듈을 열지 못했어요. 아래 기본 파일 선택 버튼으로 다시 시도해 주세요.').waitFor();
    const chooserPromise=page.waitForEvent('filechooser');
