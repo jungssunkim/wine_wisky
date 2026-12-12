@@ -1,9 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# Keep the web lockfile unchanged; native dependencies are installed for this build only.
+# Capacitor discovers plugins from declared package.json dependencies, not
+# arbitrary node_modules. --no-save previously produced an empty Android
+# plugin registry even though npm installed the packages.
+# Save into a temporary local manifest/lock and restore the tracked originals
+# on every exit, keeping web-only builds and the repository unchanged.
+manifest_backup="$(mktemp -d)"
+cp package.json package-lock.json "$manifest_backup/"
+restore_manifest() {
+  cp "$manifest_backup/package.json" "$manifest_backup/package-lock.json" .
+  rm -rf "$manifest_backup"
+}
+trap restore_manifest EXIT
 npm ci
-npm install --no-save --package-lock=false @capacitor/core@7.4.3 @capacitor/android@7.4.3 @capacitor/cli@7.4.3 @capacitor/filesystem@7 @capacitor/share@7 @capacitor/camera@7
+npm install --save --save-exact @capacitor/core@7.4.3 @capacitor/android@7.4.3 @capacitor/cli@7.4.3 @capacitor/filesystem@7 @capacitor/share@7 @capacitor/camera@7
+npm ls --depth=0 @capacitor/core @capacitor/android @capacitor/cli @capacitor/filesystem @capacitor/share @capacitor/camera
 npm run build
 if [ ! -d android ]; then
   npx --no-install cap add android
