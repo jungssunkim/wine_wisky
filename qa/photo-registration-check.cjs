@@ -15,6 +15,8 @@ const assert = require('node:assert/strict');
    // Reproduce an Android shell that exposes a broken Camera proxy.
    // Restore it before saving to exercise the ordinary browser persistence path.
    await page.evaluate(()=>{window.Capacitor={getPlatform:()=> 'android',registerPlugin:()=>({getPhoto:async()=>{throw Error('Camera unavailable')}})}});
+   await page.getByRole('button',{name:'안드로이드 카메라로 다시 시도'}).click();
+   await page.getByText('네이티브 사진 모듈을 열지 못했어요. 아래 기본 파일 선택 버튼으로 다시 시도해 주세요.').waitFor();
    const chooserPromise=page.waitForEvent('filechooser');
    await page.getByRole('button',{name:button,exact:true}).click();
    const chooser=await chooserPromise;
