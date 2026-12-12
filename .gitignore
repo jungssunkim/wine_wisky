@@ -13,3 +13,7 @@ dist
 /artifacts/
 *.jks
 *.keystore
+*.p12
+*.pfx
+/stable-artifacts/
+/android-smoke-report/

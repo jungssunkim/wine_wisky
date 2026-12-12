@@ -57,7 +57,13 @@ Configure under Repository Settings → Secrets and variables → Actions. Never
 
 CI builds both debug and unsigned release variants, verifies signing and rejection of an incorrect certificate using an isolated disposable test key, then signs the release with the configured owner key if present. The test key and test APK are never uploaded. Partial signing configuration fails closed; the stable certificate must match the configured pin, and the APK must be non-debuggable with the correct app ID and versionCode. The stable artifact contains the APK, public certificate fingerprint, permissions, native plugin list, package/version metadata, checksum and installation instructions, never the key. This is private sideloading, not Play Store publication.
 
-Before updating on the phone: compare the old and new APK certificate fingerprints (e.g. `apksigner verify --print-certs old.apk`), verify SHA-256 and versionCode, and export/verify the backup. With matching signing identity and a non-decreasing versionCode, use `adb install -r cabinet-stable.apk` or Android's normal update installer; never uninstall to bypass a signature mismatch. Reopen and verify bottle count, photos, notes and backups. The actual S24 Ultra acceptance test remains outstanding until performed on the device.
+Before updating on the phone, export and verify a complete backup. Obtain the currently installed base APK (for example, inspect `adb shell pm path com.jungssunkim.whiskycabinet` and use `adb pull` on the reported base APK path). Then run the read-only preflight:
+
+```sh
+bash scripts/check-android-upgrade.sh current-installed-base.apk cabinet-stable.apk
+```
+
+This verifies both APK signatures, exact app ID, single signer certificate equality and non-decreasing versionCode. A mismatch is a hard failure, not an instruction to uninstall. It does not install anything or verify database migration on a physical phone. Check the distribution SHA-256 separately and export/verify the backup. With matching signing identity and a non-decreasing versionCode, use `adb install -r cabinet-stable.apk` or Android's normal update installer; never uninstall to bypass a signature mismatch. Reopen and verify bottle count, photos, notes and backups. The actual S24 Ultra acceptance test remains outstanding until performed on the device.
 
 ## Android 16 emulator gate
 

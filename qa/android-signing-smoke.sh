@@ -25,4 +25,11 @@ bash scripts/sign-android.sh "$unsigned" "$work/verified"
 test -s "$work/verified/cabinet-stable.apk"
 (cd "$work/verified" && sha256sum -c SHA256SUMS.txt)
 test ! -e "$work/verified/signing-key"
+# Check actual verified APKs without installing or modifying device data.
+bash scripts/check-android-upgrade.sh "$work/verified/cabinet-stable.apk" "$work/verified/cabinet-stable.apk"
+if bash scripts/check-android-upgrade.sh artifacts/cabinet-debug.apk "$work/verified/cabinet-stable.apk" > "$work/rejection.txt" 2>&1; then
+  echo "Different APK certificate was incorrectly accepted" >&2; exit 1
+fi
+grep -F 'Signing certificate mismatch' "$work/rejection.txt"
+echo "Read-only APK update preflight PASS (same certificate accepted, different certificate rejected)"
 echo "Actual APK signing, wrong-certificate rejection and checksum verification PASS (disposable test key; no uploaded APK)"

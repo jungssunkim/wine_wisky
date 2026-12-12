@@ -54,6 +54,7 @@ jobs:
         run: |
           node qa/android-build-retry-check.cjs
           node qa/android-signing-check.cjs
+          node qa/android-upgrade-check.cjs
           node qa/android-native-config-check.cjs
       - name: Check optional stable signing configuration
         id: signing
