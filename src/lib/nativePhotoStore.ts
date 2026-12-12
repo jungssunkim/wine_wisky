@@ -189,8 +189,11 @@ export function validateStagedPhotoManifest(
   const expected = new Set<string>();
   const bottleIds = new Set<string>();
   for (const bottle of bottles) {
-    if (!bottle || typeof bottle.id !== "string" || !bottle.id.trim() || bottleIds.has(bottle.id)) throw new Error("병 식별자가 중복되거나 누락되었습니다.");
-    bottleIds.add(bottle.id);
+    // Snapshot the caller-owned ID once; a changing getter must not redirect
+    // manifest matching after duplicate validation.
+    const bottleId = bottle?.id;
+    if (typeof bottleId !== "string" || !bottleId.trim() || bottleIds.has(bottleId)) throw new Error("병 식별자가 중복되거나 누락되었습니다.");
+    bottleIds.add(bottleId);
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
       const value = bottle[field];
       if (value != null && typeof value !== "string")
@@ -198,7 +201,7 @@ export function validateStagedPhotoManifest(
       if (typeof value === "string" && /^data:/i.test(value)) {
         // Decode the value already read; a getter must not swap the image mid-validation.
         decodeLegacyPhotoDataUrl(value);
-        expected.add(JSON.stringify([bottle.id, field]));
+        expected.add(JSON.stringify([bottleId, field]));
       }
     }
   }
