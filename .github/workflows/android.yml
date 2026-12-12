@@ -12,6 +12,8 @@ jobs:
   debug-apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      CABINET_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,8 +36,19 @@ jobs:
           node qa/android-build-retry-check.cjs
           node qa/android-signing-check.cjs
           node qa/android-native-config-check.cjs
+      - name: Check optional stable signing configuration
+        id: signing
+        env:
+          CABINET_SIGNING_KEYSTORE_B64: ${{ secrets.CABINET_SIGNING_KEYSTORE_B64 }}
+          CABINET_SIGNING_STORE_PASSWORD: ${{ secrets.CABINET_SIGNING_STORE_PASSWORD }}
+          CABINET_SIGNING_KEY_ALIAS: ${{ secrets.CABINET_SIGNING_KEY_ALIAS }}
+          CABINET_SIGNING_KEY_PASSWORD: ${{ secrets.CABINET_SIGNING_KEY_PASSWORD }}
+          CABINET_SIGNER_SHA256: ${{ vars.CABINET_SIGNER_SHA256 }}
+        run: node scripts/android-signing-config.cjs
       - name: Build Android APK
         run: bash scripts/build-android.sh
+      - name: Verify signing with disposable CI test certificate
+        run: bash qa/android-signing-smoke.sh
       - name: Inspect packaged camera visibility and permissions
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree artifacts/cabinet-debug.apk AndroidManifest.xml > /tmp/cabinet-manifest.txt
@@ -59,5 +72,21 @@ jobs:
         with:
           name: cabinet-android-debug
           path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Sign and verify stable APK with pinned owner certificate
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          CABINET_SIGNING_KEYSTORE_B64: ${{ secrets.CABINET_SIGNING_KEYSTORE_B64 }}
+          CABINET_SIGNING_STORE_PASSWORD: ${{ secrets.CABINET_SIGNING_STORE_PASSWORD }}
+          CABINET_SIGNING_KEY_ALIAS: ${{ secrets.CABINET_SIGNING_KEY_ALIAS }}
+          CABINET_SIGNING_KEY_PASSWORD: ${{ secrets.CABINET_SIGNING_KEY_PASSWORD }}
+          CABINET_SIGNER_SHA256: ${{ vars.CABINET_SIGNER_SHA256 }}
+        run: bash scripts/sign-android.sh android/app/build/outputs/apk/release/app-release-unsigned.apk stable-artifacts
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          name: cabinet-android-stable
+          path: stable-artifacts/
           if-no-files-found: error
           retention-days: 30

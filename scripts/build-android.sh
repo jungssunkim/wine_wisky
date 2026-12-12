@@ -27,7 +27,7 @@ node scripts/prepare-android.cjs
 # transient failure, with increasing delays; fail immediately for real build errors.
 (cd android && chmod +x gradlew && for attempt in 1 2 3 4 5; do
   log_file="$(mktemp)"
-  if ./gradlew --no-daemon assembleDebug 2>&1 | tee "$log_file"; then
+  if ./gradlew --no-daemon assembleDebug assembleRelease 2>&1 | tee "$log_file"; then
     rm -f "$log_file"
     exit 0
   fi
@@ -42,3 +42,4 @@ node scripts/prepare-android.cjs
 done)
 mkdir -p artifacts
 cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/cabinet-debug.apk
+test -s android/app/build/outputs/apk/release/app-release-unsigned.apk

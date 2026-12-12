@@ -34,8 +34,21 @@ function prepareAndroid(root=process.cwd()) {
  const activityPath=path.join(android,'java',...config.appId.split('.'),'MainActivity.java');
  if(!fs.existsSync(activityPath))throw new Error('Generated Android Activity missing');
  const template=fs.readFileSync(path.join(__dirname,'android','MainActivity.java'),'utf8');
+ const gradlePath=path.join(root,'android','app','build.gradle');
+ const gradle=fs.readFileSync(gradlePath,'utf8');
+ const code=process.env.CABINET_VERSION_CODE||'1';
+ if(!/^[1-9]\d{0,9}$/.test(code)||Number(code)>2100000000)throw new Error('Invalid Android versionCode');
+ if(!/applicationId\s+["']com\.jungssunkim\.whiskycabinet["']/.test(gradle))throw new Error('Unexpected Gradle applicationId');
+ const packageVersion=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version;
+ if(typeof packageVersion!=='string'||!/^\d+\.\d+\.\d+$/.test(packageVersion))throw new Error('Invalid app version');
+ const codePattern=/^([ \t]*versionCode[ \t]+)\d+[ \t]*$/m;
+ const namePattern=/^([ \t]*versionName[ \t]+)["'][^"'\r\n]+["'][ \t]*$/m;
+ if(!codePattern.test(gradle)||!namePattern.test(gradle))throw new Error('Generated Gradle version fields missing');
+ const versioned=gradle.replace(codePattern,(_,prefix)=>prefix+code)
+  .replace(namePattern,(_,prefix)=>prefix+'"'+packageVersion+'-android.'+code+'"');
  if(updated!==manifest)fs.writeFileSync(manifestPath,updated);
  fs.writeFileSync(activityPath,template);
+ if(gradle!==versioned)fs.writeFileSync(gradlePath,versioned);
  return registry.map(p=>p.pkg);
 }
 if(require.main===module)console.log('Android plugin registry verified:',prepareAndroid().join(', '));

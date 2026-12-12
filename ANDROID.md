@@ -19,11 +19,11 @@ Do not install a different-signed APK over existing data; CI-generated debug key
 - App launches with airplane mode enabled, except network-dependent OCR and external links.
 - Status bar/navigation bar do not cover controls, including gesture and three-button navigation.
 - Register a bottle, edit purchase metadata, save a note, restart and confirm persistence.
-- Select a photo from gallery; test rear-camera capture and cancellation. Existing HTML file-picker implementation is retained; native camera plugin is not yet integrated.
+- Select a photo from gallery; test rear-camera capture and cancellation. Camera and gallery use the system file-picker path. The build verifies Camera, Filesystem and Share plugin registration and camera intent visibility; physical testing is still required.
 - Mark a bottle finished, restore it, and verify pairing excludes finished bottles.
 - Test English label OCR online; four supported products only.
 - Export/import a JSON backup. WebView downloads may require a native filesystem/share bridge; verify before using real collection data.
-- Verify Android back navigation and app resume; native back handling is not yet customized.
+- Verify Android system Back (gesture and button), draft cancellation, keyboard dismissal, nested registration and app resume. MainActivity delegates Back to the React navigation guard.
 - First launch currently includes existing demo bottles. Use test data only.
 - Browser storage and app storage are independent. Import a verified backup to migrate if supported. Uninstall/clear app data can erase records.
 
@@ -37,4 +37,24 @@ See BENCHMARK.md for independent feature priorities. The existing commercial app
 19 category IDs, optional style, ingredients, storage, label date and makgeolli pasteurization. Older v1 backups import into this version; backups with new categories may not import into older releases. No expiry alerts or new automatic product recognition yet.
 
 ## Native photo and backups
-Android builds include Camera, Filesystem and Share plugins. Camera/gallery return a resized image to the existing validation pipeline. Backups are shared from the app cache. Web keeps the file input/download path. Physical tests remain required. Native storage is still WebView localStorage, not SQLite.
+Android builds require Camera, Filesystem and Share in the generated plugin registry and APK assets. The camera file input uses image/* with capture=environment, as required by Capacitor's Android capture path. Photos are validated/resized on-device. No broad media-storage permissions are requested. Backups use native cache/share where available. Physical tests remain required; storage is local to the device, not cloud-synced.
+
+## Stable APK updates (optional owner configuration)
+
+The application ID remains `com.jungssunkim.whiskycabinet`; the HTTPS WebView origin and stored data are retained. The Android workflow uses its increasing run number as versionCode; a rerun retains the same number. Local unsigned/debug builds default to 1 unless CABINET_VERSION_CODE is set.
+
+The default debug artifact is NOT a reliable update for an APK from a different CI runner. The separate `cabinet-android-stable` artifact is emitted only when all four GitHub Actions repository Secrets and one repository Variable are configured:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| Secret | CABINET_SIGNING_KEYSTORE_B64 | Base64 of the owner's existing keystore |
+| Secret | CABINET_SIGNING_STORE_PASSWORD | Keystore password |
+| Secret | CABINET_SIGNING_KEY_ALIAS | Signing key alias |
+| Secret | CABINET_SIGNING_KEY_PASSWORD | Signing key password |
+| Variable | CABINET_SIGNER_SHA256 | Public SHA-256 digest of the intended signing certificate (64 hex digits, optional colon separators) |
+
+Configure under Repository Settings → Secrets and variables → Actions. Never paste private keys/passwords into chat, commit them or include them in artifacts. If the original installed APK's key is available, use that exact key and fingerprint. A new signing identity cannot normally upgrade a different-signed existing app. If the original signing key cannot be recovered, keep the installed app, export and independently verify a complete backup first; only then plan an intentional migration with the user's approval.
+
+CI builds both debug and unsigned release variants, verifies signing and rejection of an incorrect certificate using an isolated disposable test key, then signs the release with the configured owner key if present. The test key and test APK are never uploaded. Partial signing configuration fails closed; the stable certificate must match the configured pin, and the APK must be non-debuggable with the correct app ID and versionCode. The stable artifact contains the APK, public certificate fingerprint, permissions, native plugin list, package/version metadata, checksum and installation instructions, never the key. This is private sideloading, not Play Store publication.
+
+Before updating on the phone: compare the old and new APK certificate fingerprints (e.g. `apksigner verify --print-certs old.apk`), verify SHA-256 and versionCode, and export/verify the backup. With matching signing identity and a non-decreasing versionCode, use `adb install -r cabinet-stable.apk` or Android's normal update installer; never uninstall to bypass a signature mismatch. Reopen and verify bottle count, photos, notes and backups. The actual S24 Ultra acceptance test remains outstanding until performed on the device.
