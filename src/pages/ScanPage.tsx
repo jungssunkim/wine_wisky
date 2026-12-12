@@ -3,6 +3,7 @@ import { useConfirmLeave, useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Camera, ImagePlus } from "lucide-react";
 import type { Bottle } from "../types";
+import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { prepareBottlePhoto } from "../lib/bottlePhoto";
 import { readLabel, type OcrLanguage } from "../lib/labelOcr";
 import { makeScanDraft, matchProducts, productCatalog, type CatalogProduct } from "../data/productCatalog";
@@ -50,6 +51,19 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     // Capacitor Camera plugin. Keep this synchronous to preserve user activation.
     setError("");
     (source==="CAMERA"?camera:album).current?.click();
+  }
+  async function tryNativePhoto(source:"CAMERA"|"PHOTOS") {
+    const token = ++generation.current;
+    setError(""); setBusy(true); setMessage("안드로이드 사진 모듈을 확인하고 있어요…");
+    try {
+      const file = await nativePhoto(source);
+      if (token !== generation.current) return;
+      if (file) await selectPhoto(file);
+      else setMessage("사진 선택을 취소했어요.");
+    } catch {
+      if (token !== generation.current) return;
+      setMessage("네이티브 사진 모듈을 열지 못했어요. 아래 기본 파일 선택 버튼으로 다시 시도해 주세요.");
+    } finally { if (token === generation.current) setBusy(false); }
   }
   async function selectPhoto(file?: File) {
     if (!file) return;
@@ -130,6 +144,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     <div className="photo-actions">
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
+      {isNativeAndroid() && <button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button>}
     </div>
     {photo && <><img className="scan-photo" src={photo} alt="선택한 술 라벨" /><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); setText(""); setQuery(""); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
