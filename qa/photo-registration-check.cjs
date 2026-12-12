@@ -42,6 +42,17 @@ const assert = require('node:assert/strict');
    await page.getByRole('button',{name:button,exact:true}).click();
    await (await retryPromise).setFiles({name:'label.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
    await page.locator('.scan-photo').waitFor();
+   // Rotate the selected label and verify that the rotated pixels, not the
+   // original picker bytes, survive the photo-only registration roundtrip.
+   const before = await page.locator('.scan-photo').evaluate(async img => {
+     await img.decode(); return [img.naturalWidth,img.naturalHeight];
+   });
+   await page.getByRole('button',{name:'사진 90도 회전',exact:true}).click();
+   await page.getByText('사진을 시계 방향으로 90도 회전했어요.').waitFor();
+   const after = await page.locator('.scan-photo').evaluate(async img => {
+     await img.decode(); return [img.naturalWidth,img.naturalHeight];
+   });
+   assert.deepEqual(after,[before[1],before[0]]);
    const image=await page.locator('.scan-photo').getAttribute('src');
    assert(image.startsWith('data:image/jpeg;base64,'));
    assert.equal(await page.locator('.form-error').count(),0);
