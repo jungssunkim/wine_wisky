@@ -155,8 +155,37 @@ const assert = require("node:assert/strict");
         );
         stableManifestValidation = photoReads === 1;
       } catch { stableManifestValidation = false; }
+      // Diagnostics must reject noncanonical keys just like readNativePhoto.
+      // Use an isolated browser profile; remove the deliberately corrupt record
+      // in finally so subsequent checks see the original store unchanged.
+      const upperKey = "A1234567-89ab-4cde-8fab-123456789abc";
+      const openDb = () => new Promise((resolve, reject) => {
+        const request = indexedDB.open("cabinet-photo-v1", 1);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const withStore = async (mode, action) => {
+        const db = await openDb();
+        try {
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction("photos", mode);
+            action(tx.objectStore("photos"));
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+            tx.onabort = () => reject(tx.error);
+          });
+        } finally { db.close(); }
+      };
+      let rejectsUppercaseStorageKey = false;
+      try {
+        await withStore("readwrite", store => store.put(new Blob([new Uint8Array([1])], { type: "image/png" }), upperKey));
+        try { await photos.inspectNativePhotoStorage(); }
+        catch (error) { rejectsUppercaseStorageKey = error instanceof Error && /손상되거나 지원하지 않는 사진 기록/.test(error.message); }
+      } finally {
+        await withStore("readwrite", store => store.delete(upperKey));
+      }
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds, stableManifestValidation };
+      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds, stableManifestValidation, rejectsUppercaseStorageKey };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
     assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
@@ -168,6 +197,7 @@ const assert = require("node:assert/strict");
     assert.deepEqual(result.malformedEstimates, [true, true, true, true, true], "Invalid preflight inputs must reject without storage access");
     assert.deepEqual(result.noncanonicalPhotoIds, [true, true], "Uppercase photo IDs must be rejected before reading IndexedDB");
     assert.deepEqual(result.invalidReadIds, [true, true, true, true, true], "Invalid photo reads must fail before opening storage");
+    assert.equal(result.rejectsUppercaseStorageKey, true, "Storage diagnostics must reject uppercase UUID keys");
     assert.equal(result.stableManifestValidation, true, "Manifest validation must not re-read mutable photo fields");
     assert.deepEqual(result.after, result.before, "Rejected batch must not write earlier valid photos");
     console.log("Malformed late-photo batch atomicity: passed");
