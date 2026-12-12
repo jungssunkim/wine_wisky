@@ -175,6 +175,22 @@ const assert = require("node:assert/strict");
         );
         stableManifestId = manifestIdReads === 1;
       } catch { stableManifestId = false; }
+      // Staging must use the same bottle ID that passed duplicate validation.
+      // A changing getter previously redirected the staged manifest to a
+      // different bottle, even though its photo bytes were copied correctly.
+      let stagedBottleIdReads = 0;
+      const changingStagedBottle = {
+        get id() {
+          stagedBottleIdReads += 1;
+          return stagedBottleIdReads === 1 ? "stable-stage-id" : "redirected-stage-id";
+        },
+        bottleImageUrl: valid
+      };
+      const stagedWithGetter = await photos.stageLegacyBottlePhotos([changingStagedBottle]);
+      const stableStagedBottleId =
+        stagedBottleIdReads === 1 &&
+        stagedWithGetter.length === 1 &&
+        stagedWithGetter[0].bottleId === "stable-stage-id";
       // Diagnostics must reject noncanonical keys just like readNativePhoto.
       // Use an isolated browser profile; remove the deliberately corrupt record
       // in finally so subsequent checks see the original store unchanged.
@@ -205,7 +221,7 @@ const assert = require("node:assert/strict");
         await withStore("readwrite", store => store.delete(upperKey));
       }
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds, stableManifestValidation, stableManifestId, rejectsUppercaseStorageKey };
+      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds, stableManifestValidation, stableManifestId, stableStagedBottleId, rejectsUppercaseStorageKey };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
     assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
@@ -220,7 +236,9 @@ const assert = require("node:assert/strict");
     assert.equal(result.rejectsUppercaseStorageKey, true, "Storage diagnostics must reject uppercase UUID keys");
     assert.equal(result.stableManifestValidation, true, "Manifest validation must not re-read mutable photo fields");
     assert.equal(result.stableManifestId, true, "Manifest validation must read a mutable photo ID only once");
-    assert.deepEqual(result.after, result.before, "Rejected batch must not write earlier valid photos");
+    assert.equal(result.stableStagedBottleId, true, "Staging must not re-read mutable bottle IDs");
+    assert.equal(result.after.photoCount, result.before.photoCount + 1, "Only the explicitly staged valid getter photo may be added");
+    assert.equal(result.after.totalBytes, result.before.totalBytes + 3, "Rejected batches must not add photo bytes");
     console.log("Malformed late-photo batch atomicity: passed");
   } finally {
     await browser.close();
