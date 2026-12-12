@@ -32,6 +32,10 @@ function validatePhoto(blob: Blob): void {
 export async function saveNativePhoto(blob: Blob): Promise<string> {
   validatePhoto(blob);
   const id = crypto.randomUUID();
+  // Match the canonical keys accepted by reads and storage diagnostics.
+  // A faulty UUID provider must not create an unreadable photo record.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id))
+    throw new Error("사진 참조 생성에 실패했습니다. 기존 사진은 유지됩니다.");
   const db = await openPhotoDB();
   try {
     await new Promise<void>((resolve, reject) => {
