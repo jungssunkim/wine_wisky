@@ -267,8 +267,25 @@ const assert = require("node:assert/strict");
       } finally {
         await withStore("readwrite", store => store.delete(upperKey));
       }
+      // Duplicate UUIDs must fail before any IndexedDB write, keeping the
+      // existing photo store unchanged and returning a controlled error.
+      const originalRandomUUID = crypto.randomUUID.bind(crypto);
+      let rejectsCollidingIds = false;
+      try {
+        crypto.randomUUID = () => "a1234567-89ab-4cde-8fab-123456789abc";
+        try {
+          await photos.stageLegacyBottlePhotos([
+            { id: "collision-a", bottleImageUrl: valid },
+            { id: "collision-b", bottleImageUrl: valid }
+          ]);
+        } catch (error) {
+          rejectsCollidingIds = error instanceof Error && /사진 참조 생성/.test(error.message);
+        }
+      } finally {
+        crypto.randomUUID = originalRandomUUID;
+      }
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds, stableManifestValidation, stableValidationBottleId, stableManifestId, stableStagedBottleId, stablePreflightBottleId, rejectsMutableDuplicatePreflight, rejectsUppercaseStorageKey };
+      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds, stableManifestValidation, stableValidationBottleId, stableManifestId, stableStagedBottleId, stablePreflightBottleId, rejectsMutableDuplicatePreflight, rejectsUppercaseStorageKey, rejectsCollidingIds };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
     assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
@@ -282,6 +299,7 @@ const assert = require("node:assert/strict");
     assert.equal(result.stableValidationBottleId, true, "Manifest validation must capture the bottle ID only once");
     assert.deepEqual(result.invalidReadIds, [true, true, true, true, true], "Invalid photo reads must fail before opening storage");
     assert.equal(result.rejectsUppercaseStorageKey, true, "Storage diagnostics must reject uppercase UUID keys");
+    assert.equal(result.rejectsCollidingIds, true, "Colliding generated UUIDs must fail before any photo write");
     assert.equal(result.stableManifestValidation, true, "Manifest validation must not re-read mutable photo fields");
     assert.equal(result.stableManifestId, true, "Manifest validation must read a mutable photo ID only once");
     assert.equal(result.stableStagedBottleId, true, "Staging must not re-read mutable bottle IDs");
