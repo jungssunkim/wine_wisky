@@ -202,19 +202,23 @@ export function validateStagedPhotoManifest(
   const seen = new Set<string>();
   const seenPhotoIds = new Set<string>();
   for (const item of staged) {
-    if (!item || typeof item.bottleId !== "string" ||
-        (item.field !== "bottleImageUrl" && item.field !== "originalBottleImageUrl") ||
-        typeof item.photoId !== "string")
+    if (!item || typeof item !== "object")
       throw new Error("사진 이전 참조 목록 형식이 올바르지 않습니다.");
-    const key = JSON.stringify([item.bottleId, item.field]);
+    // Snapshot each caller-owned property once: getters must not substitute a
+    // different ID between validation and duplicate detection.
+    const { bottleId, field, photoId } = item;
+    if (typeof bottleId !== "string" ||
+        (field !== "bottleImageUrl" && field !== "originalBottleImageUrl") ||
+        typeof photoId !== "string")
+      throw new Error("사진 이전 참조 목록 형식이 올바르지 않습니다.");
+    const key = JSON.stringify([bottleId, field]);
     // Each source field must own its staged copy. Aliased IDs can make a later
     // photo replacement silently change another bottle during migration.
-    if (!expected.has(key) || seen.has(key) || seenPhotoIds.has(item.photoId.toLowerCase()) ||
-      item.photoId !== item.photoId.toLowerCase() ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.photoId))
+    if (!expected.has(key) || seen.has(key) || seenPhotoIds.has(photoId) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(photoId))
       throw new Error("사진 이전 참조 목록이 원본과 일치하지 않습니다.");
     seen.add(key);
-    seenPhotoIds.add(item.photoId.toLowerCase());
+    seenPhotoIds.add(photoId);
   }
   if (seen.size !== expected.size) throw new Error("일부 사진 이전 참조가 누락되었습니다.");
 }
