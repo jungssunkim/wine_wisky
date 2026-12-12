@@ -65,6 +65,21 @@ const assert = require('node:assert/strict');
      await img.decode(); return [img.naturalWidth,img.naturalHeight];
    });
    assert.deepEqual(twice,before);
+   // Counterclockwise rotation must reverse a clockwise turn without
+   // dropping the selected photo or disabling the direct-registration path.
+   await page.getByRole('button',{name:'사진 왼쪽 90도 회전',exact:true}).click();
+   await page.getByText('사진을 반시계 방향으로 90도 회전했어요.').waitFor();
+   const left = await page.locator('.scan-photo').evaluate(async img => {
+     await img.decode(); return [img.naturalWidth,img.naturalHeight];
+   });
+   assert.deepEqual(left,[before[1],before[0]]);
+   await page.getByRole('button',{name:'사진 90도 회전',exact:true}).click();
+   await page.getByText('사진을 시계 방향으로 90도 회전했어요.').waitFor();
+   const restored = await page.locator('.scan-photo').evaluate(async img => {
+     await img.decode(); return [img.naturalWidth,img.naturalHeight];
+   });
+   assert.deepEqual(restored,before);
+
    assert((await page.locator('.scan-photo').getAttribute('src')).length<=360000);
    const image=await page.locator('.scan-photo').getAttribute('src');
    assert(image.startsWith('data:image/jpeg;base64,'));
