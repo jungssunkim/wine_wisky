@@ -1,14 +1,23 @@
 import { parseBackup } from "./cabinetData";
 type Plugin = {writeFile:(args:Record<string,unknown>)=>Promise<{uri:string}>;share:(args:Record<string,unknown>)=>Promise<unknown>};
 type CameraPlugin = {getPhoto:(args:Record<string,unknown>)=>Promise<{webPath?:string;format?:string}>};
-type Native = {getPlatform?:()=>string;registerPlugin?:<T>(name:string)=>T;Plugins?:{Filesystem?:Plugin;Share?:Plugin;Camera?:CameraPlugin}};
+type Native = {getPlatform?:()=>string;registerPlugin?:<T>(name:string)=>T;nativePromise?:(plugin:string,method:string,options:Record<string,unknown>)=>Promise<unknown>;Plugins?:{Filesystem?:Plugin;Share?:Plugin;Camera?:CameraPlugin}};
 function nativePlugin<T>(name:"Camera"|"Filesystem"|"Share"):T|undefined {
  const bridge=cap();
  // Capacitor 7 does not populate Plugins until a JavaScript proxy is registered.
  // Keep pre-registered plugins usable in browser QA and older native shells.
  const existing=bridge?.Plugins?.[name];
  if(existing)return existing as T;
- return bridge?.registerPlugin?.<T>(name);
+ if(bridge?.registerPlugin)return bridge.registerPlugin<T>(name);
+ // Android injects nativePromise even when the JS @capacitor/core proxy was
+ // not bundled. The web-only Vite build must not require native packages.
+ if(bridge?.nativePromise){
+  const call=(method:string,args:Record<string,unknown>)=>bridge.nativePromise!(name,method,args);
+  if(name==="Camera")return {getPhoto:(args:Record<string,unknown>)=>call("getPhoto",args)} as T;
+  if(name==="Filesystem")return {writeFile:(args:Record<string,unknown>)=>call("writeFile",args)} as T;
+  return {share:(args:Record<string,unknown>)=>call("share",args)} as T;
+ }
+ return undefined;
 }
 function cap():Native|undefined {return (window as unknown as {Capacitor?:Native}).Capacitor;}
 export function isNativeAndroid(){return cap()?.getPlatform?.()==="android";}
