@@ -386,9 +386,12 @@ export function estimateLegacyPhotoMigration(
   let photoCount = 0;
   let totalBytes = 0;
   for (const bottle of bottles) {
-    if (!bottle || typeof bottle.id !== "string" || !bottle.id.trim() || ids.has(bottle.id))
+    // Capture caller-owned identifiers once, as in staging and manifest checks.
+    // A changing getter must not evade duplicate detection during preflight.
+    const bottleId = bottle?.id;
+    if (typeof bottleId !== "string" || !bottleId.trim() || ids.has(bottleId))
       throw new Error("중복되거나 누락된 병 식별자입니다.");
-    ids.add(bottle.id);
+    ids.add(bottleId);
     for (const field of ["bottleImageUrl", "originalBottleImageUrl"] as const) {
       const value = bottle[field];
       if (value == null) continue;
