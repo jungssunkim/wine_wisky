@@ -6,7 +6,15 @@ test -s artifacts/cabinet-debug.apk
 if [ ! -e /dev/kvm ]; then echo "Android emulator requires runner hardware acceleration (/dev/kvm)." >&2; exit 1; fi
 sudo chmod 666 /dev/kvm
 sdkmanager "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64"
-echo no | avdmanager create avd --force -n cabinet-api36 -k "system-images;android-36;google_apis;x86_64" --device pixel_7
+# avdmanager and emulator must use the same explicit AVD home. The prior
+# runner installed the image but emulator exited with "Unknown AVD name".
+export ANDROID_AVD_HOME="$RUNNER_TEMP/cabinet-avd"
+mkdir -p "$ANDROID_AVD_HOME"
+echo no | avdmanager create avd --force -n cabinet-api36 -k "system-images;android-36;google_apis;x86_64" --device pixel_7 --path "$ANDROID_AVD_HOME/cabinet-api36.avd"
+echo "Checking the generated AVD with the same emulator executable..."
+test -f "$ANDROID_AVD_HOME/cabinet-api36.ini"
+"$ANDROID_HOME/emulator/emulator" -list-avds | tee android-smoke-report/avd-list.txt
+grep -Fx cabinet-api36 android-smoke-report/avd-list.txt
 "$ANDROID_HOME/emulator/emulator" -avd cabinet-api36 -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -camera-back emulated -camera-front emulated > android-smoke-report/emulator.log 2>&1 &
 emulator_pid=$!
 cleanup() {

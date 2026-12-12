@@ -56,6 +56,8 @@ jobs:
           node qa/android-signing-check.cjs
           node qa/android-upgrade-check.cjs
           node qa/android-native-config-check.cjs
+          bash -n qa/android-emulator-smoke.sh
+          node --check qa/android-emulator-smoke.cjs
       - name: Check optional stable signing configuration
         id: signing
         env:
