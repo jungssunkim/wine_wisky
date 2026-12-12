@@ -1,4 +1,4 @@
-import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
+import { hasNativeCameraBridge, isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { useConfirmLeave, useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Camera, ImagePlus } from "lucide-react";
@@ -29,7 +29,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
   useEffect(() => () => { generation.current++; task.current?.cancel(); }, []);
   function cancel() { generation.current++; task.current?.cancel(); task.current = undefined; setBusy(false); setMessage("인식을 취소했어요. 글자를 직접 입력할 수도 있어요."); }
   async function pickPhoto(source:"CAMERA"|"PHOTOS") {
-    if(!isNativeAndroid()){(source==="CAMERA"?camera:album).current?.click();return;}
+    if(!isNativeAndroid()||!hasNativeCameraBridge()){(source==="CAMERA"?camera:album).current?.click();return;}
     const token=++generation.current;
     setBusy(true);setError("");
     try {const file=await nativePhoto(source);if(token===generation.current&&file)await selectPhoto(file);}
