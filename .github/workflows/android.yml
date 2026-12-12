@@ -12,10 +12,29 @@ jobs:
   debug-apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      native_smoke: ${{ steps.native-changes.outputs.enabled }}
     env:
       CABINET_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect changes requiring Android emulator smoke
+        id: native-changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo enabled=true >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only "$BEFORE" "$GITHUB_SHA" > /tmp/cabinet-changed.txt
+            if grep -Eq '^(.github/workflows/android\.yml|scripts/(android/|build-android\.sh|prepare-android\.cjs|sign-android\.sh)|qa/android-emulator-smoke|src/(App\.tsx|hooks/useAndroidBack\.tsx|pages/(ScanPage|BarcodePage|AddPage)\.tsx|components/BottleEditor\.tsx|lib/(bottlePhoto|nativeBridge|nativeStore|nativePhotoStore)\.ts))' /tmp/cabinet-changed.txt; then
+              echo enabled=true >> "$GITHUB_OUTPUT"
+            else
+              echo enabled=false >> "$GITHUB_OUTPUT"
+            fi
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -90,3 +109,34 @@ jobs:
           path: stable-artifacts/
           if-no-files-found: error
           retention-days: 30
+
+  native-smoke:
+    needs: debug-apk
+    if: needs.debug-apk.outputs.native_smoke == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cabinet-android-debug
+          path: artifacts
+      - name: Install and exercise real Android 16 WebView APK
+        run: bash qa/android-emulator-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cabinet-android-smoke-report
+          path: android-smoke-report/
+          if-no-files-found: warn
+          retention-days: 7

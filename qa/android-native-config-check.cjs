@@ -4,7 +4,7 @@ const os=require('node:os');
 const path=require('node:path');
 const {prepareAndroid}=require('../scripts/prepare-android.cjs');
 const build=fs.readFileSync('scripts/build-android.sh','utf8');
-assert.match(build,/npm install --save --save-exact .*@capacitor\/camera@7/);
+assert.match(build,/npm install --save --save-exact .*@capacitor\/filesystem@7\.1\.9 .*@capacitor\/share@7\.0\.4 .*@capacitor\/camera@7\.0\.5/);
 assert.doesNotMatch(build,/npm install --no-save/);
 assert.match(build,/trap restore_manifest EXIT/);
 assert.match(build,/npx --no-install cap sync android\s*\nnode scripts\/prepare-android.cjs/);

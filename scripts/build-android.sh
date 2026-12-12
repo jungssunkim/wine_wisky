@@ -14,7 +14,7 @@ restore_manifest() {
 }
 trap restore_manifest EXIT
 npm ci
-npm install --save --save-exact @capacitor/core@7.4.3 @capacitor/android@7.4.3 @capacitor/cli@7.4.3 @capacitor/filesystem@7 @capacitor/share@7 @capacitor/camera@7
+npm install --save --save-exact @capacitor/core@7.4.3 @capacitor/android@7.4.3 @capacitor/cli@7.4.3 @capacitor/filesystem@7.1.9 @capacitor/share@7.0.4 @capacitor/camera@7.0.5
 npm ls --depth=0 @capacitor/core @capacitor/android @capacitor/cli @capacitor/filesystem @capacitor/share @capacitor/camera
 npm run build
 if [ ! -d android ]; then
