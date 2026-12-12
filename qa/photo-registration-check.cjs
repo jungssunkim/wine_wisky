@@ -53,6 +53,15 @@ const assert = require('node:assert/strict');
      await img.decode(); return [img.naturalWidth,img.naturalHeight];
    });
    assert.deepEqual(after,[before[1],before[0]]);
+   // A second rotation must still be usable and return to the original
+   // dimensions; adaptive recompression keeps the photo within legacy limits.
+   await page.getByRole('button',{name:'사진 90도 회전',exact:true}).click();
+   await page.getByText('사진을 시계 방향으로 90도 회전했어요.').waitFor();
+   const twice = await page.locator('.scan-photo').evaluate(async img => {
+     await img.decode(); return [img.naturalWidth,img.naturalHeight];
+   });
+   assert.deepEqual(twice,before);
+   assert((await page.locator('.scan-photo').getAttribute('src')).length<=360000);
    const image=await page.locator('.scan-photo').getAttribute('src');
    assert(image.startsWith('data:image/jpeg;base64,'));
    assert.equal(await page.locator('.form-error').count(),0);
