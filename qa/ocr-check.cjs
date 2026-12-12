@@ -38,7 +38,7 @@ const assert = require('node:assert/strict');
   if(width===360) {
    // Reproduce the reported Android shell with no Camera proxy: both buttons
    // must offer the system picker instead of leaving the user stuck.
-   await page.evaluate(()=>{window.Capacitor={getPlatform:()=> 'android'};});
+   await page.evaluate(()=>{window.__cameraNativeCalls=0;window.Capacitor={getPlatform:()=> 'android',registerPlugin:()=>({getPhoto:async()=>{window.__cameraNativeCalls++;throw Error('Plugin is not implemented');}})};});
    for(const buttonName of ['라벨 촬영','라벨 사진 선택']) {
     const chooserPromise=page.waitForEvent('filechooser');
     await page.getByRole('button',{name:buttonName,exact:true}).click();
@@ -46,6 +46,7 @@ const assert = require('node:assert/strict');
     assert(chooser.isMultiple()===false);
     assert.equal(await page.locator('.form-error').count(),0);
    }
+   assert.equal(await page.evaluate(()=>window.__cameraNativeCalls),0,'System chooser must bypass broken native Camera proxy');
    await page.evaluate(()=>{delete window.Capacitor;});
   }
   const label=page.getByRole('textbox',{name:'라벨 글자 확인·수정',exact:true});
