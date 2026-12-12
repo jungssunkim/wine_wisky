@@ -17,7 +17,9 @@ const assert = require('node:assert/strict');
    // Reproduce an Android shell that exposes a broken Camera proxy.
    // Keep the native platform active through save and reload: Android uses IndexedDB.
    await page.getByRole('button',{name:'안드로이드 카메라로 다시 시도'}).click();
-   await page.getByText('네이티브 사진 모듈을 열지 못했어요. 아래 기본 파일 선택 버튼으로 다시 시도해 주세요.').waitFor();
+   await page.getByText('네이티브 촬영을 열지 못했어요. 위 라벨 촬영 또는 사진 선택 버튼으로 계속할 수 있어요.').waitFor();
+   await page.getByRole('button',{name:'안드로이드 앨범으로 다시 시도'}).click();
+   await page.getByText('네이티브 앨범을 열지 못했어요. 위 라벨 사진 선택 버튼으로 계속할 수 있어요.').waitFor();
    const chooserPromise=page.waitForEvent('filechooser');
    await page.getByRole('button',{name:button,exact:true}).click();
    const chooser=await chooserPromise;
