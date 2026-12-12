@@ -82,7 +82,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
   return <main className="page scan-page">
     <header className="topbar"><div><span className="eyebrow">READ THE LABEL</span><h1>사진으로 술 찾기</h1></div><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={() => leave(onBack)}><ChevronLeft /></button></header>
     <p className="intro-copy">다국어 라벨 읽기 · 사진은 기기 안에서 처리합니다. 첫 실행에는 인식 엔진 다운로드를 위한 인터넷 연결이 필요해요.</p>
-    <input hidden ref={camera} type="file" aria-label="라벨 촬영 파일" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+    <input hidden ref={camera} type="file" aria-label="라벨 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
     <input hidden ref={album} type="file" aria-label="라벨 사진 파일" accept="image/jpeg,image/png,image/webp" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
     <div className="photo-actions">
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>

@@ -1,3 +1,4 @@
+import { supportedPhotoFile } from "./bottlePhoto";
 export function normalizeBarcode(value:string):string {return value.normalize("NFKC").replace(/[\s-]/g,"");}
 export function validBarcode(value:unknown):value is string {
  if(typeof value!=="string"||!/^\d+$/.test(value)||![8,12,13,14].includes(value.length))return false;
@@ -8,7 +9,7 @@ export function barcodeKey(value:string):string {return normalizeBarcode(value).
 type Detector={detect:(source:ImageBitmap)=>Promise<{rawValue:string}[]>};
 type DetectorClass={new(options:{formats:string[]}):Detector;getSupportedFormats?:()=>Promise<string[]>};
 export async function detectBarcode(file:File):Promise<string>{
- if(file.size>10*1024*1024||!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error("10MB 이하 JPG, PNG, WebP 사진을 선택해 주세요.");
+ if(!await supportedPhotoFile(file))throw new Error("10MB 이하 JPG, PNG, WebP 사진을 선택해 주세요.");
  const C=(window as unknown as {BarcodeDetector?:DetectorClass}).BarcodeDetector;
  if(!C)throw new Error("이 기기는 사진 바코드 인식을 지원하지 않아요. 숫자를 직접 입력해 주세요.");
  const allowed=["ean_13","ean_8","upc_a","itf"];

@@ -4,7 +4,8 @@ const fs = require("node:fs");
 const source = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
 const editor = fs.readFileSync("src/components/BottleEditor.tsx", "utf8");
 // File inputs must open synchronously from the user tap in Android WebView.
-assert.match(editor, /\(source==="CAMERA"\?cameraRef:albumRef\)\.current\?\.click\(\);\s*return;/);
+assert.match(editor, /function pickPhoto\(source:"CAMERA"\|"PHOTOS"\)\s*\{[\s\S]*?\(source==="CAMERA"\?cameraRef:albumRef\)\.current\?\.click\(\);/);
+assert.doesNotMatch(editor, /async function pickPhoto/);
 assert.doesNotMatch(editor, /await nativePhoto\(source\)/);
 assert.match(editor, /capture="environment"/);
 assert.match(editor, /async function selectPhoto\(file\?: File\)/);

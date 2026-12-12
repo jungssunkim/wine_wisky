@@ -33,8 +33,20 @@ jobs:
         run: |
           node qa/android-build-retry-check.cjs
           node qa/android-signing-check.cjs
+          node qa/android-native-config-check.cjs
       - name: Build Android APK
         run: bash scripts/build-android.sh
+      - name: Inspect packaged camera visibility and permissions
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree artifacts/cabinet-debug.apk AndroidManifest.xml > /tmp/cabinet-manifest.txt
+          grep -F 'android.media.action.IMAGE_CAPTURE' /tmp/cabinet-manifest.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions artifacts/cabinet-debug.apk > artifacts/APK-PERMISSIONS.txt
+          if grep -Eq 'android.permission.(READ_MEDIA_IMAGES|READ_MEDIA_VIDEO|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE)' artifacts/APK-PERMISSIONS.txt; then
+            echo 'Unexpected broad media permission in packaged APK' >&2
+            exit 1
+          fi
+          unzip -p artifacts/cabinet-debug.apk assets/capacitor.plugins.json > artifacts/NATIVE-PLUGINS.json
+          node -e 'const p=require("./artifacts/NATIVE-PLUGINS.json"); for(const n of ["camera","filesystem","share"]) if(!p.some(x=>x.pkg==="@capacitor/"+n)) process.exit(1)'
       - name: Verify APK signature and record public certificate fingerprint
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose artifacts/cabinet-debug.apk

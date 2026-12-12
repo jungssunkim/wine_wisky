@@ -115,7 +115,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   }}>
     <div className="editor-preview"><BottleFigure bottle={draft} empty={draft.status === "finished"} /></div>
     <div className="photo-actions">
-      <input hidden ref={cameraRef} type="file" aria-label="술병 사진 촬영 파일" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+      <input hidden ref={cameraRef} type="file" aria-label="술병 사진 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
       <input hidden ref={albumRef} type="file" aria-label="술병 사진 파일" accept="image/jpeg,image/png,image/webp" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
       <button type="button" className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}>사진 촬영</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}>사진 선택</button>

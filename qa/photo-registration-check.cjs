@@ -19,9 +19,25 @@ const assert = require('node:assert/strict');
    await page.getByRole('button',{name:button,exact:true}).click();
    const chooser=await chooserPromise;
    assert.equal(await chooser.element().getAttribute('aria-label'),input);
+   if(button==='라벨 촬영') {
+    assert.equal(await chooser.element().getAttribute('accept'),'image/*','Capacitor capture requires the image/* wildcard');
+    assert.equal(await chooser.element().getAttribute('capture'),'environment');
+   }
    await chooser.setFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('not an image')});
    await page.locator('.form-error').waitFor();
    const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=80;c.height=100;const ctx=c.getContext('2d');ctx.fillStyle='#aa7722';ctx.fillRect(0,0,80,100);return c.toDataURL('image/png').split(',')[1]});
+   const mimeChecks=await page.evaluate(async base64=>{
+    const {prepareBottlePhoto,supportedPhotoFile}=await import('/src/lib/bottlePhoto.ts');
+    const bytes=Uint8Array.from(atob(base64),x=>x.charCodeAt(0));
+    const unknown=new File([bytes],'from-camera',{type:''});
+    return {
+     photo:(await prepareBottlePhoto(unknown)).startsWith('data:image/jpeg;base64,'),
+     generic:await supportedPhotoFile(new File([bytes],'from-provider',{type:'application/octet-stream'})),
+     invalid:await supportedPhotoFile(new File(['fake image'],'fake.jpg',{type:''})),
+     wrongMime:await supportedPhotoFile(new File([bytes],'bad.txt',{type:'text/plain'}))
+    };
+   },png);
+   assert.deepEqual(mimeChecks,{photo:true,generic:true,invalid:false,wrongMime:false});
    const retryPromise=page.waitForEvent('filechooser');
    await page.getByRole('button',{name:button,exact:true}).click();
    await (await retryPromise).setFiles({name:'label.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});

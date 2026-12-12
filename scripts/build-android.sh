@@ -9,6 +9,7 @@ if [ ! -d android ]; then
   npx --no-install cap add android
 fi
 npx --no-install cap sync android
+node scripts/prepare-android.cjs
 # Keep user data on the device; the debug build has no cloud backend.
 # Maven Central can return HTTP 429 on fresh CI runners. Retry only that
 # transient failure, with increasing delays; fail immediately for real build errors.

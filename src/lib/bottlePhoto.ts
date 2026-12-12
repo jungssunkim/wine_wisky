@@ -4,11 +4,27 @@ export const isLocalPhoto = (value: unknown): value is string =>
   typeof value === "string" && value.length <= MAX_PHOTO_LENGTH &&
   /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
 
+// Some Android content providers omit MIME metadata. Accept only a
+// recognizable supported image signature when the declared MIME is absent
+// or generic; never trust an extension or an arbitrary binary payload.
+export async function supportedPhotoFile(file: File): Promise<boolean> {
+  if (!file.size || file.size > 10 * 1024 * 1024) return false;
+  const type = file.type.toLowerCase();
+  if (["image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp"].includes(type)) return true;
+  if (type && type !== "application/octet-stream") return false;
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const jpeg = bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+  const png = bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((byte, i) => bytes[i] === byte);
+  const webp = bytes.length >= 12 && [82,73,70,70].every((byte, i) => bytes[i] === byte) &&
+    [87,69,66,80].every((byte, i) => bytes[i + 8] === byte);
+  return jpeg || png || webp;
+}
+
 export async function prepareBottlePhoto(file: File): Promise<string> {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+  if (!file.size || file.size > 10 * 1024 * 1024) throw new Error("10MB 이하의 사진을 선택해 주세요.");
+  if (!await supportedPhotoFile(file)) {
     throw new Error("JPG, PNG, WebP 사진을 선택해 주세요. HEIC 사진은 JPG로 변환해 주세요.");
   }
-  if (!file.size || file.size > 10 * 1024 * 1024) throw new Error("10MB 이하의 사진을 선택해 주세요.");
   const url = URL.createObjectURL(file);
   try {
     const image = await new Promise<HTMLImageElement>((resolve, reject) => {
