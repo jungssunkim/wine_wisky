@@ -72,8 +72,10 @@ const assert = require('node:assert/strict');
    await label.fill('JOHNNIE WALKER BLACK LABEL 40% 700ml');
    await page.getByRole('button',{name:'글자로 제품 후보 찾기',exact:true}).click();
    await page.getByRole('button',{name:'이 후보 확인 · Johnnie Walker Black Label',exact:true}).click();
+   page.once('dialog',dialog=>dialog.accept());
    await page.keyboard.press('Escape');
    await page.getByRole('heading',{name:'사진으로 술 찾기'}).waitFor();
+   assert.equal(await page.locator('.scan-photo').count(),1);
   }
   await label.fill('Johnnie Walker Double Black');
   await page.getByRole('button',{name:'글자로 제품 후보 찾기',exact:true}).click();

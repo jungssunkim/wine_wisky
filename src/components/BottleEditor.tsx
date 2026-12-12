@@ -68,14 +68,13 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   const originalDraft = useRef(JSON.stringify(draft));
   useUnsavedChanges(JSON.stringify(draft) !== originalDraft.current || busy || !!cutout);
   const leave = useConfirmLeave();
-  async function pickPhoto(source:"CAMERA"|"PHOTOS") {
+  function pickPhoto(source:"CAMERA"|"PHOTOS") {
     // Android WebView file inputs open the system camera/picker synchronously.
     // Do not wait for a native plugin promise before opening the picker: that
     // loses the user gesture and some devices silently refuse the fallback.
     // The native bridge remains available for separate capture integrations.
+    setError("");
     (source==="CAMERA"?cameraRef:albumRef).current?.click();
-    return;
-
   }
   async function selectPhoto(file?: File) {
     if (!file) return;
@@ -118,8 +117,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     <div className="photo-actions">
       <input hidden ref={cameraRef} type="file" aria-label="술병 사진 촬영 파일" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
       <input hidden ref={albumRef} type="file" aria-label="술병 사진 파일" accept="image/jpeg,image/png,image/webp" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
-      <button type="button" className="secondary-button" disabled={busy} onClick={() => void pickPhoto("CAMERA")}>사진 촬영</button>
-      <button type="button" className="secondary-button" disabled={busy} onClick={() => void pickPhoto("PHOTOS")}>사진 선택</button>
+      <button type="button" className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}>사진 촬영</button>
+      <button type="button" className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}>사진 선택</button>
       {photo && <button type="button" className="text-button" disabled={busy} onClick={() => { setPhoto(undefined);setOriginalPhoto(undefined);setCutout(undefined); setError(""); }}>사진 제거</button>}
     </div>
     {photo&&<section className="detail-section"><h2>사진 배경 제거 (실험 기능)</h2><p className="intro-copy">단색 배경에서 효과적이에요. 투명한 술병이나 복잡한 배경은 잘못 지워질 수 있습니다. 결과 확인 후 적용하세요.</p><label>제거 강도 {tolerance}<input type="range" min="10" max="100" step="5" value={tolerance} disabled={busy} onChange={e=>{setTolerance(Number(e.target.value));setCutout(undefined);}}/></label><button type="button" className="secondary-button" disabled={busy} onClick={()=>void previewCutout()}>배경 제거 미리보기</button>{cutout&&<div className="cutout-comparison"><div><p>원본</p><img src={originalPhoto??photo} alt="배경 제거 전"/></div><div><p>제거 결과</p><img src={cutout} alt="배경 제거 후"/></div><button type="button" className="camera-button" onClick={()=>{setOriginalPhoto(originalPhoto??photo);setPhoto(cutout);setCutout(undefined);}}>제거 결과 적용</button><button type="button" className="secondary-button" onClick={()=>setCutout(undefined)}>미리보기 취소</button></div>}{originalPhoto&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>{setPhoto(originalPhoto);setOriginalPhoto(undefined);setCutout(undefined);}}>원본 사진 복원</button>}</section>}

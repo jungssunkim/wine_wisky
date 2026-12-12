@@ -88,8 +88,9 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
     </div>
-    {photo && <img className="scan-photo" src={photo} alt="선택한 술 라벨" />}
+    {photo && <><img className="scan-photo" src={photo} alt="선택한 술 라벨" /><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); setText(""); setQuery(""); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
+    {photo && <p className="backup-help">라벨 읽기 없이 사진을 유지한 채 직접 등록할 수도 있어요.</p>}
     <label>라벨 언어<select aria-label="라벨 언어" disabled={busy} value={language} onChange={e=>setLanguage(e.target.value as OcrLanguage)}><option value="eng">영어</option><option value="kor">한국어 + 영어</option><option value="jpn">일본어 + 영어</option><option value="chi_sim">중국어 간체 + 영어</option></select></label>
     <button className="camera-button scan-read" disabled={!photo || busy} onClick={() => void recognize()}>{language==="eng"?"영문 라벨 읽기":"선택 언어 라벨 읽기"}</button>
     {busy && <button className="secondary-button scan-read" onClick={cancel}>인식 취소</button>}
@@ -109,7 +110,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
         <button className="camera-button" onClick={() => choose(p)}>이 후보 확인 · {p.name}</button>
       </div>)}
       {!!text.trim() && <a className="source-link" href={"https://www.google.com/search?q=" + encodeURIComponent(text.trim().slice(0, 250))} target="_blank" rel="noopener noreferrer">이 글자로 웹에서 검색하기 ↗</a>}
-      <button className="secondary-button scan-read" onClick={() => choose()}>직접 입력으로 진행</button>
     </section>}
+    {(photo || searched) && <button className="secondary-button scan-read" disabled={busy} onClick={() => choose()}>직접 입력으로 진행</button>}
   </main>;
 }
