@@ -155,6 +155,24 @@ const assert = require("node:assert/strict");
         );
         stableManifestValidation = photoReads === 1;
       } catch { stableManifestValidation = false; }
+      // Manifest validation must never re-read a mutable bottle ID after
+      // accepting it; the matching field must use the same captured ID.
+      let validationBottleIdReads = 0;
+      const changingValidationBottle = {
+        get id() {
+          validationBottleIdReads += 1;
+          return validationBottleIdReads === 1 ? "stable-validation-id" : "redirected-validation-id";
+        },
+        bottleImageUrl: valid
+      };
+      let stableValidationBottleId = false;
+      try {
+        photos.validateStagedPhotoManifest(
+          [changingValidationBottle],
+          [{ bottleId: "stable-validation-id", field: "bottleImageUrl", photoId: "a1234567-89ab-4cde-8fab-123456789abc" }]
+        );
+        stableValidationBottleId = validationBottleIdReads === 1;
+      } catch { stableValidationBottleId = false; }
       // A hostile/mutable manifest getter must be snapshotted exactly once.
       // Previously the same photoId was accessed repeatedly while validating.
       let manifestIdReads = 0;
@@ -221,7 +239,7 @@ const assert = require("node:assert/strict");
         await withStore("readwrite", store => store.delete(upperKey));
       }
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds, stableManifestValidation, stableManifestId, stableStagedBottleId, rejectsUppercaseStorageKey };
+      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds, stableManifestValidation, stableValidationBottleId, stableManifestId, stableStagedBottleId, rejectsUppercaseStorageKey };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
     assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
@@ -232,6 +250,7 @@ const assert = require("node:assert/strict");
     assert.deepEqual(result.malformedBackupInputs, [true, true, true, true], "Malformed backup inputs must fail explicitly without accessing photo storage");
     assert.deepEqual(result.malformedEstimates, [true, true, true, true, true], "Invalid preflight inputs must reject without storage access");
     assert.deepEqual(result.noncanonicalPhotoIds, [true, true], "Uppercase photo IDs must be rejected before reading IndexedDB");
+    assert.equal(result.stableValidationBottleId, true, "Manifest validation must capture the bottle ID only once");
     assert.deepEqual(result.invalidReadIds, [true, true, true, true, true], "Invalid photo reads must fail before opening storage");
     assert.equal(result.rejectsUppercaseStorageKey, true, "Storage diagnostics must reject uppercase UUID keys");
     assert.equal(result.stableManifestValidation, true, "Manifest validation must not re-read mutable photo fields");
