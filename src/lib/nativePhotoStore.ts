@@ -31,6 +31,12 @@ function validatePhoto(blob: Blob): void {
 /** Writes a new photo without touching existing snapshots or photo records. */
 export async function saveNativePhoto(blob: Blob): Promise<string> {
   validatePhoto(blob);
+  // Direct camera/gallery writes need the same conservative quota protection
+  // as legacy migration. An unknown estimate is advisory; a known shortage
+  // must fail before allocating an IndexedDB record.
+  const capacity = await assessPhotoBytesCapacity(1, blob.size);
+  if (capacity.capacity === "insufficient")
+    throw new Error("사진 저장공간이 부족합니다. 기존 사진은 유지됩니다.");
   const id = crypto.randomUUID();
   // Match the canonical keys accepted by reads and storage diagnostics.
   // A faulty UUID provider must not create an unreadable photo record.
