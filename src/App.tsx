@@ -1,3 +1,4 @@
+import { AndroidBackProvider, useAndroidBack } from "./hooks/useAndroidBack";
 import { ExpiryPanel } from "./components/ExpiryPanel";
 import { MyPage } from "./pages/MyPage";
 import { UnsavedChangesProvider, useConfirmLeave } from "./hooks/useUnsavedChanges";
@@ -124,6 +125,11 @@ function HistoryPage({ onBottle, bottles,view,onView }: { onBottle: (bottle: Bot
 function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; onBack: () => void; onUpdate: (bottle: Bottle) => Promise<boolean>; onDelete: () => Promise<boolean> }) {
   const [editing, setEditing] = useState(false);
   const leave=useConfirmLeave();
+  useAndroidBack(10, () => {
+    if (!editing) return false;
+    leave(() => setEditing(false));
+    return true;
+  });
   if (editing) return <main className="page"><Header title="술 정보 수정" eyebrow="EDIT BOTTLE" onBack={() => leave(()=>setEditing(false))} /><BottleEditor initial={bottle} onCancel={() => setEditing(false)} onSave={async updated => { const saved = await onUpdate(updated); if (saved) setEditing(false); return saved; }} /></main>;
   return (
     <main className="page detail-page">
@@ -202,7 +208,7 @@ function BottomNav({ active, onChange }: { active: Tab; onChange: (tab: Tab) => 
   );
 }
 
-export default function App() { return <UnsavedChangesProvider><CabinetApp /></UnsavedChangesProvider>; }
+export default function App() { return <UnsavedChangesProvider><AndroidBackProvider><CabinetApp /></AndroidBackProvider></UnsavedChangesProvider>; }
 function CabinetApp() {
   const leave=useConfirmLeave();
   const [cabinetView,setCabinetView]=useState<CabinetView>({query:"",order:"default",category:"all"});
@@ -211,7 +217,19 @@ function CabinetApp() {
   const { loading,saving,bottles, recoveryBottles, storageError, storageBlocked, originalData, addBottle, updateBottle, deleteBottle, restoreBottles } = useCabinet();
   const [screen, setScreen] = useState<Screen>({ type: "tab", tab: "cabinet" });
   const activeTab = screen.type === "tab" ? screen.tab : screen.from;
-  const openBottle = (bottle: Bottle) => setScreen({ type: "detail", bottle, from: activeTab });
+  const openBottle = (bottle: Bottle) => leave(() => setScreen({ type: "detail", bottle, from: activeTab }));
+  useAndroidBack(100, () => loading || saving);
+  useAndroidBack(0, () => {
+    if (screen.type === "detail") {
+      leave(() => setScreen({ type: "tab", tab: screen.from }));
+      return true;
+    }
+    if (screen.tab !== "cabinet") {
+      leave(() => setScreen({ type: "tab", tab: "cabinet" }));
+      return true;
+    }
+    return false;
+  });
 
   if(loading)return <main className="page"><p role="status">술장 데이터를 확인하고 있어요…</p></main>;
   return (
@@ -227,7 +245,7 @@ function CabinetApp() {
           {screen.tab === "history" && <HistoryPage view={historyView} onView={setHistoryView} bottles={bottles} onBottle={openBottle} />}
           {screen.tab === "add" && <AddPage bottles={bottles} onSave={async bottle => { const saved = await addBottle(bottle); if (saved) setScreen({type: "tab", tab: "cabinet"}); return saved; }} />}
           {screen.tab === "pairing" && <PairingPage view={pairingView} onView={setPairingView} bottles={bottles} onBottle={openBottle} />}
-          {screen.tab === "my" && <MyPage bottles={bottles} onAddWish={addBottle} onBottle={openBottle} onBackup={()=>setScreen({type:"tab",tab:"backup"})}/>}
+          {screen.tab === "my" && <MyPage bottles={bottles} onAddWish={addBottle} onBottle={openBottle} onBackup={()=>leave(()=>setScreen({type:"tab",tab:"backup"}))}/>}
           {screen.tab === "backup" && <BackupPage bottles={bottles} blocked={storageBlocked} originalData={originalData} recoveryBottles={recoveryBottles} onRestore={restoreBottles} onBack={() => setScreen({type: "tab", tab: "cabinet"})} />}
           <BottomNav active={activeTab} onChange={(tab) => leave(()=>setScreen({ type: "tab", tab }))} />
         </>

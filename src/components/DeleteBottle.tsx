@@ -1,8 +1,13 @@
+import { useAndroidBack } from "../hooks/useAndroidBack";
 import { useRef, useState } from "react";
 export function DeleteBottle({ name, onDelete }: { name: string; onDelete: () => Promise<boolean> }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
+  useAndroidBack(30,()=>{
+    if(!confirming)return false;
+    setConfirming(false);trigger.current?.focus();return true;
+  });
   return <section className="detail-section delete-section">
     <button ref={trigger} className="text-button" onClick={() => { setConfirming(true); setError(""); }}>잘못 등록한 병 삭제</button>
     {confirming && <div role="group" aria-label="병 삭제 확인">

@@ -11,10 +11,17 @@ try{
  const registry=path.join(main,'assets/capacitor.plugins.json');
  const original='<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application /></manifest>';
  fs.writeFileSync(manifest,original);
+ fs.writeFileSync(path.join(root,'capacitor.config.json'),JSON.stringify({appId:'com.jungssunkim.whiskycabinet'}));
+ const activity=path.join(main,'java/com/jungssunkim/whiskycabinet/MainActivity.java');
+ fs.mkdirSync(path.dirname(activity),{recursive:true});fs.writeFileSync(activity,'generated');
  const plugins=['camera','filesystem','share'].map((name,i)=>({pkg:'@capacitor/'+name,classpath:'com.capacitorjs.plugins.'+name+'.'+['CameraPlugin','FilesystemPlugin','SharePlugin'][i]}));
  fs.writeFileSync(registry,JSON.stringify(plugins));
  assert.equal(prepareAndroid(root).length,3);
  const result=fs.readFileSync(manifest,'utf8');
+ const java=fs.readFileSync(activity,'utf8');
+ assert.match(java,/OnBackPressedCallback/);
+ assert.match(java,/cabinet:android-back/);
+ assert.match(java,/moveTaskToBack\(true\)/);
  assert.match(result,/<queries>[\s\S]*android\.media\.action\.IMAGE_CAPTURE[\s\S]*<\/queries>/);
  prepareAndroid(root);
  assert.equal(fs.readFileSync(manifest,'utf8'),result,'Preparation must be idempotent');

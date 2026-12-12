@@ -1,3 +1,4 @@
+import { useAndroidBack } from "../hooks/useAndroidBack";
 import { categories } from "../data/categories";
 import { BarcodePage } from "./BarcodePage";
 import { useConfirmLeave, useUnsavedChanges } from "../hooks/useUnsavedChanges";
@@ -20,6 +21,15 @@ export function AddPage({ onSave,bottles:collection }: { bottles:Bottle[];onSave
   const [price, setPrice] = useState(String(bottles[0].price));
   const leave=useConfirmLeave();
   useUnsavedChanges(step==="confirm"&&(name!==selected.name||price!==String(selected.price)));
+  useAndroidBack(10, () => {
+    if (step==="camera" || step==="scan" || step==="barcode") return false;
+    leave(() => {
+      if (step==="confirm") setStep("candidates");
+      else if (step==="search" && seed) setSeed(undefined);
+      else { setSeed(undefined); setStep("camera"); }
+    });
+    return true;
+  });
   useEffect(() => {
     if (step !== "analyzing") return;
     const timer = window.setTimeout(() => setStep("candidates"), 900);

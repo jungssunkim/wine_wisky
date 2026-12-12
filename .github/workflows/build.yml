@@ -46,6 +46,7 @@ jobs:
           node qa/photo-compression-fallback-check.cjs
           npm run test:backup
           node qa/photo-registration-check.cjs
+          node qa/android-back-check.cjs
           npm run test:ocr
           npm run test:pairing
           npm run test:management

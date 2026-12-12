@@ -29,7 +29,13 @@ function prepareAndroid(root=process.cwd()) {
  // Keep the optional native bridge registered without requesting storage access.
  if(/android:name=["']android\.permission\.(?:READ_MEDIA_IMAGES|READ_MEDIA_VIDEO|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE)["']/.test(updated))
   throw new Error('Unexpected broad media permission in generated app manifest');
+ const config=JSON.parse(fs.readFileSync(path.join(root,'capacitor.config.json'),'utf8'));
+ if(config.appId!=='com.jungssunkim.whiskycabinet')throw new Error('Unexpected app ID: refusing to change installation identity');
+ const activityPath=path.join(android,'java',...config.appId.split('.'),'MainActivity.java');
+ if(!fs.existsSync(activityPath))throw new Error('Generated Android Activity missing');
+ const template=fs.readFileSync(path.join(__dirname,'android','MainActivity.java'),'utf8');
  if(updated!==manifest)fs.writeFileSync(manifestPath,updated);
+ fs.writeFileSync(activityPath,template);
  return registry.map(p=>p.pkg);
 }
 if(require.main===module)console.log('Android plugin registry verified:',prepareAndroid().join(', '));

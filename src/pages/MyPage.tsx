@@ -1,3 +1,5 @@
+import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
+import { useAndroidBack } from "../hooks/useAndroidBack";
 import { tasteProfile } from "../lib/preferences";
 import { ExpiryPanel } from "../components/ExpiryPanel";
 import { useState } from "react";
@@ -9,6 +11,8 @@ export function MyPage({bottles,onBottle,onBackup,onAddWish}:{bottles:Bottle[];o
  const [wishCategory,setWishCategory]=useState<Bottle["category"]>("whisky");
  const [wishError,setWishError]=useState("");
  const [busy,setBusy]=useState(false);
+ useUnsavedChanges(!!wishName.trim()||busy);
+ useAndroidBack(10,()=>busy);
  const profile=tasteProfile(bottles);
  const wishes=bottles.filter(b=>b.status==="wishlist");
  const real=bottles.filter(b=>b.entrySource==="manual");

@@ -1,3 +1,4 @@
+import { useAndroidBack } from "../hooks/useAndroidBack";
 import { createCutout } from "../lib/photoCutout";
 import { normalizeBarcode, validBarcode } from "../lib/barcode";
 
@@ -68,6 +69,11 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   const originalDraft = useRef(JSON.stringify(draft));
   useUnsavedChanges(JSON.stringify(draft) !== originalDraft.current || busy || !!cutout);
   const leave = useConfirmLeave();
+  useAndroidBack(30, () => {
+    if (busy) { request.current++; setBusy(false); setError("사진 처리를 취소했어요."); return true; }
+    if (cutout) { setCutout(undefined); return true; }
+    return false;
+  });
   function pickPhoto(source:"CAMERA"|"PHOTOS") {
     // Android WebView file inputs open the system camera/picker synchronously.
     // Do not wait for a native plugin promise before opening the picker: that

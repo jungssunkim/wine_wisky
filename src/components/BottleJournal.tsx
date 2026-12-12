@@ -1,3 +1,4 @@
+import { useAndroidBack } from "../hooks/useAndroidBack";
 import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { useState, useRef } from "react";
 import type { Bottle } from "../types";
@@ -16,6 +17,11 @@ export function BottleJournal({ bottle, onUpdate }: { bottle: Bottle; onUpdate: 
   const baseline=useRef(JSON.stringify([rating,note,flavors,serving,date]));
   const draftKey=JSON.stringify([rating,note,flavors,serving,date]);
   useUnsavedChanges(draftKey!==baseline.current || !!editId);
+  useAndroidBack(30,()=>{
+    if(deleteId){setDeleteId(undefined);return true;}
+    if(confirmFinish){setConfirmFinish(false);return true;}
+    return false;
+  });
   function resetDraft() {
     const today=localDate();
     setRating("");setNote("");setFlavors([]);setServing("");setDate(today);setEditId(undefined);

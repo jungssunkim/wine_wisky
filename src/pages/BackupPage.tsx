@@ -1,3 +1,4 @@
+import { useAndroidBack } from "../hooks/useAndroidBack";
 import { shareBackup, shareUnreadableRecovery } from "../lib/nativeBridge";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Download, Upload } from "lucide-react";
@@ -20,6 +21,13 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
   const restoreInFlight = useRef(false);
   const exportInFlight = useRef(false);
   useEffect(() => () => { request.current += 1; }, []);
+  function handleBack() {
+    if (busy || importInFlight.current || restoreInFlight.current || exportInFlight.current) return true;
+    if (pending) { setPending(null); setConfirmed(false); setError(""); }
+    else onBack();
+    return true;
+  }
+  useAndroidBack(10, handleBack);
   const existingIds = new Set(bottles.map(b => b.id));
   const additions = pending?.bottles.filter(b => !existingIds.has(b.id)).length ?? 0;
   const duplicates = (pending?.bottles.length ?? 0) - additions;
@@ -53,7 +61,7 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
     finally { exportInFlight.current = false; setBusy(false); }
   }
   return <main className="page backup-page">
-    <header className="topbar"><div><span className="eyebrow">KEEP YOUR COLLECTION</span><h1>백업·복원</h1></div><button className="icon-button" aria-label="술장으로 돌아가기" onClick={onBack}><ChevronLeft /></button></header>
+    <header className="topbar"><div><span className="eyebrow">KEEP YOUR COLLECTION</span><h1>백업·복원</h1></div><button className="icon-button" aria-label="술장으로 돌아가기" disabled={busy} onClick={handleBack}><ChevronLeft /></button></header>
     <p className="intro-copy">사진, 평점, 시음 메모와 빈 병 기록을 하나의 파일에 담아요. 다른 기기에서도 이 파일로 술장을 옮길 수 있어요.</p>
     <section className="backup-section">
       <h2>내 술장 보관하기</h2>
