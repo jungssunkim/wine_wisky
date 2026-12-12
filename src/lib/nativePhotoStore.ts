@@ -136,6 +136,14 @@ export async function stageLegacyBottlePhotos(
   // Decode all candidates before opening a write transaction. IndexedDB commits
   // the entire batch or none of it, including quota/constraint failures.
   const decoded = candidates.map(candidate => ({ ...candidate, blob: decodeLegacyPhotoDataUrl(candidate.dataUrl), photoId: crypto.randomUUID() }));
+  // Reject a failed or duplicated UUID generator before starting the transaction.
+  // Otherwise a collision can abort the whole batch with an opaque ConstraintError.
+  const generatedIds = new Set<string>();
+  for (const item of decoded) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(item.photoId) || generatedIds.has(item.photoId))
+      throw new Error("사진 참조 생성에 실패했습니다. 기존 사진은 유지됩니다.");
+    generatedIds.add(item.photoId);
+  }
   if (decoded.length === 0) return [];
   // Refuse a clearly insufficient quota before opening the write transaction.
   // Unknown estimates remain advisory; the original inline snapshot is untouched.
