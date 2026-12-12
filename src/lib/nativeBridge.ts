@@ -21,6 +21,8 @@ function nativePlugin<T>(name:"Camera"|"Filesystem"|"Share"):T|undefined {
 }
 function cap():Native|undefined {return (window as unknown as {Capacitor?:Native}).Capacitor;}
 export function isNativeAndroid(){return cap()?.getPlatform?.()==="android";}
+// Used before an async boundary: Android file inputs require a direct user gesture.
+export function hasNativeCameraBridge(){const bridge=cap();return !!(bridge?.Plugins?.Camera||bridge?.registerPlugin||bridge?.nativePromise);}
 export async function shareBackup(filename:string,contents:string):Promise<boolean>{
  if(!isNativeAndroid())return false;
  // A backup must stay inside the cache directory and within the legacy JSON import limit.
