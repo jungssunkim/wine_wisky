@@ -45,6 +45,23 @@ export async function saveNativePhoto(blob: Blob): Promise<string> {
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error ?? new Error("사진 저장 실패"));
     });
+    // A committed transaction is not proof that a photo can be read back.
+    // Never return a reference to a missing or altered image.
+    const stored = await new Promise<Blob>((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly");
+      const request = tx.objectStore(STORE).get(id);
+      tx.oncomplete = () => request.result instanceof Blob
+        ? resolve(request.result)
+        : reject(new Error("사진 저장 검증에 실패했습니다."));
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+    if (stored.type !== blob.type || stored.size !== blob.size)
+      throw new Error("사진 저장 검증에 실패했습니다.");
+    const [source, persisted] = await Promise.all([blob.arrayBuffer(), stored.arrayBuffer()]);
+    const a = new Uint8Array(source), b = new Uint8Array(persisted);
+    if (a.some((byte, index) => byte !== b[index]))
+      throw new Error("사진 저장 검증에 실패했습니다.");
     return id;
   } finally { db.close(); }
 }
