@@ -33,7 +33,15 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     const token=++generation.current;
     setBusy(true);setError("");
     try {const file=await nativePhoto(source);if(token===generation.current&&file)await selectPhoto(file);}
-    catch(e){if(token===generation.current)setError(e instanceof Error?e.message:"사진을 가져오지 못했어요.");}
+    catch(e){
+      if(token!==generation.current)return;
+      // The native Camera plugin may be absent from an older/debug Android shell.
+      // Fall back to the system file input instead of blocking bottle registration.
+      if(e instanceof Error&&e.message==="카메라 모듈을 사용할 수 없어요."){
+        (source==="CAMERA"?camera:album).current?.click();
+        setMessage("기기 기본 사진 선택 기능으로 전환했어요.");
+      }else setError(e instanceof Error?e.message:"사진을 가져오지 못했어요.");
+    }
     finally{if(token===generation.current)setBusy(false);}
   }
   async function selectPhoto(file?: File) {
