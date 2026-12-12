@@ -209,6 +209,35 @@ const assert = require("node:assert/strict");
         stagedBottleIdReads === 1 &&
         stagedWithGetter.length === 1 &&
         stagedWithGetter[0].bottleId === "stable-stage-id";
+      // Preflight must capture a mutable bottle ID only once. Otherwise
+      // duplicate detection can approve one ID while recording another.
+      let preflightIdReads = 0;
+      const changingPreflightBottle = {
+        get id() {
+          preflightIdReads += 1;
+          return preflightIdReads === 1 ? "stable-preflight-id" : "redirected-preflight-id";
+        },
+        bottleImageUrl: valid
+      };
+      const preflight = photos.estimateLegacyPhotoMigration([changingPreflightBottle]);
+      const stablePreflightBottleId =
+        preflightIdReads === 1 && preflight.photoCount === 1 && preflight.totalBytes === 3;
+      // A changing ID must not bypass duplicate rejection.
+      let duplicatePreflightIdReads = 0;
+      const duplicatePreflightBottle = {
+        get id() {
+          duplicatePreflightIdReads += 1;
+          return duplicatePreflightIdReads === 1 ? "same-id" : "different-id";
+        },
+        bottleImageUrl: valid
+      };
+      let rejectsMutableDuplicatePreflight = false;
+      try {
+        photos.estimateLegacyPhotoMigration([{ id: "same-id", bottleImageUrl: valid }, duplicatePreflightBottle]);
+      } catch (error) {
+        rejectsMutableDuplicatePreflight =
+          duplicatePreflightIdReads === 1 && error instanceof Error && /중복되거나 누락된 병 식별자/.test(error.message);
+      }
       // Diagnostics must reject noncanonical keys just like readNativePhoto.
       // Use an isolated browser profile; remove the deliberately corrupt record
       // in finally so subsequent checks see the original store unchanged.
@@ -239,7 +268,7 @@ const assert = require("node:assert/strict");
         await withStore("readwrite", store => store.delete(upperKey));
       }
       const after = await photos.inspectNativePhotoStorage();
-      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds, stableManifestValidation, stableValidationBottleId, stableManifestId, stableStagedBottleId, rejectsUppercaseStorageKey };
+      return { before, after, failures, rejectedInvalidBatches, nullCases, invalidManifests, invalidContainers, malformedManifestContainers, malformedBackupInputs, malformedEstimates, noncanonicalPhotoIds, invalidReadIds, stableManifestValidation, stableValidationBottleId, stableManifestId, stableStagedBottleId, stablePreflightBottleId, rejectsMutableDuplicatePreflight, rejectsUppercaseStorageKey };
     });
     assert.deepEqual(result.failures, [true, true, true, true], "Malformed late photos must fail staging");
     assert.deepEqual(result.rejectedInvalidBatches, [true, true, true, true, true], "Invalid bottle identifiers and photo fields must reject the batch");
@@ -256,6 +285,8 @@ const assert = require("node:assert/strict");
     assert.equal(result.stableManifestValidation, true, "Manifest validation must not re-read mutable photo fields");
     assert.equal(result.stableManifestId, true, "Manifest validation must read a mutable photo ID only once");
     assert.equal(result.stableStagedBottleId, true, "Staging must not re-read mutable bottle IDs");
+    assert.equal(result.stablePreflightBottleId, true, "Preflight must capture bottle IDs once");
+    assert.equal(result.rejectsMutableDuplicatePreflight, true, "Preflight must reject mutable duplicate bottle IDs");
     assert.equal(result.after.photoCount, result.before.photoCount + 1, "Only the explicitly staged valid getter photo may be added");
     assert.equal(result.after.totalBytes, result.before.totalBytes + 3, "Rejected batches must not add photo bytes");
     console.log("Malformed late-photo batch atomicity: passed");
