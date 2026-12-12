@@ -35,6 +35,19 @@ const assert = require('node:assert/strict');
 
   await page.getByRole('button',{name:'술 추가',exact:true}).click();
   await page.getByRole('button',{name:'사진으로 술 찾기 · 영문 라벨',exact:true}).click();
+  if(width===360) {
+   // Reproduce the reported Android shell with no Camera proxy: both buttons
+   // must offer the system picker instead of leaving the user stuck.
+   await page.evaluate(()=>{window.Capacitor={getPlatform:()=> 'android'};});
+   for(const buttonName of ['라벨 촬영','라벨 사진 선택']) {
+    const chooserPromise=page.waitForEvent('filechooser');
+    await page.getByRole('button',{name:buttonName,exact:true}).click();
+    const chooser=await chooserPromise;
+    assert(chooser.isMultiple()===false);
+    assert.equal(await page.locator('.form-error').count(),0);
+   }
+   await page.evaluate(()=>{delete window.Capacitor;});
+  }
   const label=page.getByRole('textbox',{name:'라벨 글자 확인·수정',exact:true});
   if(width===360) {
    const png=await page.evaluate(()=>{
