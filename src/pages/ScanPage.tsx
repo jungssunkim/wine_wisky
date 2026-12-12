@@ -29,7 +29,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
   useEffect(() => () => { generation.current++; task.current?.cancel(); }, []);
   function cancel() { generation.current++; task.current?.cancel(); task.current = undefined; setBusy(false); setMessage("인식을 취소했어요. 글자를 직접 입력할 수도 있어요."); }
   async function pickPhoto(source:"CAMERA"|"PHOTOS") {
-    if(!isNativeAndroid()||!hasNativeCameraBridge()){(source==="CAMERA"?camera:album).current?.click();return;}
+    // Use the Android system chooser directly from the button gesture. Debug APKs can\n    // expose a Camera proxy even when its native implementation is unavailable.\n    // A failed asynchronous native call cannot reliably reopen the chooser.\n    if(isNativeAndroid()||!hasNativeCameraBridge()){(source==="CAMERA"?camera:album).current?.click();return;}
     const token=++generation.current;
     setBusy(true);setError("");
     try {const file=await nativePhoto(source);if(token===generation.current&&file)await selectPhoto(file);}
