@@ -62,6 +62,33 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     } catch(e) { if (token === generation.current) setError(e instanceof Error ? e.message : "사진을 읽지 못했어요."); }
     finally { if (token === generation.current) setBusy(false); }
   }
+  async function rotatePhoto() {
+    if (!photo || busy) return;
+    const token = ++generation.current;
+    setBusy(true); setError("");
+    try {
+      const source = new Image();
+      source.src = photo;
+      await source.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = source.naturalHeight;
+      canvas.height = source.naturalWidth;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("사진을 회전할 수 없어요.");
+      ctx.translate(canvas.width, 0);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(source, 0, 0);
+      const rotated = canvas.toDataURL("image/jpeg", 0.78);
+      if (rotated.length > 360000) throw new Error("회전한 사진이 너무 커요. 더 작은 사진을 선택해 주세요.");
+      if (token !== generation.current) return;
+      setPhoto(rotated); setText(""); setQuery(""); setSearched(false);
+      setMessage("사진을 시계 방향으로 90도 회전했어요.");
+    } catch (e) {
+      if (token === generation.current) setError(e instanceof Error ? e.message : "사진을 회전하지 못했어요.");
+    } finally {
+      if (token === generation.current) setBusy(false);
+    }
+  }
   async function recognize() {
     if (!photo || busy) return;
     const token = ++generation.current;
@@ -96,7 +123,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
     </div>
-    {photo && <><img className="scan-photo" src={photo} alt="선택한 술 라벨" /><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); setText(""); setQuery(""); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
+    {photo && <><img className="scan-photo" src={photo} alt="선택한 술 라벨" /><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto()}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); setText(""); setQuery(""); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
     {photo && <p className="backup-help">라벨 읽기 없이 사진을 유지한 채 직접 등록할 수도 있어요.</p>}
     <label>라벨 언어<select aria-label="라벨 언어" disabled={busy} value={language} onChange={e=>setLanguage(e.target.value as OcrLanguage)}><option value="eng">영어</option><option value="kor">한국어 + 영어</option><option value="jpn">일본어 + 영어</option><option value="chi_sim">중국어 간체 + 영어</option></select></label>
