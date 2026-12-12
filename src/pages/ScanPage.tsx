@@ -78,8 +78,12 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
       ctx.translate(canvas.width, 0);
       ctx.rotate(Math.PI / 2);
       ctx.drawImage(source, 0, 0);
-      const rotated = canvas.toDataURL("image/jpeg", 0.78);
-      if (rotated.length > 360000) throw new Error("회전한 사진이 너무 커요. 더 작은 사진을 선택해 주세요.");
+      // Reuse the same adaptive compressor as camera/gallery imports. A busy
+      // label must not become impossible to save merely because it was rotated.
+      const rotatedBlob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
+      if (!rotatedBlob) throw new Error("회전한 사진을 저장할 수 없어요.");
+      const rotated = await prepareBottlePhoto(new File([rotatedBlob], "rotated-label.jpg", {type:"image/jpeg"}));
+      if (token !== generation.current) return;
       if (token !== generation.current) return;
       setPhoto(rotated); setText(""); setQuery(""); setSearched(false);
       setMessage("사진을 시계 방향으로 90도 회전했어요.");
