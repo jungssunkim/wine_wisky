@@ -4,7 +4,9 @@ const fs = require("node:fs");
 const source = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
 const editor = fs.readFileSync("src/components/BottleEditor.tsx", "utf8");
 // File inputs must open synchronously from the user tap in Android WebView.
-assert.match(editor, /function pickPhoto\(source:"CAMERA"\|"PHOTOS"\)\s*\{[\s\S]*?\(source==="CAMERA"\?cameraRef:albumRef\)\.current\?\.click\(\);/);
+assert.match(editor, /function pickPhoto\(source:"CAMERA"\|"PHOTOS"\)\s*\{/);
+assert.match(editor, /const input=\(source==="CAMERA"\?cameraRef:albumRef\)\.current;/);
+assert.match(editor, /input\.value="";\s*input\.click\(\);/, "Picker must reset the input and open synchronously to support repeated selection");
 assert.doesNotMatch(editor, /async function pickPhoto/);
 // Native retry is allowed only as a separate explicit action; the primary
 // Android file input must remain synchronous and usable without the plugin.
