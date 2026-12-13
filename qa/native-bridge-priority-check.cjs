@@ -65,6 +65,22 @@ const assert=require('node:assert/strict');
    }finally{window.fetch=originalFetch;}
   });
   assert.deepEqual(signature,{rejected:true,valid:true},'Android provider bytes must match their declared image format');
+  // Some Android gallery providers omit both photo.format and Content-Type.
+  // Accept a valid PNG signature, but never accept unknown bytes.
+  const missingMetadata=await page.evaluate(async()=>{
+   const previousFetch=window.fetch;
+   window.Capacitor={getPlatform:()=> 'android',nativePromise:async()=>({webPath:location.origin+'/gallery-image'})};
+   const {nativePhoto}=await import('/src/lib/nativeBridge.ts');
+   try{
+    window.fetch=async()=>new Response(new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]));
+    const accepted=await nativePhoto('PHOTOS');
+    window.fetch=async()=>new Response(new Uint8Array([1,2,3,4,5,6,7,8,9,10,11,12]));
+    let rejected=false;
+    try{await nativePhoto('PHOTOS');}catch(e){rejected=/형식/.test(String(e));}
+    return {accepted:accepted?.type==='image/png',rejected};
+   }finally{window.fetch=previousFetch;}
+  });
+  assert.deepEqual(missingMetadata,{accepted:true,rejected:true},'Gallery MIME fallback must validate file signatures');
   console.log('Native Android camera and gallery bridge priority PASS');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
