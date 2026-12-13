@@ -7,10 +7,15 @@ function nativePlugin<T>(name:"Camera"|"Filesystem"|"Share"):T|undefined {
  // Capacitor 7 does not populate Plugins until a JavaScript proxy is registered.
  // Keep pre-registered plugins usable in browser QA and older native shells.
  const existing=bridge?.Plugins?.[name];
+ // On Android, a callable JavaScript proxy may still be stale or unimplemented.
+ // Use the actual native bridge first rather than trusting the proxy's shape.
+ if(bridge?.getPlatform?.()==="android" && bridge.nativePromise){
+  const call=(method:string,args:Record<string,unknown>)=>bridge.nativePromise!(name,method,args);
+  if(name==="Camera")return {getPhoto:(args:Record<string,unknown>)=>call("getPhoto",args)} as T;
+  if(name==="Filesystem")return {writeFile:(args:Record<string,unknown>)=>call("writeFile",args)} as T;
+  return {share:(args:Record<string,unknown>)=>call("share",args)} as T;
+ }
  if(existing && (name==="Camera" ? typeof (existing as CameraPlugin).getPhoto==="function" : name==="Filesystem" ? typeof (existing as Plugin).writeFile==="function" : typeof (existing as Plugin).share==="function"))return existing as T;
- // Prefer the Android bridge when it is available. A stale or partial
- // registerPlugin shim can return a proxy without any callable methods,
- // making camera/gallery appear installed while every tap fails.
  if(bridge?.nativePromise){
   const call=(method:string,args:Record<string,unknown>)=>bridge.nativePromise!(name,method,args);
   if(name==="Camera")return {getPhoto:(args:Record<string,unknown>)=>call("getPhoto",args)} as T;
