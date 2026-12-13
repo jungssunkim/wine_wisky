@@ -34,6 +34,29 @@ const assert=require('node:assert/strict');
   await input.setInputFiles({name:'another-replacement.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
   await page.getByRole('button',{name:'이전 사진으로 되돌리기'}).click();
   assert.equal(await page.locator('.editor-preview img').first().getAttribute('src'),newPhoto);
-  console.log('Bottle photo removal undo PASS');
+  // Slow Android gallery decode must be cancellable without changing the saved draft.
+  // Hold blob image decoding long enough to exercise the visible cancel action.
+  await page.evaluate(() => {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    if (!descriptor?.set || !descriptor.get) throw Error('Image src descriptor unavailable');
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+      configurable: true,
+      get: descriptor.get,
+      set(value) {
+        if (typeof value === 'string' && value.startsWith('blob:')) {
+          setTimeout(() => descriptor.set.call(this, value), 900);
+        } else descriptor.set.call(this, value);
+      }
+    });
+  });
+  const photoBeforeCancel=await page.locator('.editor-preview img').first().getAttribute('src');
+  await input.setInputFiles({name:'slow-gallery.png',mimeType:'image/png',buffer:Buffer.from(png2,'base64')});
+  await page.getByRole('button',{name:'사진 처리 취소',exact:true}).click();
+  await page.getByText('사진 처리를 취소했어요. 기존 사진은 그대로 유지됩니다.').waitFor();
+  await page.waitForTimeout(1100);
+  assert.equal(await page.locator('.editor-preview img').first().getAttribute('src'),photoBeforeCancel,
+    'A cancelled gallery decode must not replace the existing photo');
+  assert.equal(await page.getByRole('button',{name:'사진 처리 취소',exact:true}).count(),0);
+    console.log('Bottle photo removal undo PASS');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
