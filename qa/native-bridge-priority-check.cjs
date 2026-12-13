@@ -20,9 +20,9 @@ const assert=require('node:assert/strict');
    const {nativePhoto}=await import('/src/lib/nativeBridge.ts');
    const camera=await nativePhoto('CAMERA');
    const gallery=await nativePhoto('PHOTOS');
-   return {camera,gallery,calls};
+   return {camera:camera??null,gallery:gallery??null,calls};
   });
-  assert.deepEqual(result,{calls:[
+  assert.deepEqual(result,{camera:null,gallery:null,calls:[
    {name:'Camera',method:'getPhoto',source:'CAMERA'},
    {name:'Camera',method:'getPhoto',source:'PHOTOS'}
   ]},'Real nativePromise must be used instead of incomplete registerPlugin shim');
