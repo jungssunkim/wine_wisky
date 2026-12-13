@@ -7,7 +7,7 @@ function nativePlugin<T>(name:"Camera"|"Filesystem"|"Share"):T|undefined {
  // Capacitor 7 does not populate Plugins until a JavaScript proxy is registered.
  // Keep pre-registered plugins usable in browser QA and older native shells.
  const existing=bridge?.Plugins?.[name];
- if(existing)return existing as T;
+ if(existing && (name==="Camera" ? typeof (existing as CameraPlugin).getPhoto==="function" : name==="Filesystem" ? typeof (existing as Plugin).writeFile==="function" : typeof (existing as Plugin).share==="function"))return existing as T;
  // Prefer the Android bridge when it is available. A stale or partial
  // registerPlugin shim can return a proxy without any callable methods,
  // making camera/gallery appear installed while every tap fails.
