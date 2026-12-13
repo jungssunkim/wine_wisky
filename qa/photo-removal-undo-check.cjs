@@ -5,10 +5,11 @@ const assert=require('node:assert/strict');
  try {
   const page=await browser.newPage();
   await page.goto('http://127.0.0.1:5173');
-  const editor=await page.locator('button').filter({hasText:/내 술 직접 등록|직접 등록/}).first();
-  await editor.click();
+  await page.getByRole('button',{name:'술 추가',exact:true}).click();
+  await page.getByRole('button',{name:'내 술 직접 등록 · 사진 첨부',exact:true}).click();
   const input=page.locator('input[aria-label="술병 사진 파일"]');
-  await input.setInputFiles({name:'photo.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64')});
+  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=80;c.height=100;c.getContext('2d').fillRect(0,0,80,100);return c.toDataURL('image/png').split(',')[1]});
+  await input.setInputFiles({name:'photo.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
   await page.getByRole('button',{name:'사진 제거',exact:true}).waitFor();
   await page.getByRole('button',{name:'사진 제거',exact:true}).click();
   await page.getByRole('button',{name:'사진 제거 취소'}).click();
