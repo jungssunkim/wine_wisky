@@ -1,0 +1,14 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const source = fs.readFileSync('src/components/BottleEditor.tsx','utf8');
+assert.match(source,/const savingRef = useRef\(false\)/,'Use a synchronous ref guard against double clicks before React rerenders');
+assert.match(source,/if \(busy \|\| savingRef\.current \|\| saveDisabled \|\| cutout\) return;/,'Block repeat submissions while a write is pending');
+const start = source.indexOf('savingRef.current = true;');
+const end = source.indexOf('  }}> ',start);
+const save = source.slice(start, end < 0 ? start + 1000 : end);
+assert.match(save,/savingRef\.current = true;[\s\S]*await onSave\(/,'Lock before asynchronous storage write');
+assert.match(save,/finally\s*\{\s*savingRef\.current = false;\s*setSaving\(false\);/,'Unlock after both success and failure');
+assert.match(source,/disabled=\{busy \|\| saving \|\| saveDisabled \|\| !!cutout\}/,'Disable submit while saving');
+assert.match(source,/saving \? "저장 중…"/,'Show visible progress');
+assert.match(source,/disabled=\{saving\} onClick=\{\(\)=>leave\(onCancel\)\}/,'Prevent navigation during pending write');
+console.log('Bottle save concurrency guard PASS');
