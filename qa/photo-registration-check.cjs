@@ -133,6 +133,17 @@ const assert = require('node:assert/strict');
    const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=96;const x=c.getContext('2d');x.fillStyle='#ac7348';x.fillRect(0,0,64,96);return c.toDataURL('image/png').split(',')[1]});
    await chooser.setFiles({name:'bottle.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
    await page.locator('.editor-preview img').waitFor();
+   // Manual registration must allow correcting camera orientation and undoing
+   // the rotation without losing the selected photo.
+   const originalDimensions=await page.locator('.editor-preview img').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});
+   await page.getByRole('button',{name:'술병 사진 오른쪽 90도 회전'}).click();
+   await page.waitForFunction(dim=>{const img=document.querySelector('.editor-preview img');return img?.complete&&img.naturalWidth===dim[1]&&img.naturalHeight===dim[0]},originalDimensions);
+   await page.getByRole('button',{name:'이전 사진으로 되돌리기'}).click();
+   const restoredDimensions=await page.locator('.editor-preview img').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});
+   assert.deepEqual(restoredDimensions,originalDimensions,'Undo must restore original orientation');
+   await page.getByRole('button',{name:'술병 사진 왼쪽 90도 회전'}).click();
+   await page.waitForFunction(dim=>{const img=document.querySelector('.editor-preview img');return img?.complete&&img.naturalWidth===dim[1]&&img.naturalHeight===dim[0]},originalDimensions);
+   assert.equal(await page.locator('.form-error').count(),0);
    await page.getByRole('textbox',{name:'제품명 *',exact:true}).fill('수동 사진 테스트 병');
    await page.getByRole('spinbutton',{name:'도수 (%) *',exact:true}).fill('40');
    await page.getByRole('spinbutton',{name:'용량 (ml) *',exact:true}).fill('700');
