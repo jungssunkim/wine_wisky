@@ -85,7 +85,12 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     // loses the user gesture and some devices silently refuse the fallback.
     // The native bridge remains available for separate capture integrations.
     setError("");
-    (source==="CAMERA"?cameraRef:albumRef).current?.click();
+    const input=(source==="CAMERA"?cameraRef:albumRef).current;
+    if(!input){setError("사진 선택기를 열지 못했어요. 다시 시도해 주세요.");return;}
+    // Reset before opening: selecting the same photo after cancelling or
+    // a failed decode must still emit change in Android's document picker.
+    input.value="";
+    input.click();
   }
   async function selectPhoto(file?: File) {
     if (!file) return;
@@ -189,9 +194,14 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     <div className="editor-preview"><BottleFigure bottle={draft} empty={draft.status === "finished"} /></div>
     <div className="photo-actions">
       <input hidden ref={cameraRef} type="file" aria-label="술병 사진 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
-      <input hidden ref={albumRef} type="file" aria-label="술병 사진 파일" accept="image/jpeg,image/png,image/webp" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+      <input hidden ref={albumRef} type="file" aria-label="술병 사진 파일" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
       <button type="button" className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}>사진 촬영</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}>사진 선택</button>
+      <div className="photo-drop-target" role="group" aria-label="술병 사진 붙여넣기 또는 끌어놓기"
+        onDragOver={e=>{if(!busy){e.preventDefault();e.dataTransfer.dropEffect="copy";}}}
+        onDrop={e=>{if(busy)return;e.preventDefault();const file=Array.from(e.dataTransfer.files).find(f=>f.type.startsWith("image/")||/\\.(jpe?g|png|webp)$/i.test(f.name));if(file)void selectPhoto(file);else setError("JPG, PNG, WebP 사진을 끌어놓아 주세요.");}}
+        onPaste={e=>{if(busy)return;const file=Array.from(e.clipboardData.files).find(f=>f.type.startsWith("image/"));if(file){e.preventDefault();void selectPhoto(file);}}}
+        tabIndex={0}>PC에서는 사진을 끌어놓거나, 이 영역을 선택한 뒤 Ctrl+V로 붙여넣을 수 있어요.</div>
       {isNativeAndroid() && <>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("CAMERA")}>안드로이드 술병 촬영 재시도</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("PHOTOS")}>안드로이드 술병 앨범 재시도</button>
