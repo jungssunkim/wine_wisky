@@ -29,7 +29,14 @@ jobs:
         run: npm run build
 
       - name: Install test browser
-        run: npx playwright install --with-deps chromium
+        # Transient CDN/apt failures must not skip the entire regression suite.
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then exit 0; fi
+            echo "Playwright install failed (attempt $attempt/3)"
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
+          done
+          exit 1
 
       - name: Check mobile flows and local persistence
         run: |
