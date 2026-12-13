@@ -46,6 +46,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   const [cutout,setCutout]=useState<string>();
   const [tolerance,setTolerance]=useState(45);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState("");
   const cameraRef = useRef<HTMLInputElement>(null);
   const albumRef = useRef<HTMLInputElement>(null);
@@ -153,7 +155,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   async function previewCutout(){const source=originalPhoto??photo;if(!source||busy)return;const token=++request.current;setBusy(true);setError("");setCutout(undefined);try{const result=await createCutout(source,tolerance);if(token===request.current)setCutout(result);}catch(e){if(token===request.current)setError(e instanceof Error?e.message:"배경 제거에 실패했어요.");}finally{if(token===request.current)setBusy(false);}}
   return <form className="confirm-form bottle-editor" onSubmit={async e => {
     e.preventDefault();
-    if (busy || saveDisabled || cutout) return;
+    if (busy || savingRef.current || saveDisabled || cutout) return;
     setError("");
     if (!name.trim()) { setError("제품명을 입력해 주세요."); return; }
     if ((!wish && !abv.trim()) || !Number.isFinite(draft.abv) || draft.abv < 0 || draft.abv > 100 ||
@@ -172,11 +174,16 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     const normalized: Bottle = {...draft,status:wish?"wishlist":finished?"finished":"owned",quantity:wish?0:finished?0:Number(quantity),remainingMl:wish?undefined:finished?0:draft.remainingMl,finishedAt:!wish&&finished?(preset?.finishedAt ?? new Date().toLocaleDateString("sv-SE").replace(/-/g,".")):undefined};
     // Storage can reject (quota, IndexedDB transaction abort, or private mode).
     // Keep the editor and selected photo intact so the user can retry.
+    savingRef.current = true;
+    setSaving(true);
     try {
       const saved = await onSave({ ...normalized, id: initial?.id ?? crypto.randomUUID(), shortName: preset?.name === draft.name && preset.shortName.trim() ? preset.shortName : draft.name });
       if (!saved) setError("저장하지 못했어요. 입력 내용은 유지됩니다. 사진을 빼거나 브라우저 저장 설정을 확인한 뒤 다시 시도해 주세요.");
     } catch {
       setError("저장 중 오류가 발생했어요. 입력 내용과 사진은 유지됩니다. 저장 공간을 확인한 뒤 다시 시도해 주세요.");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   }}>
     <div className="editor-preview"><BottleFigure bottle={draft} empty={draft.status === "finished"} /></div>
@@ -226,7 +233,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     {category === "makgeolli" && <label>살균 여부<select value={pasteurization ?? ""} onChange={e => setPasteurization(e.target.value === "pasteurized" ? "pasteurized" : e.target.value === "unpasteurized" ? "unpasteurized" : undefined)}><option value="">미입력</option><option value="unpasteurized">생막걸리 (비살균)</option><option value="pasteurized">살균</option></select></label>}
     <label>술 설명<textarea rows={3} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} placeholder="라벨에 적힌 특징이나 기억할 정보를 남겨보세요." /></label>
     <label>페어링 음식<textarea rows={2} maxLength={1200} value={pairings} onChange={e => setPairings(e.target.value)} placeholder="치즈, 스테이크처럼 쉼표로 구분해 주세요." /></label>
-    <button className="camera-button" type="submit" disabled={busy || saveDisabled || !!cutout}>{initial ? "변경사항 저장" : "내 술장에 저장"}</button>
-    <button className="secondary-button" type="button" onClick={()=>leave(onCancel)}>취소</button>
+    <button className="camera-button" type="submit" disabled={busy || saving || saveDisabled || !!cutout}>{saving ? "저장 중…" : initial ? "변경사항 저장" : "내 술장에 저장"}</button>
+    <button className="secondary-button" type="button" disabled={saving} onClick={()=>leave(onCancel)}>취소</button>
   </form>;
 }
