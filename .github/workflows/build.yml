@@ -47,6 +47,7 @@ jobs:
           npm run test:backup
           node qa/photo-registration-check.cjs
           node qa/editor-save-rejection-check.cjs
+          node qa/editor-save-concurrency-check.cjs
           node qa/photo-removal-undo-check.cjs
           node qa/android-back-check.cjs
           npm run test:ocr
