@@ -8,15 +8,16 @@ function nativePlugin<T>(name:"Camera"|"Filesystem"|"Share"):T|undefined {
  // Keep pre-registered plugins usable in browser QA and older native shells.
  const existing=bridge?.Plugins?.[name];
  if(existing)return existing as T;
- if(bridge?.registerPlugin)return bridge.registerPlugin<T>(name);
- // Android injects nativePromise even when the JS @capacitor/core proxy was
- // not bundled. The web-only Vite build must not require native packages.
+ // Prefer the Android bridge when it is available. A stale or partial
+ // registerPlugin shim can return a proxy without any callable methods,
+ // making camera/gallery appear installed while every tap fails.
  if(bridge?.nativePromise){
   const call=(method:string,args:Record<string,unknown>)=>bridge.nativePromise!(name,method,args);
   if(name==="Camera")return {getPhoto:(args:Record<string,unknown>)=>call("getPhoto",args)} as T;
   if(name==="Filesystem")return {writeFile:(args:Record<string,unknown>)=>call("writeFile",args)} as T;
   return {share:(args:Record<string,unknown>)=>call("share",args)} as T;
  }
+ if(bridge?.registerPlugin)return bridge.registerPlugin<T>(name);
  return undefined;
 }
 function cap():Native|undefined {return (window as unknown as {Capacitor?:Native}).Capacitor;}
