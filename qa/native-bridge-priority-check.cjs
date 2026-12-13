@@ -9,6 +9,7 @@ const assert=require('node:assert/strict');
    const calls=[];
    window.Capacitor={
     getPlatform:()=> 'android',
+    Plugins:{Camera:{},Filesystem:{},Share:{}},
     // Broken plugin shim from an older Android shell: it exposes no getPhoto.
     registerPlugin:()=>({}),
     nativePromise:async(name,method,args)=>{
