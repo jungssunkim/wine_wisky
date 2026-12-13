@@ -41,6 +41,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   const [pairings, setPairings] = useState(preset?.pairings.join(", ") ?? "");
   const [photo, setPhoto] = useState(preset?.bottleImageUrl);
   const [originalPhoto,setOriginalPhoto]=useState(preset?.originalBottleImageUrl);
+  const [removedPhoto,setRemovedPhoto]=useState<{photo?:string;original?:string}>();
   const [cutout,setCutout]=useState<string>();
   const [tolerance,setTolerance]=useState(45);
   const [busy, setBusy] = useState(false);
@@ -89,7 +90,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     setBusy(true); setError("");
     try {
       const result = await prepareBottlePhoto(file);
-      if (request.current === token) {setPhoto(result);setOriginalPhoto(undefined);setCutout(undefined);}
+      if (request.current === token) {setPhoto(result);setOriginalPhoto(undefined);setRemovedPhoto(undefined);setCutout(undefined);}
     } catch (e) {
       if (request.current === token) setError(e instanceof Error ? e.message : "사진을 처리하지 못했어요.");
     } finally {
@@ -146,7 +147,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("CAMERA")}>안드로이드 술병 촬영 재시도</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("PHOTOS")}>안드로이드 술병 앨범 재시도</button>
       </>}
-      {photo && <button type="button" className="text-button" disabled={busy} onClick={() => { setPhoto(undefined);setOriginalPhoto(undefined);setCutout(undefined); setError(""); }}>사진 제거</button>}
+      {photo && <button type="button" className="text-button" disabled={busy} onClick={() => { setRemovedPhoto({photo,original:originalPhoto});setPhoto(undefined);setOriginalPhoto(undefined);setCutout(undefined); setError(""); }}>사진 제거</button>}
+      {!photo && removedPhoto?.photo && <button type="button" className="secondary-button" disabled={busy} onClick={() => {setPhoto(removedPhoto.photo);setOriginalPhoto(removedPhoto.original);setRemovedPhoto(undefined);setError("");}}>사진 제거 취소</button>}
     </div>
     {photo&&<section className="detail-section"><h2>사진 배경 제거 (실험 기능)</h2><p className="intro-copy">단색 배경에서 효과적이에요. 투명한 술병이나 복잡한 배경은 잘못 지워질 수 있습니다. 결과 확인 후 적용하세요.</p><label>제거 강도 {tolerance}<input type="range" min="10" max="100" step="5" value={tolerance} disabled={busy} onChange={e=>{setTolerance(Number(e.target.value));setCutout(undefined);}}/></label><button type="button" className="secondary-button" disabled={busy} onClick={()=>void previewCutout()}>배경 제거 미리보기</button>{cutout&&<div className="cutout-comparison"><div><p>원본</p><img src={originalPhoto??photo} alt="배경 제거 전"/></div><div><p>제거 결과</p><img src={cutout} alt="배경 제거 후"/></div><button type="button" className="camera-button" onClick={()=>{setOriginalPhoto(originalPhoto??photo);setPhoto(cutout);setCutout(undefined);}}>제거 결과 적용</button><button type="button" className="secondary-button" onClick={()=>setCutout(undefined)}>미리보기 취소</button></div>}{originalPhoto&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>{setPhoto(originalPhoto);setOriginalPhoto(undefined);setCutout(undefined);}}>원본 사진 복원</button>}</section>}
     <p className="intro-copy" role="status">{busy ? "사진 크기를 줄이고 있어요…" : "사진은 이 브라우저에만 저장돼요. 라벨 읽기는 등록 메뉴의 사진으로 술 찾기를 이용해 주세요. JPG·PNG·WebP, 최대 10MB."}</p>
