@@ -22,6 +22,18 @@ const assert=require('node:assert/strict');
   await page.getByRole('button',{name:'사진 제거 취소'}).click();
   assert.equal(await page.getByRole('button',{name:'사진 제거',exact:true}).count(),1);
   assert.equal(await page.getByRole('button',{name:'사진 제거 취소'}).count(),0);
+  // Removing an image starts a new selection, not a replacement of an older image.
+  await page.getByRole('button',{name:'사진 제거',exact:true}).click();
+  await input.setInputFiles({name:'new-after-remove.png',mimeType:'image/png',buffer:Buffer.from(png2,'base64')});
+  await page.getByRole('button',{name:'사진 제거',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'이전 사진으로 되돌리기'}).count(),0,
+    'A newly selected photo after removal must not offer a stale replacement undo');
+  assert.equal(await page.getByRole('button',{name:'사진 제거 취소'}).count(),0);
+  const newPhoto=await page.locator('.editor-preview img').first().getAttribute('src');
+  assert.notEqual(newPhoto,firstPhoto);
+  await input.setInputFiles({name:'another-replacement.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await page.getByRole('button',{name:'이전 사진으로 되돌리기'}).click();
+  assert.equal(await page.locator('.editor-preview img').first().getAttribute('src'),newPhoto);
   console.log('Bottle photo removal undo PASS');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
