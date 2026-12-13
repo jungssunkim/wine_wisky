@@ -1,0 +1,12 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const source = fs.readFileSync('src/components/BottleEditor.tsx','utf8');
+const start = source.indexOf('const saved = await onSave(');
+assert(start >= 0, 'Editor must await the save result');
+const section = source.slice(start - 150, start + 750);
+assert.match(section, /try\s*\{/,'Save must be inside a try block');
+assert.match(section, /if \(!saved\) setError\(/,'A false save result must be visible');
+assert.match(section, /catch\s*\{/,'Rejected IndexedDB/storage saves must be handled');
+assert.match(section, /입력 내용과 사진은 유지됩니다/,'Rejected saves must explain photo and draft preservation');
+assert(!/setPhoto\(|setOriginalPhoto\(|onCancel\(/.test(section),'Failed save must not discard the photo or exit editor');
+console.log('Rejected bottle save preserves the draft and reports an actionable error PASS');
