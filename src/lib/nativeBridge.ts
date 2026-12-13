@@ -120,6 +120,13 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
   throw new Error("사진 데이터 스트림을 읽을 수 없어요. 다른 사진으로 시도해 주세요.");
  }
  if(!blob.size||blob.size>limit)throw new Error("10MB 이하의 사진을 선택해 주세요.");
+ // Some Android content providers return HTML or damaged bytes with an image MIME.
+ // Check the actual file signature before the photo reaches the bottle editor.
+ const header=new Uint8Array(await blob.slice(0,12).arrayBuffer());
+ const jpeg=header.length>=3&&header[0]===0xff&&header[1]===0xd8&&header[2]===0xff;
+ const png=header.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>header[i]===v);
+ const webp=header.length>=12&&String.fromCharCode(...header.slice(0,4))==="RIFF"&&String.fromCharCode(...header.slice(8,12))==="WEBP";
+
  // A truncated camera response must never be accepted as a complete photo.
  if(reportedSize!==undefined&&blob.size!==reportedSize)throw new Error("사진 데이터가 일부만 전송되었습니다.");
  const format=photo.format?.toLowerCase();
@@ -127,6 +134,7 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  if(!mime||!["image/jpeg","image/png","image/webp"].includes(mime))throw new Error("사진 파일 형식을 확인하지 못했어요.");
  // Never label a response as a different image format than the bytes served.
  if(responseType&&responseType!==mime)throw new Error("사진 파일 형식이 일치하지 않습니다.");
+ if(!(mime==="image/jpeg"?jpeg:mime==="image/png"?png:webp))throw new Error("사진 데이터가 손상되었거나 파일 형식이 일치하지 않습니다.");
  return new File([blob],"bottle."+ (mime==="image/jpeg"?"jpg":mime.split("/")[1]),{type:mime});
  }catch(e){if(e instanceof Error&&/cancel|cancelled|canceled/i.test(e.message))return undefined;throw e;}
 }
