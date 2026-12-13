@@ -130,7 +130,10 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  // A truncated camera response must never be accepted as a complete photo.
  if(reportedSize!==undefined&&blob.size!==reportedSize)throw new Error("사진 데이터가 일부만 전송되었습니다.");
  const format=photo.format?.toLowerCase();
- const mime=format==="png"?"image/png":format==="webp"?"image/webp":format==="jpeg"||format==="jpg"?"image/jpeg":responseType;
+ // Some Android gallery providers omit both the format and Content-Type. Infer
+ // the image type from validated magic bytes so those photos remain importable.
+ const signatureMime=jpeg?"image/jpeg":png?"image/png":webp?"image/webp":undefined;
+ const mime=format==="png"?"image/png":format==="webp"?"image/webp":format==="jpeg"||format==="jpg"?"image/jpeg":responseType??signatureMime;
  if(!mime||!["image/jpeg","image/png","image/webp"].includes(mime))throw new Error("사진 파일 형식을 확인하지 못했어요.");
  // Never label a response as a different image format than the bytes served.
  if(responseType&&responseType!==mime)throw new Error("사진 파일 형식이 일치하지 않습니다.");
