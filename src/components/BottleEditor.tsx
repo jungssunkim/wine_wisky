@@ -134,8 +134,13 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     if (!wish && initial?.status==="wishlist" && (!abv.trim() || !volume.trim() || Number(quantity)<1)) {setError("구매 완료 시 실제 도수·용량·보유 수량을 확인해 주세요.");return;}
     const finished = Number(quantity)===0 || (Number(quantity)===1 && draft.remainingMl===0);
     const normalized: Bottle = {...draft,status:wish?"wishlist":finished?"finished":"owned",quantity:wish?0:finished?0:Number(quantity),remainingMl:wish?undefined:finished?0:draft.remainingMl,finishedAt:!wish&&finished?(preset?.finishedAt ?? new Date().toLocaleDateString("sv-SE").replace(/-/g,".")):undefined};
-    if (!await onSave({ ...normalized, id: initial?.id ?? crypto.randomUUID(), shortName: preset?.name === draft.name && preset.shortName.trim() ? preset.shortName : draft.name })) {
-      setError("저장하지 못했어요. 입력 내용은 유지됩니다. 사진을 빼거나 브라우저 저장 설정을 확인한 뒤 다시 시도해 주세요.");
+    // Storage can reject (quota, IndexedDB transaction abort, or private mode).
+    // Keep the editor and selected photo intact so the user can retry.
+    try {
+      const saved = await onSave({ ...normalized, id: initial?.id ?? crypto.randomUUID(), shortName: preset?.name === draft.name && preset.shortName.trim() ? preset.shortName : draft.name });
+      if (!saved) setError("저장하지 못했어요. 입력 내용은 유지됩니다. 사진을 빼거나 브라우저 저장 설정을 확인한 뒤 다시 시도해 주세요.");
+    } catch {
+      setError("저장 중 오류가 발생했어요. 입력 내용과 사진은 유지됩니다. 저장 공간을 확인한 뒤 다시 시도해 주세요.");
     }
   }}>
     <div className="editor-preview"><BottleFigure bottle={draft} empty={draft.status === "finished"} /></div>
