@@ -121,7 +121,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     setError("");
     if (!name.trim()) { setError("제품명을 입력해 주세요."); return; }
     if ((!wish && !abv.trim()) || !Number.isFinite(draft.abv) || draft.abv < 0 || draft.abv > 100 ||
-        (!wish && !volume.trim()) || !Number.isInteger(draft.volumeMl) || draft.volumeMl < 1 || draft.volumeMl > 100000 ||
+        (!wish && !volume.trim()) || (volume.trim() !== "" && (!Number.isInteger(draft.volumeMl) || draft.volumeMl < 1 || draft.volumeMl > 100000)) ||
         !Number.isInteger(draft.price) || draft.price < 0 || draft.price > 1000000000) {
       setError("도수·용량·가격을 확인해 주세요."); return;
     }
