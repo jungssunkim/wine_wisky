@@ -6,7 +6,15 @@ const editor = fs.readFileSync("src/components/BottleEditor.tsx", "utf8");
 // File inputs must open synchronously from the user tap in Android WebView.
 assert.match(editor, /function pickPhoto\(source:"CAMERA"\|"PHOTOS"\)\s*\{[\s\S]*?\(source==="CAMERA"\?cameraRef:albumRef\)\.current\?\.click\(\);/);
 assert.doesNotMatch(editor, /async function pickPhoto/);
-assert.doesNotMatch(editor, /await nativePhoto\(source\)/);
+// Native retry is allowed only as a separate explicit action; the primary
+// Android file input must remain synchronous and usable without the plugin.
+const picker = editor.slice(editor.indexOf('function pickPhoto('), editor.indexOf('async function selectPhoto('));
+assert.doesNotMatch(picker, /nativePhoto\(/);
+assert.match(editor, /async function retryNativePhoto\(source:"CAMERA"\|"PHOTOS"\)/);
+assert.match(editor, /const file=await nativePhoto\(source\)/);
+assert.match(editor, /if\(!file\)return; \/\/ Android picker cancelled/);
+assert.match(editor, /위 사진 촬영 또는 사진 선택 버튼으로 계속할 수 있어요/);
+assert.match(editor, /위 사진 선택 버튼으로 계속할 수 있어요/);
 assert.match(editor, /capture="environment"/);
 assert.match(editor, /async function selectPhoto\(file\?: File\)/);
 assert.match(source, /const chunks:ArrayBuffer\[\]=\[\]/);
