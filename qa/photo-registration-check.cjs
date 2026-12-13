@@ -112,6 +112,38 @@ const assert = require('node:assert/strict');
    assert.deepEqual(errors,[]);
    await page.close();
   }
+  // The ordinary manual editor must offer the same reliable fallback as OCR.
+  // Reproduce a missing native Camera plugin, then register with the system picker.
+  {
+   const page=await browser.newPage({viewport:{width:412,height:844}});
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.addInitScript(()=>{window.Capacitor={getPlatform:()=> 'android',registerPlugin:()=>({getPhoto:async()=>{throw Error('Plugin not implemented')}})};});
+   await page.goto('http://127.0.0.1:5173');
+   await page.getByRole('button',{name:'술 추가',exact:true}).click();
+   await page.getByRole('button',{name:'직접 등록',exact:true}).click();
+   await page.getByRole('button',{name:'안드로이드 술병 촬영 재시도'}).click();
+   await page.getByText('안드로이드 촬영을 열지 못했어요. 위 사진 촬영 또는 사진 선택 버튼으로 계속할 수 있어요.').waitFor();
+   await page.getByRole('button',{name:'안드로이드 술병 앨범 재시도'}).click();
+   await page.getByText('안드로이드 앨범을 열지 못했어요. 위 사진 선택 버튼으로 계속할 수 있어요.').waitFor();
+   const chooserPromise=page.waitForEvent('filechooser');
+   await page.getByRole('button',{name:'사진 선택',exact:true}).click();
+   const chooser=await chooserPromise;
+   assert.equal(await chooser.element().getAttribute('aria-label'),'술병 사진 파일');
+   const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=96;const x=c.getContext('2d');x.fillStyle='#ac7348';x.fillRect(0,0,64,96);return c.toDataURL('image/png').split(',')[1]});
+   await chooser.setFiles({name:'bottle.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+   await page.locator('.editor-preview img').waitFor();
+   await page.getByRole('textbox',{name:'제품명 *',exact:true}).fill('수동 사진 테스트 병');
+   await page.getByRole('spinbutton',{name:'도수 (%) *',exact:true}).fill('40');
+   await page.getByRole('spinbutton',{name:'용량 (ml) *',exact:true}).fill('700');
+   await page.getByRole('button',{name:'내 술장에 저장',exact:true}).click();
+   await page.getByRole('heading',{name:'나의 술장',exact:true}).waitFor();
+   await page.reload();
+   await page.getByRole('button',{name:'수동 사진 테스트 병',exact:true}).waitFor();
+   const saved=await page.evaluate(async()=>{const {readNativeSnapshot}=await import('/src/lib/nativeStore.ts');return (await readNativeSnapshot())?.bottles.find(b=>b.name==='수동 사진 테스트 병')});
+   assert(saved?.bottleImageUrl?.startsWith('data:image/jpeg;base64,'),'Manual editor photo persisted to Android native store');
+   assert.deepEqual(errors,[]);
+   await page.close();
+  }
   console.log('Android bridge simulation: camera/gallery chooser, invalid-image recovery, rotation, photo registration and IndexedDB reload PASS');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

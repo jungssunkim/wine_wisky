@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Bottle } from "../types";
 import { categories } from "../data/categories";
 import { prepareBottlePhoto } from "../lib/bottlePhoto";
+import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { BottleFigure } from "./BottleFigure";
 
 export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCancel }: {
@@ -95,6 +96,22 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       if (request.current === token) setBusy(false);
     }
   }
+  async function retryNativePhoto(source:"CAMERA"|"PHOTOS") {
+    if(busy)return;
+    const token=++request.current;
+    setBusy(true);setError("");
+    try {
+      const file=await nativePhoto(source);
+      if(request.current!==token)return;
+      if(!file)return; // Android picker cancelled: preserve the existing photo.
+      const result=await prepareBottlePhoto(file);
+      if(request.current===token){setPhoto(result);setOriginalPhoto(undefined);setCutout(undefined);}
+    } catch {
+      if(request.current===token)setError(source==="CAMERA"
+        ?"안드로이드 촬영을 열지 못했어요. 위 사진 촬영 또는 사진 선택 버튼으로 계속할 수 있어요."
+        :"안드로이드 앨범을 열지 못했어요. 위 사진 선택 버튼으로 계속할 수 있어요.");
+    } finally {if(request.current===token)setBusy(false);}
+  }
   async function previewCutout(){const source=originalPhoto??photo;if(!source||busy)return;const token=++request.current;setBusy(true);setError("");setCutout(undefined);try{const result=await createCutout(source,tolerance);if(token===request.current)setCutout(result);}catch(e){if(token===request.current)setError(e instanceof Error?e.message:"배경 제거에 실패했어요.");}finally{if(token===request.current)setBusy(false);}}
   return <form className="confirm-form bottle-editor" onSubmit={async e => {
     e.preventDefault();
@@ -125,6 +142,10 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       <input hidden ref={albumRef} type="file" aria-label="술병 사진 파일" accept="image/jpeg,image/png,image/webp" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
       <button type="button" className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}>사진 촬영</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}>사진 선택</button>
+      {isNativeAndroid() && <>
+        <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("CAMERA")}>안드로이드 술병 촬영 재시도</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("PHOTOS")}>안드로이드 술병 앨범 재시도</button>
+      </>}
       {photo && <button type="button" className="text-button" disabled={busy} onClick={() => { setPhoto(undefined);setOriginalPhoto(undefined);setCutout(undefined); setError(""); }}>사진 제거</button>}
     </div>
     {photo&&<section className="detail-section"><h2>사진 배경 제거 (실험 기능)</h2><p className="intro-copy">단색 배경에서 효과적이에요. 투명한 술병이나 복잡한 배경은 잘못 지워질 수 있습니다. 결과 확인 후 적용하세요.</p><label>제거 강도 {tolerance}<input type="range" min="10" max="100" step="5" value={tolerance} disabled={busy} onChange={e=>{setTolerance(Number(e.target.value));setCutout(undefined);}}/></label><button type="button" className="secondary-button" disabled={busy} onClick={()=>void previewCutout()}>배경 제거 미리보기</button>{cutout&&<div className="cutout-comparison"><div><p>원본</p><img src={originalPhoto??photo} alt="배경 제거 전"/></div><div><p>제거 결과</p><img src={cutout} alt="배경 제거 후"/></div><button type="button" className="camera-button" onClick={()=>{setOriginalPhoto(originalPhoto??photo);setPhoto(cutout);setCutout(undefined);}}>제거 결과 적용</button><button type="button" className="secondary-button" onClick={()=>setCutout(undefined)}>미리보기 취소</button></div>}{originalPhoto&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>{setPhoto(originalPhoto);setOriginalPhoto(undefined);setCutout(undefined);}}>원본 사진 복원</button>}</section>}
