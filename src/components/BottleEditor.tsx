@@ -172,7 +172,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       <label>숙성 연수 (년)<input type="number" min="0" max="200" step="1" value={ageYears} onChange={e => setAgeYears(e.target.value)} placeholder="미표기 시 비워 두세요" /></label>
       <label>빈티지 (연도)<input type="number" min="1000" max="9999" step="1" value={vintage} onChange={e => setVintage(e.target.value)} placeholder="예: 2020" /></label>
     </div>
-    {preset?.status==="wishlist" && <label>관리 상태<select value={wish?"wishlist":"owned"} onChange={e=>{setWish(e.target.value==="wishlist");setQuantity(e.target.value==="wishlist"?"0":"1");}}><option value="wishlist">구매 예정</option><option value="owned">구매 완료</option></select></label>}
+    {preset?.status==="wishlist" && <label>관리 상태<select value={wish?"wishlist":"owned"} onChange={e=>{const buying=e.target.value==="owned";setWish(!buying);setQuantity(buying?"1":"0");if(buying){setAbv("");setVolume("");setRemaining("");}}}><option value="wishlist">구매 예정</option><option value="owned">구매 완료</option></select></label>}
     <label>보유 수량 (병)<input type="number" min="0" max="999" step="1" required value={quantity} onChange={e=>setQuantity(e.target.value)} /></label>
     <label>개봉일<input type="date" value={openedAt} onChange={e => setOpenedAt(e.target.value)} /></label>
     <label>남은 용량 (ml)<input type="number" min="0" max={Number(volume) || undefined} step="1" value={remaining} onChange={e => setRemaining(e.target.value)} placeholder="개봉한 한 병의 잔량 · 미입력 가능" /></label>
