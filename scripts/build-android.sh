@@ -27,7 +27,20 @@ node scripts/prepare-android.cjs
 # transient failure, with increasing delays; fail immediately for real build errors.
 (cd android && chmod +x gradlew && for attempt in 1 2 3 4 5; do
   log_file="$(mktemp)"
-  if ./gradlew --no-daemon assembleDebug assembleRelease 2>&1 | tee "$log_file"; then
+  # Use a separate Maven Central mirror after the default host returns 429.
+  if [ "$attempt" -ge 2 ]; then
+    cat > /tmp/cabinet-maven-mirror.init.gradle <<'GRADLE'
+allprojects {
+  repositories {
+    maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+  }
+}
+GRADLE
+    gradle_args=(--init-script /tmp/cabinet-maven-mirror.init.gradle)
+  else
+    gradle_args=()
+  fi
+  if ./gradlew --no-daemon "${gradle_args[@]}" assembleDebug assembleRelease 2>&1 | tee "$log_file"; then
     rm -f "$log_file"
     exit 0
   fi
