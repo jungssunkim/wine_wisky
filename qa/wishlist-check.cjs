@@ -22,6 +22,13 @@ const assert = require('node:assert/strict');
     await page.getByLabel('관리 상태').selectOption('owned');
     assert.equal(await page.getByLabel('도수 (%) *').inputValue(),'');
     assert.equal(await page.getByLabel('용량 (ml) *').inputValue(),'');
+    // An unverified default from the wishlist must not become purchase metadata.
+    await page.getByLabel('도수 (%) *').fill('45');
+    await page.getByLabel('용량 (ml) *').fill('750');
+    await page.getByLabel('관리 상태').selectOption('wishlist');
+    await page.getByLabel('관리 상태').selectOption('owned');
+    assert.equal(await page.getByLabel('도수 (%) *').inputValue(),'');
+    assert.equal(await page.getByLabel('용량 (ml) *').inputValue(),'');
     // Native HTML required fields must prevent accidental conversion without verified values.
     await page.locator('form.bottle-editor button[type="submit"]').click();
     assert.equal((await read()).status,'wishlist');
