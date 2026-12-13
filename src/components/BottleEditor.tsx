@@ -114,6 +114,42 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
         :"안드로이드 앨범을 열지 못했어요. 위 사진 선택 버튼으로 계속할 수 있어요.");
     } finally {if(request.current===token)setBusy(false);}
   }
+  async function rotateBottlePhoto(direction: "clockwise" | "counterclockwise") {
+    if (!photo || busy) return;
+    const token = ++request.current;
+    setBusy(true); setError("");
+    try {
+      const image = new Image();
+      image.src = photo;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalHeight;
+      canvas.height = image.naturalWidth;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("사진을 회전할 수 없어요.");
+      if (direction === "clockwise") {
+        context.translate(canvas.width, 0);
+        context.rotate(Math.PI / 2);
+      } else {
+        context.translate(0, canvas.height);
+        context.rotate(-Math.PI / 2);
+      }
+      context.drawImage(image, 0, 0);
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
+      if (!blob) throw new Error("회전한 사진을 저장할 수 없어요.");
+      const rotated = await prepareBottlePhoto(new File([blob], "rotated-bottle.jpg", {type: "image/jpeg"}));
+      if (request.current !== token) return;
+      setReplacedPhoto({photo, original: originalPhoto});
+      setPhoto(rotated);
+      setOriginalPhoto(undefined);
+      setRemovedPhoto(undefined);
+      setCutout(undefined);
+    } catch (e) {
+      if (request.current === token) setError(e instanceof Error ? e.message : "사진을 회전하지 못했어요.");
+    } finally {
+      if (request.current === token) setBusy(false);
+    }
+  }
   async function previewCutout(){const source=originalPhoto??photo;if(!source||busy)return;const token=++request.current;setBusy(true);setError("");setCutout(undefined);try{const result=await createCutout(source,tolerance);if(token===request.current)setCutout(result);}catch(e){if(token===request.current)setError(e instanceof Error?e.message:"배경 제거에 실패했어요.");}finally{if(token===request.current)setBusy(false);}}
   return <form className="confirm-form bottle-editor" onSubmit={async e => {
     e.preventDefault();
@@ -153,6 +189,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("CAMERA")}>안드로이드 술병 촬영 재시도</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("PHOTOS")}>안드로이드 술병 앨범 재시도</button>
       </>}
+      {photo && <><button type="button" className="secondary-button" disabled={busy} onClick={() => void rotateBottlePhoto("counterclockwise")}>술병 사진 왼쪽 90도 회전</button><button type="button" className="secondary-button" disabled={busy} onClick={() => void rotateBottlePhoto("clockwise")}>술병 사진 오른쪽 90도 회전</button></>}
       {photo && replacedPhoto && <button type="button" className="secondary-button" disabled={busy} onClick={() => {setPhoto(replacedPhoto.photo);setOriginalPhoto(replacedPhoto.original);setReplacedPhoto(undefined);setRemovedPhoto(undefined);setCutout(undefined);setError("");}}>이전 사진으로 되돌리기</button>}
       {photo && <button type="button" className="text-button" disabled={busy} onClick={() => { setRemovedPhoto({photo,original:originalPhoto});setPhoto(undefined);setOriginalPhoto(undefined);setReplacedPhoto(undefined);setCutout(undefined); setError(""); }}>사진 제거</button>}
       {!photo && removedPhoto?.photo && <button type="button" className="secondary-button" disabled={busy} onClick={() => {setPhoto(removedPhoto.photo);setOriginalPhoto(removedPhoto.original);setRemovedPhoto(undefined);setError("");}}>사진 제거 취소</button>}
