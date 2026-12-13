@@ -1,0 +1,30 @@
+const {chromium}=require('@playwright/test');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage();
+  await page.goto('http://127.0.0.1:5173');
+  const result=await page.evaluate(async()=>{
+   const calls=[];
+   window.Capacitor={
+    getPlatform:()=> 'android',
+    // Broken plugin shim from an older Android shell: it exposes no getPhoto.
+    registerPlugin:()=>({}),
+    nativePromise:async(name,method,args)=>{
+     calls.push({name,method,source:args.source});
+     throw new Error('User cancelled camera');
+    }
+   };
+   const {nativePhoto}=await import('/src/lib/nativeBridge.ts');
+   const camera=await nativePhoto('CAMERA');
+   const gallery=await nativePhoto('PHOTOS');
+   return {camera,gallery,calls};
+  });
+  assert.deepEqual(result,{calls:[
+   {name:'Camera',method:'getPhoto',source:'CAMERA'},
+   {name:'Camera',method:'getPhoto',source:'PHOTOS'}
+  ]},'Real nativePromise must be used instead of incomplete registerPlugin shim');
+  console.log('Native Android camera and gallery bridge priority PASS');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1)});
