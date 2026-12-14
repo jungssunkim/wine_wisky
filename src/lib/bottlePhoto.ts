@@ -1,4 +1,7 @@
 // Decode and resize on-device. The original file and its metadata are never stored.
+// Modern Galaxy camera photos can exceed 10MB before compression; the editor
+// accepts up to 20MB of source bytes while keeping the stored JPEG under 360KB.
+export const MAX_SOURCE_PHOTO_BYTES = 20 * 1024 * 1024;
 export const MAX_PHOTO_LENGTH = 360000;
 export const isLocalPhoto = (value: unknown): value is string =>
   typeof value === "string" && value.length <= MAX_PHOTO_LENGTH &&
@@ -8,7 +11,7 @@ export const isLocalPhoto = (value: unknown): value is string =>
 // recognizable supported image signature when the declared MIME is absent
 // or generic; never trust an extension or an arbitrary binary payload.
 export async function supportedPhotoFile(file: File): Promise<boolean> {
-  if (!file.size || file.size > 10 * 1024 * 1024) return false;
+  if (!file.size || file.size > MAX_SOURCE_PHOTO_BYTES) return false;
   const type = file.type.toLowerCase();
   const supported = ["image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp"];
   if (type && type !== "application/octet-stream" && !supported.includes(type)) return false;
@@ -26,7 +29,7 @@ export async function supportedPhotoFile(file: File): Promise<boolean> {
 }
 
 export async function prepareBottlePhoto(file: File): Promise<string> {
-  if (!file.size || file.size > 10 * 1024 * 1024) throw new Error("10MB 이하의 사진을 선택해 주세요.");
+  if (!file.size || file.size > MAX_SOURCE_PHOTO_BYTES) throw new Error("20MB 이하의 사진을 선택해 주세요.");
   if (!await supportedPhotoFile(file)) {
     throw new Error("JPG, PNG, WebP 사진을 선택해 주세요. HEIC 사진은 JPG로 변환해 주세요.");
   }
