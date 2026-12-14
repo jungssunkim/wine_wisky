@@ -102,7 +102,10 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       const result = await prepareBottlePhoto(file);
       if (request.current === token) {setReplacedPhoto(photo ? {photo,original:originalPhoto} : undefined);setPhoto(result);setOriginalPhoto(undefined);setRemovedPhoto(undefined);setCutout(undefined);}
     } catch (e) {
-      if (request.current === token) setError(e instanceof Error ? e.message : "사진을 처리하지 못했어요.");
+      if (request.current === token) {
+        setFallbackSource("PHOTOS");
+        setError((e instanceof Error ? e.message : "사진을 처리하지 못했어요.") + " 다른 사진으로 다시 선택할 수 있어요.");
+      }
     } finally {
       if (request.current === token) setBusy(false);
     }
