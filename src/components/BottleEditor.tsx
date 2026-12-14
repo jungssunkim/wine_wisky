@@ -49,6 +49,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState("");
+  const [fallbackSource, setFallbackSource] = useState<"CAMERA"|"PHOTOS">();
   const cameraRef = useRef<HTMLInputElement>(null);
   const albumRef = useRef<HTMLInputElement>(null);
   const request = useRef(0);
@@ -85,6 +86,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     // loses the user gesture and some devices silently refuse the fallback.
     // The native bridge remains available for separate capture integrations.
     setError("");
+    setFallbackSource(undefined);
     const input=(source==="CAMERA"?cameraRef:albumRef).current;
     if(!input){setError("사진 선택기를 열지 못했어요. 다시 시도해 주세요.");return;}
     // Reset before opening: selecting the same photo after cancelling or
@@ -108,7 +110,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   async function retryNativePhoto(source:"CAMERA"|"PHOTOS") {
     if(busy)return;
     const token=++request.current;
-    setBusy(true);setError("");
+    setBusy(true);setError("");setFallbackSource(undefined);
     try {
       const file=await nativePhoto(source);
       if(request.current!==token)return;
@@ -116,9 +118,9 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       const result=await prepareBottlePhoto(file);
       if(request.current===token){setReplacedPhoto(photo ? {photo,original:originalPhoto} : undefined);setPhoto(result);setOriginalPhoto(undefined);setRemovedPhoto(undefined);setCutout(undefined);}
     } catch {
-      if(request.current===token)setError(source==="CAMERA"
+      if(request.current===token){setFallbackSource(source);setError(source==="CAMERA"
         ?"안드로이드 촬영을 열지 못했어요. 위 사진 촬영 또는 사진 선택 버튼으로 계속할 수 있어요."
-        :"안드로이드 앨범을 열지 못했어요. 위 사진 선택 버튼으로 계속할 수 있어요.");
+        :"안드로이드 앨범을 열지 못했어요. 위 사진 선택 버튼으로 계속할 수 있어요.");}
     } finally {if(request.current===token)setBusy(false);}
   }
   async function rotateBottlePhoto(direction: "clockwise" | "counterclockwise") {
@@ -215,6 +217,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     <p className="intro-copy" role="status">{busy ? "사진 크기를 줄이고 있어요…" : "사진은 이 브라우저에만 저장돼요. 라벨 읽기는 등록 메뉴의 사진으로 술 찾기를 이용해 주세요. JPG·PNG·WebP, 최대 10MB."}</p>
     {busy && <button type="button" className="secondary-button" onClick={() => {request.current++;setBusy(false);setError("사진 처리를 취소했어요. 기존 사진은 그대로 유지됩니다.");}}>사진 처리 취소</button>}
     {error && <p className="form-error" role="alert">{error}</p>}
+    {fallbackSource && !busy && <button type="button" className="secondary-button" onClick={() => pickPhoto(fallbackSource)}>기본 {fallbackSource==="CAMERA"?"사진 촬영":"사진 선택"}으로 계속</button>}
     <label>제품 바코드<input inputMode="numeric" maxLength={20} value={barcode} onChange={e=>setBarcode(e.target.value)} placeholder="EAN / UPC / GTIN · 선택 입력" /></label>
     <label>제품명 *<input required maxLength={100} value={name} onChange={e => setName(e.target.value)} placeholder="예: 발베니 더블우드 12" /></label>
     <label>술 종류<select value={category} onChange={e => setCategory(e.target.value as Bottle["category"])}>{categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
