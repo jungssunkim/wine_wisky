@@ -9,6 +9,11 @@ assert.match(editor, /setFallbackSource\(source\);\s*setError\(reason\+\(source=
 assert.match(editor, /fallbackSource && !busy && <button type="button"[^>]*onClick=\{\(\) => pickPhoto\(fallbackSource\)\}/);
 assert.match(editor, /setFallbackSource\(undefined\);\s*const input=/);
 
+// A failed photo decode must preserve the existing preview and offer a direct
+// user-gesture-driven system gallery retry (not a second native plugin call).
+assert.match(editor, /if \(request\.current === token\) \{\s*setFallbackSource\("PHOTOS"\);\s*setError\(\(e instanceof Error/);
+assert.match(editor, /다른 사진으로 다시 선택할 수 있어요/);
+assert.match(editor, /fallbackSource && !busy && <button type="button"[^>]*onClick=\{\(\) => pickPhoto\(fallbackSource\)\}/);
 // File inputs must open synchronously from the user tap in Android WebView.
 assert.match(editor, /function pickPhoto\(source:"CAMERA"\|"PHOTOS"\)\s*\{/);
 assert.match(editor, /const input=\(source==="CAMERA"\?cameraRef:albumRef\)\.current;/);
