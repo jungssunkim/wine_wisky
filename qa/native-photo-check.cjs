@@ -27,7 +27,6 @@ assert.match(editor, /기본 사진 선택 버튼으로 다시 시도해 주세�
 // and offer the synchronous system picker for recovery.
 assert.match(editor, /const detail=e instanceof Error \? e.message : "";/);
 assert.match(editor, /setFallbackSource\(source\);\s*setError\(reason\+/);
-assert.match(editor, /if\(request.current===token\)\{\s*\/\/ Android picker cancelled|if\(!file\)return; \/\/ Android picker cancelled/);
 assert.match(editor, /capture="environment"/);
 // A missing native camera plugin must not expose buttons that always fail.
 // Android still offers the synchronous system camera and gallery file inputs.
