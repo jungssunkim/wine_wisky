@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Bottle } from "../types";
 import { categories } from "../data/categories";
 import { prepareBottlePhoto } from "../lib/bottlePhoto";
-import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
+import { isNativeAndroid, hasNativeCameraBridge, nativePhoto } from "../lib/nativeBridge";
 import { BottleFigure } from "./BottleFigure";
 
 export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCancel }: {
@@ -202,7 +202,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
         onDrop={e=>{if(busy)return;e.preventDefault();const file=Array.from(e.dataTransfer.files).find(f=>f.type.startsWith("image/")||/\.(jpe?g|png|webp)$/i.test(f.name));if(file)void selectPhoto(file);else setError("JPG, PNG, WebP 사진을 끌어놓아 주세요.");}}
         onPaste={e=>{if(busy)return;const file=Array.from(e.clipboardData.files).find(f=>f.type.startsWith("image/"));if(file){e.preventDefault();void selectPhoto(file);}}}
         tabIndex={0}>PC에서는 사진을 끌어놓거나, 이 영역을 선택한 뒤 Ctrl+V로 붙여넣을 수 있어요.</div>
-      {isNativeAndroid() && <>
+      {isNativeAndroid() && hasNativeCameraBridge() && <>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("CAMERA")}>안드로이드 술병 촬영 재시도</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("PHOTOS")}>안드로이드 술병 앨범 재시도</button>
       </>}
