@@ -66,6 +66,7 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
    const jpegBytes = new Uint8Array([0xff,0xd8,0xff,0xd9]);
    const pngBytes = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]);
    const webpBytes = new Uint8Array([82,73,70,70,0,0,0,0,87,69,66,80]);
+   const heicBytes = new Uint8Array([0,0,0,24,102,116,121,112,104,101,105,99,0,0,0,0]);
    let payload = jpegBytes;
    let declared = null;
    let responseType = null;
@@ -118,9 +119,18 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     try { await nativePhoto("PHOTOS"); } catch (e) { remoteRejected = /경로/.test(String(e)); }
     const remoteNotFetched = fetchCount === beforeRemote;
     photoPath = "/mock-photo";
-    photoFormat = "heic";
+    photoFormat = "gif";
     let unsupportedRejected = false;
     try { await nativePhoto("PHOTOS"); } catch (e) { unsupportedRejected = /지원하지 않는 사진 형식/.test(String(e)); }
+    photoFormat = "heic"; payload = heicBytes; responseType = "image/heic";
+    const nativeHeic = await nativePhoto("PHOTOS");
+    const heicAccepted = nativeHeic?.type === "image/heic" && nativeHeic?.size === heicBytes.length;
+    responseType = "image/heif"; photoFormat = "heif";
+    const nativeHeif = await nativePhoto("PHOTOS");
+    const heifAccepted = nativeHeif?.type === "image/heic";
+    payload = jpegBytes; responseType = "image/heic"; photoFormat = "heic";
+    let forgedHeicRejected = false;
+    try { await nativePhoto("PHOTOS"); } catch (e) { forgedHeicRejected = /일치하지|손상/.test(String(e)); }
     photoFormat = "jpeg";
     responseType = "text/html";
     let htmlRejected = false;
@@ -200,10 +210,10 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     }), {headers: {"content-type":"image/jpeg"}});
     let fragmentedRejected = false;
     try { await nativePhoto("CAMERA"); } catch (e) { fragmentedRejected = /잘게 나뉘어/.test(String(e)); }
-    return { missingPathRejected, genericMimeAccepted, genericMismatchRejected, localRedirectRejected, fragmentedRejected, fragmentedCancelled, fragmentsBounded: fragments <= 4098, lazyRegistrationWorks, hiddenRedirectRejected, redirectedRemoteRejected, partialResponseRejected, remoteRejected, remoteNotFetched, unsupportedRejected, htmlRejected, headerRejected, truncatedRejected, invalidLengthRejected, nonnumericRejected, fractionalRejected, mismatchRejected, actualRejected, smallAccepted: small?.size === jpegBytes.length && small?.type === "image/jpeg", uppercaseAccepted: uppercase?.type === "image/png", inferredAccepted: inferred?.type === "image/webp", missingMimeAccepted, unknownRejected, emptyRejected, streamedRejected, missingStreamRejected, cancelled, stoppedEarly: reads === 2 };
+    return { heicAccepted, heifAccepted, forgedHeicRejected, missingPathRejected, genericMimeAccepted, genericMismatchRejected, localRedirectRejected, fragmentedRejected, fragmentedCancelled, fragmentsBounded: fragments <= 4098, lazyRegistrationWorks, hiddenRedirectRejected, redirectedRemoteRejected, partialResponseRejected, remoteRejected, remoteNotFetched, unsupportedRejected, htmlRejected, headerRejected, truncatedRejected, invalidLengthRejected, nonnumericRejected, fractionalRejected, mismatchRejected, actualRejected, smallAccepted: small?.size === jpegBytes.length && small?.type === "image/jpeg", uppercaseAccepted: uppercase?.type === "image/png", inferredAccepted: inferred?.type === "image/webp", missingMimeAccepted, unknownRejected, emptyRejected, streamedRejected, missingStreamRejected, cancelled, stoppedEarly: reads === 2 };
    } finally { window.fetch = originalFetch; window.Capacitor = originalCap; }
   });
-  assert.deepEqual(result, { missingPathRejected: true, genericMimeAccepted: true, genericMismatchRejected: true, localRedirectRejected: true, fragmentedRejected: true, fragmentedCancelled: true, fragmentsBounded: true, lazyRegistrationWorks: true, hiddenRedirectRejected: true, redirectedRemoteRejected: true, partialResponseRejected: true, remoteRejected: true, remoteNotFetched: true, unsupportedRejected: true, htmlRejected: true, headerRejected: true, truncatedRejected: true, invalidLengthRejected: true, nonnumericRejected: true, fractionalRejected: true, mismatchRejected: true, actualRejected: true, smallAccepted: true, uppercaseAccepted: true, inferredAccepted: true, missingMimeAccepted: true, unknownRejected: true, emptyRejected: true, streamedRejected: true, missingStreamRejected: true, cancelled: true, stoppedEarly: true });
+  assert.deepEqual(result, { heicAccepted: true, heifAccepted: true, forgedHeicRejected: true, missingPathRejected: true, genericMimeAccepted: true, genericMismatchRejected: true, localRedirectRejected: true, fragmentedRejected: true, fragmentedCancelled: true, fragmentsBounded: true, lazyRegistrationWorks: true, hiddenRedirectRejected: true, redirectedRemoteRejected: true, partialResponseRejected: true, remoteRejected: true, remoteNotFetched: true, unsupportedRejected: true, htmlRejected: true, headerRejected: true, truncatedRejected: true, invalidLengthRejected: true, nonnumericRejected: true, fractionalRejected: true, mismatchRejected: true, actualRejected: true, smallAccepted: true, uppercaseAccepted: true, inferredAccepted: true, missingMimeAccepted: true, unknownRejected: true, emptyRejected: true, streamedRejected: true, missingStreamRejected: true, cancelled: true, stoppedEarly: true });
   console.log("native photo size limits PASS");
  } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
