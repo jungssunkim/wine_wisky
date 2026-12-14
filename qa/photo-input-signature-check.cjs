@@ -9,9 +9,19 @@ const assert = require("node:assert/strict");
    const { supportedPhotoFile, prepareBottlePhoto } = await import("/src/lib/bottlePhoto.ts");
    const png = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]);
    const jpeg = new Uint8Array([255,216,255,217]);
+   const heic = new Uint8Array([0,0,0,24,102,116,121,112,104,101,105,99,0,0,0,0]);
+   const heif = new Uint8Array([0,0,0,24,102,116,121,112,109,105,102,49,0,0,0,0]);
+   const spoofedHeic = new Uint8Array([0,0,0,24,102,116,121,112,106,117,110,107,0,0,0,0]);
    const html = new TextEncoder().encode("<html>not a photo</html>");
    const file = (bytes,type) => new File([bytes],"photo.jpg",{type});
    const cases = [
+    [file(heic,"image/heic"),true],
+    [file(heif,"image/heif"),true],
+    [file(heic,""),true],
+    [file(heic,"application/octet-stream"),true],
+    [file(spoofedHeic,"image/heic"),false],
+    [file(png,"image/heic"),false],
+    [file(heic,"image/jpeg"),false],
     [file(png,"image/png"),true],
     [file(png,""),true],
     [file(png,"application/octet-stream"),true],
@@ -32,11 +42,16 @@ const assert = require("node:assert/strict");
    let invalidRejected = false;
    try { await prepareBottlePhoto(file(html,"image/jpeg")); }
    catch(e) { invalidRejected = /JPG, PNG, WebP/.test(String(e)); }
-   return {verdicts,invalidRejected,largeAccepted,oversizedRejected};
+   // Invalid HEIC must fail before the decoder is invoked.
+   let invalidHeicRejected = false;
+   try { await prepareBottlePhoto(file(spoofedHeic,"image/heic")); }
+   catch(e) { invalidHeicRejected = /HEIC/.test(String(e)); }
+   return {verdicts,invalidRejected,invalidHeicRejected,largeAccepted,oversizedRejected};
   });
   assert.ok(result.verdicts.every(Boolean),"camera/gallery MIME must match image signature");
   assert.equal(result.largeAccepted,true,"12MB Galaxy JPEG should reach on-device compression");
   assert.equal(result.oversizedRejected,true,"over 20MB source must be rejected before decode");
+  assert.equal(result.invalidHeicRejected,true,"invalid HEIC must be rejected before decode");
   assert.equal(result.invalidRejected,true,"invalid image must not enter photo editor");
   console.log("camera/gallery file signature regression PASS");
  } finally {await browser.close();}
