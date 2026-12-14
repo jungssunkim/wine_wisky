@@ -123,12 +123,14 @@ const assert = require('node:assert/strict');
    await page.getByRole('button',{name:'내 술 직접 등록 · 사진 첨부',exact:true}).click();
    await page.getByRole('heading',{name:'내 술 직접 등록'}).waitFor();
    await page.getByRole('button',{name:'안드로이드 술병 촬영 재시도'}).click();
-   await page.getByText('안드로이드 촬영을 열지 못했어요. 위 사진 촬영 또는 사진 선택 버튼으로 계속할 수 있어요.').waitFor();
+   await page.getByRole('alert').getByText(/Plugin not implemented.*기본 사진 촬영 또는 사진 선택 버튼으로 다시 시도해 주세요/).waitFor();
    await page.getByRole('button',{name:'안드로이드 술병 앨범 재시도'}).click();
-   await page.getByText('안드로이드 앨범을 열지 못했어요. 위 사진 선택 버튼으로 계속할 수 있어요.').waitFor();
+   await page.getByRole('alert').getByText(/Plugin not implemented.*기본 사진 선택 버튼으로 다시 시도해 주세요/).waitFor();
+   // Exercise the recovery button itself, not only the always-visible picker.
    const chooserPromise=page.waitForEvent('filechooser');
-   await page.getByRole('button',{name:'사진 선택',exact:true}).click();
+   await page.getByRole('button',{name:'기본 사진 선택으로 계속',exact:true}).click();
    const chooser=await chooserPromise;
+   assert.equal(await page.getByRole('alert').count(),0,'Recovery should clear the native plugin error');
    assert.equal(await chooser.element().getAttribute('aria-label'),'술병 사진 파일');
    const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=96;const x=c.getContext('2d');x.fillStyle='#ac7348';x.fillRect(0,0,64,96);return c.toDataURL('image/png').split(',')[1]});
    await chooser.setFiles({name:'bottle.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
