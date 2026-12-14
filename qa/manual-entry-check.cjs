@@ -16,6 +16,8 @@ const KEY = 'wine-wisky:cabinet:v1';
   await page.getByRole('button',{name:'술 추가',exact:true}).click();
   await page.getByRole('button',{name:'내 술 직접 등록 · 사진 첨부',exact:true}).click();
   assert.equal(await page.locator('input[capture]').getAttribute('capture'),'environment');
+  assert.match(await page.locator('input[aria-label="술병 사진 파일"]').getAttribute('accept'), /image\/heic/);
+  assert.match(await page.locator('input[aria-label="술병 사진 파일"]').getAttribute('accept'), /\.heif/);
   await page.getByRole('textbox',{name:'제품명 *',exact:true}).fill('   ');
   await page.getByRole('spinbutton',{name:'도수 (%) *',exact:true}).fill('40');
   await page.getByRole('button',{name:'내 술장에 저장',exact:true}).click();
@@ -33,15 +35,16 @@ const KEY = 'wine-wisky:cabinet:v1';
   const storedPhoto = await page.locator('.editor-preview .bottle-photo').getAttribute('src');
   assert(storedPhoto.length <= 360000);
   await page.locator('input[aria-label="술병 사진 파일"]').setInputFiles({name:'wrong.txt',mimeType:'text/plain',buffer:Buffer.from('text')});
-  await page.getByText('JPG, PNG, WebP 사진을 선택해 주세요.',{exact:false}).waitFor();
+  await page.getByText('JPG, PNG, WebP 또는 HEIC 사진을 선택해 주세요.',{exact:false}).waitFor();
   assert.equal(await page.locator('.editor-preview .bottle-photo').getAttribute('src'),storedPhoto);
   await page.locator('input[aria-label="술병 사진 파일"]').setInputFiles({name:'broken.png',mimeType:'image/png',buffer:Buffer.from('broken')});
-  await page.getByText('JPG, PNG, WebP 사진을 선택해 주세요.',{exact:false}).waitFor();
+  await page.getByText('JPG, PNG, WebP 또는 HEIC 사진을 선택해 주세요.',{exact:false}).waitFor();
   // Corrupt image signatures must be rejected before decoding, without
   // replacing a previously accepted bottle photo.
   assert.equal(await page.locator('.editor-preview .bottle-photo').getAttribute('src'),storedPhoto);
   await page.locator('input[aria-label="술병 사진 파일"]').setInputFiles({name:'large.jpg',mimeType:'image/jpeg',buffer:Buffer.alloc(20*1024*1024+1)});
-  // The editor appends recovery guidance to validation errors; assert the actual\n  // visible alert instead of requiring an exact standalone message.\n  await page.getByRole('alert').getByText('20MB 이하의 사진을 선택해 주세요.',{exact:false}).waitFor();
+  // The editor appends recovery guidance to validation errors; check the visible alert.
+  await page.getByRole('alert').getByText('20MB 이하의 사진을 선택해 주세요.',{exact:false}).waitFor();
   assert.equal(await page.locator('.editor-preview .bottle-photo').getAttribute('src'),storedPhoto);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   const small=await page.locator('button,input:not([hidden]),select,textarea').evaluateAll(els=>els.filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&(r.width<44||r.height<44)}).map(e=>e.textContent));
