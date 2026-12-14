@@ -13,25 +13,31 @@ export const isLocalPhoto = (value: unknown): value is string =>
 export async function supportedPhotoFile(file: File): Promise<boolean> {
   if (!file.size || file.size > MAX_SOURCE_PHOTO_BYTES) return false;
   const type = file.type.toLowerCase();
-  const supported = ["image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp"];
+  const supported = ["image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp", "image/heic", "image/heif"];
   if (type && type !== "application/octet-stream" && !supported.includes(type)) return false;
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const jpeg = bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
   const png = bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((byte, i) => bytes[i] === byte);
   const webp = bytes.length >= 12 && [82,73,70,70].every((byte, i) => bytes[i] === byte) &&
     [87,69,66,80].every((byte, i) => bytes[i + 8] === byte);
+  // HEIC/HEIF uses an ISO BMFF ftyp box. Android WebView may decode it;
+  // accept only verified HEIC brands, then convert to a compact JPEG canvas.
+  const brand = bytes.length >= 12 ? String.fromCharCode(...bytes.slice(8, 12)) : "";
+  const heic = bytes.length >= 12 && String.fromCharCode(...bytes.slice(4, 8)) === "ftyp" &&
+    ["heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(brand);
   // File inputs can report an incorrect MIME (including HTML disguised as JPEG).
   // Match both the actual bytes and any declared image format before decoding.
-  if (!type || type === "application/octet-stream") return jpeg || png || webp;
+  if (!type || type === "application/octet-stream") return jpeg || png || webp || heic;
   if (["image/jpeg", "image/jpg", "image/pjpeg"].includes(type)) return jpeg;
   if (type === "image/png") return png;
+  if (type === "image/heic" || type === "image/heif") return heic;
   return webp;
 }
 
 export async function prepareBottlePhoto(file: File): Promise<string> {
   if (!file.size || file.size > MAX_SOURCE_PHOTO_BYTES) throw new Error("20MB 이하의 사진을 선택해 주세요.");
   if (!await supportedPhotoFile(file)) {
-    throw new Error("JPG, PNG, WebP 사진을 선택해 주세요. HEIC 사진은 JPG로 변환해 주세요.");
+    throw new Error("JPG, PNG, WebP 또는 HEIC 사진을 선택해 주세요.");
   }
   const url = URL.createObjectURL(file);
   try {
@@ -39,7 +45,7 @@ export async function prepareBottlePhoto(file: File): Promise<string> {
       const img = new Image();
       const timer = window.setTimeout(() => { img.src = ""; reject(new Error("사진을 읽는 데 시간이 오래 걸려요. 다른 사진으로 시도해 주세요.")); }, 15000);
       img.onload = () => { clearTimeout(timer); resolve(img); };
-      img.onerror = () => { clearTimeout(timer); reject(new Error("사진을 읽을 수 없어요. 다른 사진을 선택해 주세요.")); };
+      img.onerror = () => { clearTimeout(timer); reject(new Error("사진을 읽을 수 없어요. HEIC 사진이라면 갤러리에서 JPG로 변환해 다시 선택해 주세요.")); };
       img.src = url;
     });
     if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 50000000) {
