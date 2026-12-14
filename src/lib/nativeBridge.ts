@@ -87,7 +87,10 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  if(response.status===206)throw new Error("사진 데이터가 일부만 전송되었습니다.");
  // Reject an HTML/error response masquerading as a camera image before storing it.
  const responseType=response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
- if(responseType&&!["image/jpeg","image/png","image/webp"].includes(responseType))throw new Error("사진 파일 형식이 올바르지 않습니다.");
+ // Some Android document providers serve valid images as application/octet-stream.
+ // Trust verified magic bytes for this generic type, but reject unrelated MIME types.
+ const genericType=responseType==="application/octet-stream";
+ if(responseType&&!genericType&&!["image/jpeg","image/png","image/webp"].includes(responseType))throw new Error("사진 파일 형식이 올바르지 않습니다.");
  const lengthHeader=response.headers.get("content-length");
  const reportedSize=lengthHeader===null?undefined:Number(lengthHeader);
  if(lengthHeader!==null&&(reportedSize===undefined||!Number.isSafeInteger(reportedSize)||reportedSize<0))throw new Error("사진 크기 정보가 올바르지 않습니다.");
@@ -133,10 +136,10 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  // Some Android gallery providers omit both the format and Content-Type. Infer
  // the image type from validated magic bytes so those photos remain importable.
  const signatureMime=jpeg?"image/jpeg":png?"image/png":webp?"image/webp":undefined;
- const mime=format==="png"?"image/png":format==="webp"?"image/webp":format==="jpeg"||format==="jpg"?"image/jpeg":responseType??signatureMime;
+ const mime=format==="png"?"image/png":format==="webp"?"image/webp":format==="jpeg"||format==="jpg"?"image/jpeg":(genericType?signatureMime:responseType??signatureMime);
  if(!mime||!["image/jpeg","image/png","image/webp"].includes(mime))throw new Error("사진 파일 형식을 확인하지 못했어요.");
  // Never label a response as a different image format than the bytes served.
- if(responseType&&responseType!==mime)throw new Error("사진 파일 형식이 일치하지 않습니다.");
+ if(responseType&&!genericType&&responseType!==mime)throw new Error("사진 파일 형식이 일치하지 않습니다.");
  if(!(mime==="image/jpeg"?jpeg:mime==="image/png"?png:webp))throw new Error("사진 데이터가 손상되었거나 파일 형식이 일치하지 않습니다.");
  return new File([blob],"bottle."+ (mime==="image/jpeg"?"jpg":mime.split("/")[1]),{type:mime});
  }catch(e){if(e instanceof Error&&/cancel|cancelled|canceled/i.test(e.message))return undefined;throw e;}
