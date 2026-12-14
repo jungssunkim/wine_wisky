@@ -117,10 +117,18 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       if(!file)return; // Android picker cancelled: preserve the existing photo.
       const result=await prepareBottlePhoto(file);
       if(request.current===token){setReplacedPhoto(photo ? {photo,original:originalPhoto} : undefined);setPhoto(result);setOriginalPhoto(undefined);setRemovedPhoto(undefined);setCutout(undefined);}
-    } catch {
-      if(request.current===token){setFallbackSource(source);setError(source==="CAMERA"
-        ?"안드로이드 촬영을 열지 못했어요. 위 사진 촬영 또는 사진 선택 버튼으로 계속할 수 있어요."
-        :"안드로이드 앨범을 열지 못했어요. 위 사진 선택 버튼으로 계속할 수 있어요.");}
+    } catch (e) {
+      if(request.current===token){
+        // A failed plugin invocation and an invalid photo need different guidance.
+        // Keep the existing preview untouched and let the user retry with the
+        // Android system picker without relying on the Capacitor bridge.
+        const detail=e instanceof Error ? e.message : "";
+        const reason=detail && !/^(?:Error|Unknown error)$/i.test(detail) ? detail+" " : "";
+        setFallbackSource(source);
+        setError(reason+(source==="CAMERA"
+          ?"기본 사진 촬영 또는 사진 선택 버튼으로 다시 시도해 주세요."
+          :"기본 사진 선택 버튼으로 다시 시도해 주세요."));
+      }
     } finally {if(request.current===token)setBusy(false);}
   }
   async function rotateBottlePhoto(direction: "clockwise" | "counterclockwise") {
