@@ -18,6 +18,11 @@ assert.match(editor, /if\(!file\)return; \/\/ Android picker cancelled/);
 assert.match(editor, /위 사진 촬영 또는 사진 선택 버튼으로 계속할 수 있어요/);
 assert.match(editor, /위 사진 선택 버튼으로 계속할 수 있어요/);
 assert.match(editor, /capture="environment"/);
+// A missing native camera plugin must not expose buttons that always fail.
+// Android still offers the synchronous system camera and gallery file inputs.
+assert.match(editor, /isNativeAndroid\(\) && hasNativeCameraBridge\(\)/);
+assert.match(editor, /import \{ isNativeAndroid, hasNativeCameraBridge, nativePhoto \}/);
+assert.match(source, /export function hasNativeCameraBridge\(\)/);
 assert.match(editor, /async function selectPhoto\(file\?: File\)/);
 assert.match(source, /const chunks:ArrayBuffer\[\]=\[\]/);
 // Native Capacitor 7 plugins need a JS proxy; the bridge alone is not sufficient.
