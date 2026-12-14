@@ -21,8 +21,13 @@ assert.doesNotMatch(picker, /nativePhoto\(/);
 assert.match(editor, /async function retryNativePhoto\(source:"CAMERA"\|"PHOTOS"\)/);
 assert.match(editor, /const file=await nativePhoto\(source\)/);
 assert.match(editor, /if\(!file\)return; \/\/ Android picker cancelled/);
-assert.match(editor, /위 사진 촬영 또는 사진 선택 버튼으로 계속할 수 있어요/);
-assert.match(editor, /위 사진 선택 버튼으로 계속할 수 있어요/);
+assert.match(editor, /기본 사진 촬영 또는 사진 선택 버튼으로 다시 시도해 주세요/);
+assert.match(editor, /기본 사진 선택 버튼으로 다시 시도해 주세요/);
+// Native plugin failure must expose the real cause, preserve the current image,
+// and offer the synchronous system picker for recovery.
+assert.match(editor, /const detail=e instanceof Error \? e.message : "";/);
+assert.match(editor, /setFallbackSource\(source\);\s*setError\(reason\+/);
+assert.match(editor, /if\(request.current===token\)\{\s*\/\/ Android picker cancelled|if\(!file\)return; \/\/ Android picker cancelled/);
 assert.match(editor, /capture="environment"/);
 // A missing native camera plugin must not expose buttons that always fail.
 // Android still offers the synchronous system camera and gallery file inputs.
