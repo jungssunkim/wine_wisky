@@ -126,9 +126,9 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     let htmlRejected = false;
     try { await nativePhoto("PHOTOS"); } catch (e) { htmlRejected = /형식/.test(String(e)); }
     responseType = "image/jpeg; charset=binary";
-    declared = 11 * 1024 * 1024;
+    declared = 21 * 1024 * 1024;
     let headerRejected = false;
-    try { await nativePhoto("PHOTOS"); } catch (e) { headerRejected = /10MB/.test(String(e)); }
+    try { await nativePhoto("PHOTOS"); } catch (e) { headerRejected = /20MB/.test(String(e)); }
     declared = jpegBytes.length + 1;
     responseType = "image/jpeg";
     let truncatedRejected = false;
@@ -147,9 +147,9 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     let mismatchRejected = false;
     try { await nativePhoto("PHOTOS"); } catch (e) { mismatchRejected = /일치하지/.test(String(e)); }
     responseType = "image/jpeg";
-    payload = new Uint8Array(10 * 1024 * 1024 + 1);
+    payload = new Uint8Array(20 * 1024 * 1024 + 1);
     let actualRejected = false;
-    try { await nativePhoto("CAMERA"); } catch (e) { actualRejected = /10MB/.test(String(e)); }
+    try { await nativePhoto("CAMERA"); } catch (e) { actualRejected = /20MB/.test(String(e)); }
     payload = pngBytes;
     photoFormat = "PNG"; responseType = "image/png";
     const uppercase = await nativePhoto("PHOTOS");
@@ -175,7 +175,7 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     const small = await nativePhoto("PHOTOS");
     payload = new Uint8Array([]);
     let emptyRejected = false;
-    try { await nativePhoto("PHOTOS"); } catch (e) { emptyRejected = /10MB/.test(String(e)); }
+    try { await nativePhoto("PHOTOS"); } catch (e) { emptyRejected = /20MB/.test(String(e)); }
     let cancelled = false, reads = 0;
     window.fetch = async () => new Response(new ReadableStream({
       pull(controller) {
@@ -183,13 +183,13 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
         // Keep the stream pending rather than erroring on that extra pull.
         if (reads < 2) {
           reads++;
-          controller.enqueue(new Uint8Array(6 * 1024 * 1024));
+          controller.enqueue(new Uint8Array(11 * 1024 * 1024));
         }
       },
       cancel() { cancelled = true; }
     }));
     let streamedRejected = false;
-    try { await nativePhoto("CAMERA"); } catch (e) { streamedRejected = /10MB/.test(String(e)); }
+    try { await nativePhoto("CAMERA"); } catch (e) { streamedRejected = /20MB/.test(String(e)); }
     window.fetch = async () => { const response = new Response(new Uint8Array([1,2,3]), {headers: {"content-type":"image/jpeg"}}); Object.defineProperty(response,"body",{value:null}); return response; };
     let missingStreamRejected = false;
     try { await nativePhoto("PHOTOS"); } catch (e) { missingStreamRejected = /스트림/.test(String(e)); }
