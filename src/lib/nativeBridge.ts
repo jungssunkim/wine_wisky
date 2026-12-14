@@ -66,7 +66,7 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  if(!camera)throw new Error("카메라 모듈을 사용할 수 없어요.");
  try {
  const photo=await camera.getPhoto({source,resultType:"uri",quality:85,width:1600,height:1600,correctOrientation:true,saveToGallery:false});
- if(!photo.webPath)return undefined;
+ if(!photo?.webPath)throw new Error("카메라에서 사진 경로를 전달하지 않았어요. 기본 사진 선택 버튼을 이용해 주세요.");
  // Camera paths must be local to the app; never fetch an arbitrary remote URL.
  const photoUrl=new URL(photo.webPath,window.location.href);
  const sameOrigin=photoUrl.origin===window.location.origin;
