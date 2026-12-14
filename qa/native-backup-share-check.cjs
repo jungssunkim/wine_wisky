@@ -19,7 +19,7 @@ const assert = require("node:assert/strict");
     let traversalRejected = false, oversizeRejected = false, hiddenRejected = false, wrongExtensionRejected = false, malformedRejected = false, emptyRejected = false;
     try { await shareBackup("../escape.json", validBackup); } catch { traversalRejected = true; }
     try { await shareBackup(".secret.json", validBackup); } catch { hiddenRejected = true; }
-    try { await shareBackup("backup.json", "한".repeat(4 * 1024 * 1024)); } catch { oversizeRejected = true; }
+    try { await shareBackup("backup.json", "한".repeat(8 * 1024 * 1024)); } catch { oversizeRejected = true; }
     try { await shareBackup("backupXjson", validBackup); } catch { wrongExtensionRejected = true; }
     try { await shareBackup("backup.json", "{broken"); } catch { malformedRejected = true; }
     try { await shareBackup("backup.json", ""); } catch { emptyRejected = true; }
@@ -83,7 +83,7 @@ const assert = require("node:assert/strict");
     await shareUnreadableRecovery(raw);
     const distinct=writes.length===2&&writes[1].path!==firstPath&&/^wine-wisky-unreadable-[0-9a-f-]{36}\.txt$/.test(firstPath);
     let oversizedRejected=false;
-    try{await shareUnreadableRecovery("가".repeat(4*1024*1024));}catch{oversizedRejected=true;}
+    try{await shareUnreadableRecovery("가".repeat(8*1024*1024));}catch{oversizedRejected=true;}
     return {ordinaryRejected,exact,distinct,oversizedRejected,unchanged:writes.length===2};
    }finally{window.Capacitor=previous;}
   });
