@@ -1,7 +1,7 @@
 import { parseBackup } from "./cabinetData";
 type Plugin = {writeFile:(args:Record<string,unknown>)=>Promise<{uri:string}>;share:(args:Record<string,unknown>)=>Promise<unknown>};
 type CameraPlugin = {getPhoto:(args:Record<string,unknown>)=>Promise<{webPath?:string;format?:string}>};
-type Native = {getPlatform?:()=>string;registerPlugin?:<T>(name:string)=>T;nativePromise?:(plugin:string,method:string,options:Record<string,unknown>)=>Promise<unknown>;Plugins?:{Filesystem?:Plugin;Share?:Plugin;Camera?:CameraPlugin}};
+type Native = {isPluginAvailable?:(name:string)=>boolean;getPlatform?:()=>string;registerPlugin?:<T>(name:string)=>T;nativePromise?:(plugin:string,method:string,options:Record<string,unknown>)=>Promise<unknown>;Plugins?:{Filesystem?:Plugin;Share?:Plugin;Camera?:CameraPlugin}};
 function nativePlugin<T>(name:"Camera"|"Filesystem"|"Share"):T|undefined {
  const bridge=cap();
  // Capacitor 7 does not populate Plugins until a JavaScript proxy is registered.
@@ -28,7 +28,10 @@ function nativePlugin<T>(name:"Camera"|"Filesystem"|"Share"):T|undefined {
 function cap():Native|undefined {return (window as unknown as {Capacitor?:Native}).Capacitor;}
 export function isNativeAndroid(){return cap()?.getPlatform?.()==="android";}
 // Used before an async boundary: Android file inputs require a direct user gesture.
-export function hasNativeCameraBridge(){const bridge=cap();return !!(bridge?.Plugins?.Camera||bridge?.registerPlugin||bridge?.nativePromise);}
+export function hasNativeCameraBridge(){const bridge=cap();if(!bridge)return false;
+ // Capacitor can expose a JS proxy even when the Android Camera plugin was not packaged.
+ if(typeof bridge.isPluginAvailable==="function")return bridge.isPluginAvailable("Camera");
+ return !!(bridge.Plugins?.Camera||bridge.registerPlugin||bridge.nativePromise);}
 export async function shareBackup(filename:string,contents:string):Promise<boolean>{
  if(!isNativeAndroid())return false;
  // A backup must stay inside the cache directory and within the legacy JSON import limit.
@@ -62,6 +65,7 @@ export async function shareUnreadableRecovery(contents:string):Promise<boolean>{
 }
 
 export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefined>{
+ if(!hasNativeCameraBridge())throw new Error("카메라 모듈을 사용할 수 없어요. 기본 사진 선택 버튼을 이용해 주세요.");
  const camera=nativePlugin<CameraPlugin>("Camera");
  if(!camera)throw new Error("카메라 모듈을 사용할 수 없어요.");
  try {
