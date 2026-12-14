@@ -41,7 +41,7 @@ const KEY = 'wine-wisky:cabinet:v1';
   // replacing a previously accepted bottle photo.
   assert.equal(await page.locator('.editor-preview .bottle-photo').getAttribute('src'),storedPhoto);
   await page.locator('input[aria-label="술병 사진 파일"]').setInputFiles({name:'large.jpg',mimeType:'image/jpeg',buffer:Buffer.alloc(10*1024*1024+1)});
-  await page.getByText('10MB 이하의 사진을 선택해 주세요.',{exact:true}).waitFor();
+  // The editor appends recovery guidance to validation errors; assert the actual\n  // visible alert instead of requiring an exact standalone message.\n  await page.getByRole('alert').getByText('10MB 이하의 사진을 선택해 주세요.',{exact:false}).waitFor();
   assert.equal(await page.locator('.editor-preview .bottle-photo').getAttribute('src'),storedPhoto);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   const small=await page.locator('button,input:not([hidden]),select,textarea').evaluateAll(els=>els.filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&(r.width<44||r.height<44)}).map(e=>e.textContent));
