@@ -17,19 +17,25 @@ const assert = require('node:assert/strict');
      getPlatform: () => 'android',
      nativePromise: async (plugin, method, args) => {
       calls.push({plugin, method, source: args.source});
-      return {}; // Android user cancelled the picker; no photo to read.
+      throw new Error('User cancelled the picker'); // Explicit cancellation; an empty response is a broken plugin result.
      }
     };
     try {
      const {nativePhoto} = await import('/src/lib/nativeBridge.ts');
-     const result = await nativePhoto('CAMERA');
-     return {calls, cancelled: result === undefined};
+     const cancelled = await nativePhoto('CAMERA') === undefined;
+     // A malformed native response must fail loudly rather than pretending
+     // that the user cancelled and silently dropping the selected photo.
+     window.Capacitor.nativePromise = async () => ({});
+     let missingPathRejected = false;
+     try { await nativePhoto('CAMERA'); } catch (error) { missingPathRejected = /사진 경로/.test(String(error)); }
+     return {calls, cancelled, missingPathRejected};
     } finally {
      if (previous === undefined) delete window.Capacitor;
      else window.Capacitor = previous;
     }
    });
    assert(nativeCall.cancelled);
+   assert(nativeCall.missingPathRejected, 'Empty native result must report a broken photo path');
    assert.deepEqual(nativeCall.calls,[{plugin:'Camera',method:'getPhoto',source:'CAMERA'}]);
   }
 
