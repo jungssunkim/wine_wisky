@@ -199,7 +199,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       <button type="button" className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}>사진 선택</button>
       <div className="photo-drop-target" role="group" aria-label="술병 사진 붙여넣기 또는 끌어놓기"
         onDragOver={e=>{if(!busy){e.preventDefault();e.dataTransfer.dropEffect="copy";}}}
-        onDrop={e=>{if(busy)return;e.preventDefault();const file=Array.from(e.dataTransfer.files).find(f=>f.type.startsWith("image/")||/\\.(jpe?g|png|webp)$/i.test(f.name));if(file)void selectPhoto(file);else setError("JPG, PNG, WebP 사진을 끌어놓아 주세요.");}}
+        onDrop={e=>{if(busy)return;e.preventDefault();const file=Array.from(e.dataTransfer.files).find(f=>f.type.startsWith("image/")||/\.(jpe?g|png|webp)$/i.test(f.name));if(file)void selectPhoto(file);else setError("JPG, PNG, WebP 사진을 끌어놓아 주세요.");}}
         onPaste={e=>{if(busy)return;const file=Array.from(e.clipboardData.files).find(f=>f.type.startsWith("image/"));if(file){e.preventDefault();void selectPhoto(file);}}}
         tabIndex={0}>PC에서는 사진을 끌어놓거나, 이 영역을 선택한 뒤 Ctrl+V로 붙여넣을 수 있어요.</div>
       {isNativeAndroid() && <>
