@@ -36,7 +36,10 @@ const KEY = 'wine-wisky:cabinet:v1';
   await page.getByText('JPG, PNG, WebP 사진을 선택해 주세요.',{exact:false}).waitFor();
   assert.equal(await page.locator('.editor-preview .bottle-photo').getAttribute('src'),storedPhoto);
   await page.locator('input[aria-label="술병 사진 파일"]').setInputFiles({name:'broken.png',mimeType:'image/png',buffer:Buffer.from('broken')});
-  await page.getByText('사진을 읽을 수 없어요. 다른 사진을 선택해 주세요.',{exact:true}).waitFor();
+  await page.getByText('JPG, PNG, WebP 사진을 선택해 주세요.',{exact:false}).waitFor();
+  // Corrupt image signatures must be rejected before decoding, without
+  // replacing a previously accepted bottle photo.
+  assert.equal(await page.locator('.editor-preview .bottle-photo').getAttribute('src'),storedPhoto);
   await page.locator('input[aria-label="술병 사진 파일"]').setInputFiles({name:'large.jpg',mimeType:'image/jpeg',buffer:Buffer.alloc(10*1024*1024+1)});
   await page.getByText('10MB 이하의 사진을 선택해 주세요.',{exact:true}).waitFor();
   assert.equal(await page.locator('.editor-preview .bottle-photo').getAttribute('src'),storedPhoto);
