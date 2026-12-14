@@ -3,6 +3,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const source = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
 const editor = fs.readFileSync("src/components/BottleEditor.tsx", "utf8");
+// Native plugin failure offers a direct, user-gesture-driven system picker retry.
+assert.match(editor, /const \[fallbackSource, setFallbackSource\] = useState<"CAMERA"\|"PHOTOS">\(\)/);
+assert.match(editor, /setFallbackSource\(source\);setError\(source==="CAMERA"/);
+assert.match(editor, /fallbackSource && !busy && <button type="button"[^>]*onClick=\{\(\) => pickPhoto\(fallbackSource\)\}/);
+assert.match(editor, /setFallbackSource\(undefined\);\s*const input=/);
+
 // File inputs must open synchronously from the user tap in Android WebView.
 assert.match(editor, /function pickPhoto\(source:"CAMERA"\|"PHOTOS"\)\s*\{/);
 assert.match(editor, /const input=\(source==="CAMERA"\?cameraRef:albumRef\)\.current;/);
