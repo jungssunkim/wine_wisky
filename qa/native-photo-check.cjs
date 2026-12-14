@@ -37,6 +37,8 @@ assert.match(editor, /기본 사진 선택 버튼으로 다시 시도해 주세�
 assert.match(editor, /const detail=e instanceof Error \? e.message : "";/);
 assert.match(editor, /setFallbackSource\(source\);\s*setError\(reason\+/);
 assert.match(editor, /capture="environment"/);
+assert.match(editor, /accept="[^"]*image\/heic[^"]*image\/heif[^"]*" capture="environment"/, "Galaxy HEIC/HEIF camera captures must reach the system file picker");
+assert.match(editor, /accept="[^"]*\.heic[^"]*\.heif[^"]*" onChange=/, "Galaxy HEIC/HEIF gallery files must reach photo processing");
 // A missing native camera plugin must not expose buttons that always fail.
 // Android still offers the synchronous system camera and gallery file inputs.
 assert.match(editor, /isNativeAndroid\(\) && hasNativeCameraBridge\(\)/);
