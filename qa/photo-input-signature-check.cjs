@@ -22,14 +22,14 @@ const assert = require("node:assert/strict");
     [file(html,""),false],
     [file(png,"text/html"),false]
    ];
-   const verdicts = await Promise.all(cases.map(async ([f,expected]) => (await supportedPhotoFile(f)) === expected));
+   // A Galaxy high-resolution JPEG can be larger than the old 10MB import limit.\n   // Check the source-byte boundary without decoding a synthetic image.\n   const galaxyPhoto = new File([jpeg, new Uint8Array(12*1024*1024)],"galaxy.jpg",{type:"image/jpeg"});\n   const oversizedPhoto = new File([jpeg, new Uint8Array(20*1024*1024)],"too-large.jpg",{type:"image/jpeg"});\n   const largeAccepted = await supportedPhotoFile(galaxyPhoto);\n   const oversizedRejected = !(await supportedPhotoFile(oversizedPhoto));\n   const verdicts = await Promise.all(cases.map(async ([f,expected]) => (await supportedPhotoFile(f)) === expected));
    let invalidRejected = false;
    try { await prepareBottlePhoto(file(html,"image/jpeg")); }
    catch(e) { invalidRejected = /JPG, PNG, WebP/.test(String(e)); }
-   return {verdicts,invalidRejected};
+   return {verdicts,invalidRejected,largeAccepted,oversizedRejected};
   });
   assert.ok(result.verdicts.every(Boolean),"camera/gallery MIME must match image signature");
-  assert.equal(result.invalidRejected,true,"invalid image must not enter photo editor");
+  assert.equal(result.largeAccepted,true,"12MB Galaxy JPEG should reach on-device compression");\n  assert.equal(result.oversizedRejected,true,"over 20MB source must be rejected before decode");\n  assert.equal(result.invalidRejected,true,"invalid image must not enter photo editor");
   console.log("camera/gallery file signature regression PASS");
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
