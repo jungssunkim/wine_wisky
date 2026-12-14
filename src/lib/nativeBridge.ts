@@ -33,7 +33,7 @@ export async function shareBackup(filename:string,contents:string):Promise<boole
  if(!isNativeAndroid())return false;
  // A backup must stay inside the cache directory and within the legacy JSON import limit.
  if(!/^[a-zA-Z0-9가-힣._-]{1,120}\.json$/.test(filename)||filename.startsWith("."))throw new Error("백업 파일 이름이 올바르지 않습니다.");
- if(new Blob([contents]).size>10*1024*1024)throw new Error("10MB 이하의 백업 파일만 공유할 수 있어요.");
+ if(new Blob([contents]).size>20*1024*1024)throw new Error("10MB 이하의 백업 파일만 공유할 수 있어요.");
  // Do not present truncated or malformed JSON as a successful backup export.
  try{parseBackup(contents);}catch{throw new Error("공유할 술장 백업의 형식이나 데이터가 올바르지 않습니다.");}
  const fs=nativePlugin<Plugin>("Filesystem");const share=nativePlugin<Plugin>("Share");
@@ -52,7 +52,7 @@ export async function shareBackup(filename:string,contents:string):Promise<boole
 // This is deliberately separate from shareBackup: normal backups stay validated.
 export async function shareUnreadableRecovery(contents:string):Promise<boolean>{
  if(!isNativeAndroid())return false;
- if(new Blob([contents]).size>10*1024*1024)throw new Error("10MB 이하의 복구 원본만 공유할 수 있어요.");
+ if(new Blob([contents]).size>20*1024*1024)throw new Error("10MB 이하의 복구 원본만 공유할 수 있어요.");
  const fs=nativePlugin<Plugin>("Filesystem"),share=nativePlugin<Plugin>("Share");
  if(!fs||!share)throw new Error("안드로이드 파일 공유 모듈을 사용할 수 없어요.");
  const saved=await fs.writeFile({path:"wine-wisky-unreadable-"+crypto.randomUUID()+".txt",data:contents,directory:"CACHE",encoding:"utf8"});
@@ -94,10 +94,10 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  const lengthHeader=response.headers.get("content-length");
  const reportedSize=lengthHeader===null?undefined:Number(lengthHeader);
  if(lengthHeader!==null&&(reportedSize===undefined||!Number.isSafeInteger(reportedSize)||reportedSize<0))throw new Error("사진 크기 정보가 올바르지 않습니다.");
- if(reportedSize!==undefined&&reportedSize>10*1024*1024)throw new Error("10MB 이하의 사진을 선택해 주세요.");
+ if(reportedSize!==undefined&&reportedSize>20*1024*1024)throw new Error("20MB 이하의 사진을 선택해 주세요.");
  // Stream with a hard cap: a missing/incorrect Content-Length must not
  // force the WebView to buffer an arbitrarily large camera response.
- const limit=10*1024*1024;
+ const limit=20*1024*1024;
  let blob:Blob;
  if(response.body){
   const reader=response.body.getReader();
@@ -108,7 +108,7 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
     const {done,value}=await reader.read();
     if(done)break;
     size+=value.byteLength;
-    if(size>limit)throw new Error("10MB 이하의 사진을 선택해 주세요.");
+    if(size>limit)throw new Error("20MB 이하의 사진을 선택해 주세요.");
     // A hostile stream of tiny chunks can exhaust memory despite the byte cap.
     if(chunks.length>=4096)throw new Error("사진 데이터가 너무 잘게 나뉘어 전송되었습니다.");
     // Copy into an owned ArrayBuffer; BlobPart rejects SharedArrayBuffer-backed views.
@@ -122,7 +122,7 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
   // Fail closed rather than trusting an absent or forged Content-Length.
   throw new Error("사진 데이터 스트림을 읽을 수 없어요. 다른 사진으로 시도해 주세요.");
  }
- if(!blob.size||blob.size>limit)throw new Error("10MB 이하의 사진을 선택해 주세요.");
+ if(!blob.size||blob.size>limit)throw new Error("20MB 이하의 사진을 선택해 주세요.");
  // Some Android content providers return HTML or damaged bytes with an image MIME.
  // Check the actual file signature before the photo reaches the bottle editor.
  const header=new Uint8Array(await blob.slice(0,12).arrayBuffer());
