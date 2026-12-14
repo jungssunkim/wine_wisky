@@ -5,11 +5,12 @@ const drop = editor.match(/onDrop=\{e=>\{[\s\S]*?\}\}/)?.[0];
 assert.ok(drop, "Photo drop handler must exist");
 const pattern = drop.match(/\/((?:\\.|[^/])+)\/i\.test\(f\.name\)/);
 assert.ok(pattern, "Dropped files without MIME need a filename fallback");
+assert.equal(pattern[1].startsWith(String.raw`\.`), true, "Extension regex must use one escaped dot, not a literal backslash");
 const extension = new RegExp(pattern[1], "i");
 for (const name of ["bottle.jpg", "bottle.JPEG", "bottle.png", "bottle.webp"]) {
  assert.equal(extension.test(name), true, name);
 }
-for (const name of ["bottle.heic", "bottle.gif", "bottle.jpg.exe", "bottlepng", "bottle\\jpg"]) {
+for (const name of ["bottle.heic", "bottle.gif", "bottle.jpg.exe", "bottlepng", "bottle\\jpg", "bottle.jpeg.tmp"]) {
  assert.equal(extension.test(name), false, name);
 }
 assert.match(editor, /accept="image\/jpeg,image\/png,image\/webp" capture="environment"/,
