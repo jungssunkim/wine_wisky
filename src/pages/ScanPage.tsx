@@ -100,13 +100,14 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     } catch(e) { if (token === generation.current) setError(e instanceof Error ? e.message : "사진을 읽지 못했어요."); }
     finally { if (token === generation.current) setBusy(false); }
   }
-  async function rotatePhoto(direction: "clockwise" | "counterclockwise" = "clockwise") {
-    if (!photo || busy) return;
+  async function rotatePhoto(direction: "clockwise" | "counterclockwise" = "clockwise", side: "front" | "back" = "front") {
+    const selected = side === "back" ? backPhoto : photo;
+    if (!selected || busy) return;
     const token = ++generation.current;
     setBusy(true); setError("");
     try {
       const source = new Image();
-      source.src = ocrSource.current ?? photo;
+      source.src = (side === "back" ? backOcrSource.current : ocrSource.current) ?? selected;
       await source.decode();
       const canvas = document.createElement("canvas");
       canvas.width = source.naturalHeight;
@@ -127,9 +128,14 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       if (!rotatedBlob) throw new Error("회전한 사진을 저장할 수 없어요.");
       const rotated = await prepareLabelPhoto(new File([rotatedBlob], "rotated-label.jpg", {type:"image/jpeg"}));
       if (token !== generation.current) return;
-      ocrSource.current = rotated.ocrSource; setCrop({...fullLabelCrop});
-      setPhoto(rotated.photo); setText(""); setQuery(""); setSearched(false);
-      setMessage(direction === "clockwise" ? "사진을 시계 방향으로 90도 회전했어요." : "사진을 반시계 방향으로 90도 회전했어요.");
+      if (side === "back") {
+        backOcrSource.current = rotated.ocrSource;
+        setBackPhoto(rotated.photo); setBackText(""); setSearched(!!text.trim());
+      } else {
+        ocrSource.current = rotated.ocrSource; setCrop({...fullLabelCrop});
+        setPhoto(rotated.photo); setText(""); setQuery(""); setSearched(false);
+      }
+      setMessage((side === "back" ? "뒷면 " : "") + (direction === "clockwise" ? "사진을 시계 방향으로 90도 회전했어요." : "사진을 반시계 방향으로 90도 회전했어요."));
     } catch (e) {
       if (token === generation.current) setError(e instanceof Error ? e.message : "사진을 회전하지 못했어요.");
     } finally {
@@ -232,6 +238,8 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       </div>
       {backPhoto && <>
         <img className="scan-back-photo" src={backPhoto} alt="선택한 뒷면 라벨" />
+        <button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise", "back")}>뒷면 사진 왼쪽 90도 회전</button>
+        <button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise", "back")}>뒷면 사진 90도 회전</button>
         <button className="camera-button scan-read" disabled={busy} onClick={() => void recognize(true, "back")}>뒷면 라벨 읽기</button>
       </>}
       <label className="scan-query">뒷면 라벨 글자<textarea rows={3} maxLength={2000} value={backText} disabled={busy} onChange={e => { setBackText(e.target.value); setSearched(!!(text.trim() || e.target.value.trim())); setQuery(text.trim()); }} placeholder="예: 13,5% vol · 750 ml" /></label>
