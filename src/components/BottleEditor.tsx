@@ -213,7 +213,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       <div className="photo-drop-target" role="group" aria-label="술병 사진 붙여넣기 또는 끌어놓기"
         onDragOver={e=>{if(!busy){e.preventDefault();e.dataTransfer.dropEffect="copy";}}}
         onDrop={e=>{e.preventDefault();if(busy)return;const files=Array.from(e.dataTransfer.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name))??files.find(f=>!f.type||f.type==="application/octet-stream");if(file)void selectPhoto(file);else setError("JPG·PNG·WebP·HEIC/HEIF 사진 파일을 끌어놓아 주세요.");}}
-        onPaste={e=>{if(busy)return;const file=e.clipboardData.files?.[0];if(file){e.preventDefault();void selectPhoto(file);}}}
+        onPaste={e=>{if(busy)return;const files=Array.from(e.clipboardData.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name))??files.find(f=>!f.type||f.type==="application/octet-stream");if(file){e.preventDefault();void selectPhoto(file);}}}
         tabIndex={0}>PC에서는 사진을 끌어놓거나, 이 영역을 선택한 뒤 Ctrl+V로 붙여넣을 수 있어요.</div>
       {isNativeAndroid() && hasNativeCameraBridge() && <>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("CAMERA")}>안드로이드 술병 촬영 재시도</button>
