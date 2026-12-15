@@ -175,7 +175,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       const source = side === "front" ? ocrSource.current : backOcrSource.current;
       const inputs = await prepareLabelImages(source ?? chosen, side === "front" ? crop : false);
       if (generation.current !== token) return;
-      const job = readSmartLabel(inputs.primary, inputs.retry, value => { if (generation.current === token) setMessage(value); }, language, preferNative);
+      const job = readSmartLabel(inputs.primary, inputs.retry, value => { if (generation.current === token) setMessage(value); }, language, preferNative, side);
       task.current = job;
       const result = await job.promise;
       if (generation.current !== token) return;

@@ -1,5 +1,7 @@
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
+const fs=require('node:fs');
+const {cases,renderLabel}=require('./ocr-fixtures.cjs');
 const PKG='com.jungssunkim.whiskycabinet';
 const APK='artifacts/cabinet-debug.apk';
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -78,6 +80,17 @@ async function openCdp(){
   const labelText=await cdp.evaluate("(async()=>{const c=document.createElement('canvas');c.width=1400;c.height=700;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';x.font='bold 70px serif';x.fillText('ALMA DE CHILE',60,120);x.fillText('CABERNET SAUVIGNON',60,270);x.fillText('2024',60,420);const result=await window.Capacitor.nativePromise('LabelText','recognize',{image:c.toDataURL('image/jpeg',0.95),language:'spa'});return result.text;})()",90000); 
   assert.match(labelText,/CABERNET/i);assert.match(labelText,/SAUVIGNON/i);assert.match(labelText,/2024/);
   console.log('Bundled on-device ML Kit wine label recognition PASS');
+  const nativeResults=[];
+  for(const fixture of cases){
+   const expression='(async()=>{const source=('+renderLabel.toString()+')('+JSON.stringify(fixture)+');const started=performance.now();const result=await window.Capacitor.nativePromise("LabelText","recognize",{image:source,language:"eng"});return {text:result.text,elapsedMs:Math.round(performance.now()-started)};})()';
+   const result=await cdp.evaluate(expression,90000);
+   nativeResults.push({id:fixture.id,engine:'ML Kit',...result});
+   console.log('Native OCR benchmark '+fixture.id+': '+result.text.replace(/\s+/g,' ')+' ('+result.elapsedMs+'ms)');
+  }
+  fs.writeFileSync('android-smoke-report/native-ocr-benchmark.json',JSON.stringify({synthetic:true,cases:nativeResults},null,2));
+  assert.match(nativeResults[0].text,/CABERNET\s+SAUVIGNON/i);assert.match(nativeResults[0].text,/2024/);assert.match(nativeResults[0].text,/MAULE\s+VALLEY/i);
+  assert.match(nativeResults[1].text,/13[.,]5\s*%/);assert.match(nativeResults[1].text,/750\s*ML/i);
+  assert.match(nativeResults[2].text,/12\s+YEARS/i);assert.match(nativeResults[2].text,/43\s*%/);
   await cdp.tap('술 추가');await cdp.heading('새로운 한 병');
   await cdp.tap('사진으로 술 찾기 · 영문 라벨');await cdp.heading('사진으로 술 찾기');
   const cameraIntent=adb('shell','cmd','package','resolve-activity','--brief','-a','android.media.action.IMAGE_CAPTURE');
@@ -98,16 +111,24 @@ async function openCdp(){
   adb('shell','input','keyevent','4');await cdp.heading('나의 술장');
   await cdp.tap('술 추가');await cdp.heading('새로운 한 병');
   await cdp.tap('사진으로 술 찾기 · 영문 라벨');await cdp.heading('사진으로 술 찾기');
-  // Inject a synthetic image into the WebView's file input. This exercises
-  // Android WebView decode/registration/storage, not a physical camera exposure.
-  await cdp.evaluate('(async()=>{const canvas=document.createElement("canvas");canvas.width=100;canvas.height=160;const ctx=canvas.getContext("2d");ctx.fillStyle="#8d5e2c";ctx.fillRect(0,0,100,160);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));const input=document.querySelector("input[aria-label=\\"라벨 사진 파일\\"]");const data=new DataTransfer();data.items.add(new File([blob],"emulator-fixture.png",{type:"image/png"}));input.files=data.files;input.dispatchEvent(new Event("change",{bubbles:true}));return true;})()');
+  // Exercise the actual UI OCR flow, not merely manual registration.
+  const inject='(async()=>{const source=('+renderLabel.toString()+')('+JSON.stringify(cases[0])+');const blob=await (await fetch(source)).blob();const input=document.querySelector(\'input[aria-label="라벨 사진 파일"]\');const data=new DataTransfer();data.items.add(new File([blob],"wine-front.jpg",{type:"image/jpeg"}));input.files=data.files;input.dispatchEvent(new Event("change",{bubbles:true}));})()';
+  await cdp.evaluate(inject);
   const photo=await until(()=>cdp.evaluate('document.querySelector(".scan-photo")?.getAttribute("src")'),'Android image preview');
   assert(photo.startsWith('data:image/jpeg;base64,'));
-  await cdp.tap('직접 입력으로 진행');await cdp.heading('제품 확인');
-  const name='Android 에뮬레이터 등록 테스트';
-  for(const [label,value] of [['제품명',name],['도수 (%)','40'],['용량 (ml)','700']]){
+  await until(()=>cdp.evaluate('[...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="영문 라벨 읽기"&&!b.disabled)'),'OCR button enabled');
+  await cdp.tap('영문 라벨 읽기');
+  await until(()=>cdp.evaluate('!!document.querySelector(".scan-extracted")'),'OCR extracted fields',135000);
+  await cdp.tap('추출 정보로 자동 입력');await cdp.heading('제품 확인');
+  const readField=label=>cdp.evaluate('(()=>{const field=[...document.querySelectorAll("label")].find(el=>el.textContent.trim().startsWith('+JSON.stringify(label)+')&&el.querySelector("input"));return field?.querySelector("input")?.value})()');
+  const name=await readField('제품명');
+  assert.match(name,/Alma.*Chile/i);assert.match(name,/Cabernet Sauvignon/i);
+  assert.equal(await readField('포도 품종'),'Cabernet Sauvignon');assert.equal(await readField('빈티지 (연도)'),'2024');
+  assert.equal(await readField('원산지'),'Chile');assert.equal(await readField('지역'),'Maule Valley');
+  for(const [label,value] of [['도수 (%)','13.5'],['용량 (ml)','750']]){
    await cdp.evaluate('(()=>{const label='+JSON.stringify(label)+',value='+JSON.stringify(value)+';const field=[...document.querySelectorAll("label")].find(el=>el.textContent.trim().startsWith(label)&&el.querySelector("input"));if(!field)throw Error("Field not found: "+label);const input=field.querySelector("input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,value);input.dispatchEvent(new Event("input",{bubbles:true}));return true;})()');
   }
+  console.log('Native APK UI photo OCR to structured registration fields PASS');
   await cdp.tap('내 술장에 저장');await cdp.heading('나의 술장');
   const imageExpression='[...document.querySelectorAll("button.bottle-item")].find(b=>b.getAttribute("aria-label")==='+JSON.stringify(name)+')?.querySelector("img")?.getAttribute("src")';
   assert.equal(await until(()=>cdp.evaluate(imageExpression),'saved bottle photo'),photo);

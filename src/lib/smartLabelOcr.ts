@@ -1,5 +1,5 @@
 import { readLabel, type OcrLanguage } from "./labelOcr";
-import { extractLabelFields } from "./labelFields";
+import { labelQuality, labelIsAdequate, type LabelSide } from "./labelQuality";
 
 type NativeOcr = { getPlatform?:()=>string; isPluginAvailable?:(name:string)=>boolean;
   nativePromise?:(plugin:string,method:string,options:Record<string,unknown>)=>Promise<unknown>;
@@ -10,17 +10,7 @@ export function hasNativeLabelOcr():boolean {
  return cap?.getPlatform?.()==="android" &&
    !!(cap.Plugins?.LabelText?.recognize || (cap.isPluginAvailable?.("LabelText") && cap.nativePromise));
 }
-function textScore(text:string):number {
- const hints=extractLabelFields(text);
- const count=(text.match(/[\p{L}\p{N}]/gu)??[]).length;
- return Math.min(count,100) + 25*[hints.category,hints.ingredients,hints.country,hints.region,hints.vintage,hints.abv,hints.volumeMl].filter(v=>v!==undefined).length;
-}
-function adequate(text:string):boolean {
- const count=(text.match(/[\p{L}\p{N}]/gu)??[]).length;
- const hints=extractLabelFields(text);
- return count>=24 && !!hints.category && !!(hints.ingredients||hints.abv||hints.volumeMl||hints.ageYears||hints.country||hints.vintage);
-}
-export function readSmartLabel(primary:string,retry:string,onProgress:(message:string)=>void,language:OcrLanguage,preferNative=true) {
+export function readSmartLabel(primary:string,retry:string,onProgress:(message:string)=>void,language:OcrLanguage,preferNative=true,side:LabelSide="front") {
  let canceled=false;
  let child:ReturnType<typeof readLabel>|undefined;
  let rejectCancel:(error:Error)=>void=()=>{};
@@ -43,23 +33,23 @@ export function readSmartLabel(primary:string,retry:string,onProgress:(message:s
      }finally{clearTimeout(timer);}
     };
     nativeText=await nativePass(primary);
-    if(adequate(nativeText))return nativeText;
+    if(labelIsAdequate(nativeText,side))return nativeText;
     if(retry!==primary){
      onProgress("기기에서 라벨 대비를 높여 다시 읽고 있어요…");
      const enhanced=await nativePass(retry);
-     if(textScore(enhanced)>textScore(nativeText))nativeText=enhanced;
-     if(adequate(nativeText))return nativeText;
+     if(labelQuality(enhanced,side)>labelQuality(nativeText,side))nativeText=enhanced;
+     if(labelIsAdequate(nativeText,side))return nativeText;
     }
    }catch{check();}
    finally{clearTimeout(timer);}
    onProgress("다른 인식 방식으로 글자를 보완하고 있어요…");
   }
   check();
-  child=readLabel(primary,onProgress,language,retry);
+  child=readLabel(primary,onProgress,language,retry,side);
   try{
    const webText=await child.promise;
    check();
-   return nativeText&&textScore(nativeText)>textScore(webText)?nativeText:webText;
+   return nativeText&&labelQuality(nativeText,side)>=labelQuality(webText,side)?nativeText:webText;
   }catch(error){
    check();
    if(nativeText)return nativeText;

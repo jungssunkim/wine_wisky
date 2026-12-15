@@ -23,14 +23,22 @@ export async function prepareLabelImages(source: string, crop: boolean | LabelCr
     const x = Math.min(width-cropWidth, Math.round(width*area.left/100));
     const y = Math.min(height-cropHeight, Math.round(height*area.top/100));
     const canvas = document.createElement("canvas");
-    canvas.width = cropWidth + border * 2;
-    canvas.height = cropHeight + border * 2;
+    // Small phone thumbnails/crops can contain fewer than 16 pixels per
+    // letter. Upscale within the native model's existing dimension limit.
+    const longest = Math.max(cropWidth,cropHeight);
+    const scale = longest >= 1100 ? 1 : Math.min(3,1200/longest);
+    const outputWidth = Math.max(1,Math.round(cropWidth*scale));
+    const outputHeight = Math.max(1,Math.round(cropHeight*scale));
+    canvas.width = outputWidth + border * 2;
+    canvas.height = outputHeight + border * 2;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) throw new Error("라벨 보정을 사용할 수 없어요.");
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, x, y, cropWidth, cropHeight, border, border, cropWidth, cropHeight);
-    return {canvas,ctx,cropWidth,cropHeight};
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, x, y, cropWidth, cropHeight, border, border, outputWidth, outputHeight);
+    return {canvas,ctx,cropWidth:outputWidth,cropHeight:outputHeight};
   };
   const first=render(edges);
   const primary=first.canvas.toDataURL("image/png");

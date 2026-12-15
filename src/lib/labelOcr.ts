@@ -1,3 +1,4 @@
+import { labelQuality, labelIsAdequate, type LabelSide } from "./labelQuality";
 // Small adapter for the pinned Tesseract.js 6.0.1 worker protocol.
 // Keep the native Worker handle BEFORE any network/model initialization, so
 // cancellation and failures always terminate it, including loadLanguage errors.
@@ -10,12 +11,12 @@ type OcrResult = { text: string; confidence?: number };
 function usefulCharacters(text: string): number {
   return (text.match(/[\p{L}\p{N}]/gu) ?? []).length;
 }
-function resultScore(result: OcrResult): number {
+function resultScore(result: OcrResult, side: LabelSide): number {
   const confidence = Number.isFinite(result.confidence) ? Math.max(0, Math.min(100, result.confidence!)) : 0;
   // Avoid selecting a high-confidence one-word fragment over the full label.
-  return confidence * Math.min(1, usefulCharacters(result.text) / 35);
+  return labelQuality(result.text,side) + confidence * Math.min(1, usefulCharacters(result.text) / 35) * 0.15;
 }
-export function readLabel(photo: string, onProgress: (message: string) => void, language: OcrLanguage = "eng", retryPhoto?: string) {
+export function readLabel(photo: string, onProgress: (message: string) => void, language: OcrLanguage = "eng", retryPhoto?: string, side: LabelSide = "front") {
   const langs = language === "eng" ? "eng" : language + "+eng";
   let stopped = false;
   let worker: Worker | undefined;
@@ -88,11 +89,11 @@ export function readLabel(photo: string, onProgress: (message: string) => void, 
         // Labels often contain separated lines around logos/illustrations.
         // Sparse text segmentation is more appropriate than a single block.
         let result = await recognize(photo, "11");
-        if (!stopped && retryPhoto && ((result.confidence ?? 0) < 75 || usefulCharacters(result.text) < 25)) {
+        if (!stopped && retryPhoto && ((result.confidence ?? 0) < 75 || !labelIsAdequate(result.text,side))) {
           onProgress("글자 대비를 높여 다시 읽고 있어요…");
           try {
             const retry = await recognize(retryPhoto, "6");
-            if (resultScore(retry) > resultScore(result) || (!result.text.trim() && retry.text.trim())) result = retry;
+            if (resultScore(retry,side) > resultScore(result,side) || (!result.text.trim() && retry.text.trim())) result = retry;
           } catch (error) {
             // A failed optional pass must not discard a usable first result.
             if (stopped || !result.text.trim()) throw error;

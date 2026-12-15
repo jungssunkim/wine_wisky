@@ -64,6 +64,7 @@ jobs:
           node qa/android-back-check.cjs
           npm run test:ocr
           node qa/label-accuracy-check.cjs
+          node qa/ocr-benchmark-check.cjs
           node qa/label-fields-check.cjs
           node qa/smart-label-ocr-check.cjs
           node qa/label-front-back-check.cjs
@@ -108,6 +109,14 @@ jobs:
 
       - name: Check production build under repository path
         run: node qa/production-check.cjs
+
+      - name: Upload OCR benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocr-benchmark
+          path: /tmp/cabinet-ocr-benchmark.json
+          if-no-files-found: warn
 
       - name: Upload mobile screenshots
         uses: actions/upload-artifact@v4
