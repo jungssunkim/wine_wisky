@@ -16,6 +16,6 @@ assert.match(photo, /await supportedPhotoFile\(file\)/, "All photo input sources
 assert.match(photo, /if \(!type \|\| type === "application\/octet-stream"\) return jpeg \|\| png \|\| webp/);
 const pickerAccept = "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif";
 assert.ok(editor.includes(`accept="image/*,${pickerAccept}" capture="environment"`), "Camera picker must accept broad image MIME and Galaxy HEIC/HEIF alongside JPEG/PNG/WebP");
-assert.ok(editor.includes(`aria-label="술병 사진 파일" accept="${pickerAccept}"`), "Gallery picker must use the same validated formats");
+assert.ok(editor.includes(`aria-label="술병 사진 파일" accept="image/*,${pickerAccept}"`), "Gallery picker must accept generic image providers alongside validated formats");
 assert.match(editor, /onChange=\{e => \{ void selectPhoto\(e\.target\.files\?\.\[0\]\)/, "Both system pickers must pass files to validated photo registration");
 console.log("Drag/drop and clipboard metadata-free photo validation PASS");
