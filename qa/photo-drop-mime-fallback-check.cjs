@@ -14,5 +14,8 @@ for (const [name, handler] of [["drop", drop], ["paste", paste]]) {
 assert.match(editor, /const result = await prepareBottlePhoto\(file\)/);
 assert.match(photo, /await supportedPhotoFile\(file\)/, "All photo input sources must validate actual bytes");
 assert.match(photo, /if \(!type \|\| type === "application\/octet-stream"\) return jpeg \|\| png \|\| webp/);
-assert.match(editor, /accept="image\/jpeg,image\/png,image\/webp" capture="environment"/);
+const pickerAccept = "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif";
+assert.ok(editor.includes(`accept="${pickerAccept}" capture="environment"`), "Camera picker must accept Galaxy HEIC/HEIF alongside JPEG/PNG/WebP");
+assert.ok(editor.includes(`aria-label="술병 사진 파일" accept="${pickerAccept}"`), "Gallery picker must use the same validated formats");
+assert.match(editor, /onChange=\{e => \{ void selectPhoto\(e\.target\.files\?\.\[0\]\)/, "Both system pickers must pass files to validated photo registration");
 console.log("Drag/drop and clipboard metadata-free photo validation PASS");
