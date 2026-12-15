@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Camera, ImagePlus } from "lucide-react";
 import type { Bottle } from "../types";
 import { categories } from "../data/categories";
-import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
+import { hasNativeCameraBridge, isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { prepareLabelPhoto } from "../lib/bottlePhoto";
 import { prepareLabelImages, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, type LabelCrop } from "../lib/labelImage";
 import { type OcrLanguage } from "../lib/labelOcr";
@@ -67,6 +67,18 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     (source==="CAMERA"?camera:album).current?.click();
   }
   async function tryNativePhoto(source:"CAMERA"|"PHOTOS", side:"front"|"back"="front") {
+    // When the native Camera plugin is absent, launch the Android WebView file
+    // picker during the original tap. Delaying until an awaited rejection loses
+    // the user activation required by Android to open the picker.
+    if (!hasNativeCameraBridge()) {
+      setError("");
+      setMessage("기본 사진 선택기를 열었어요.");
+      const input = side === "back"
+        ? (source === "CAMERA" ? backCamera : backAlbum)
+        : (source === "CAMERA" ? camera : album);
+      input.current?.click();
+      return;
+    }
     const token = ++generation.current;
     setError(""); setBusy(true); setMessage("안드로이드 사진 모듈을 확인하고 있어요…");
     try {
