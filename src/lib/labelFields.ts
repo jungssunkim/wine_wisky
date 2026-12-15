@@ -130,7 +130,9 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
  });
  const abvs=(explicitAbvs.length||localizedAbvs.length?[...explicitAbvs,...localizedAbvs]:plainAbvs)
    .map(m=>Number(m[1].replace(",","."))).filter(v=>v>=0&&v<=100);
- const volumes=[...text.matchAll(/(?:^|[^\p{L}\p{N}.])(\d{1,5}(?:[.,]\d{1,3})?)\s*(ml|cl|litres?|liters?|l|㎖|밀리리터)(?![\p{L}\p{N}])/giu)]
+ // OCR can duplicate the last L in a printed mL unit. Only accept that
+ // exact unit typo; never guess or repair any numeric characters.
+ const volumes=[...text.matchAll(/(?:^|[^\p{L}\p{N}.])(\d{1,5}(?:[.,]\d{1,3})?)\s*(ml{1,2}|cl|litres?|liters?|l|㎖|밀리리터)(?![\p{L}\p{N}])/giu)]
    .map(m=>Number(m[1].replace(",","."))* (/^(?:cl)$/i.test(m[2])?10:/^(?:l|litres?|liters?)$/i.test(m[2])?1000:1))
    .filter(v=>Number.isInteger(v)&&v>=1&&v<=100000);
  const standaloneYears=lines.filter(l=>/^(?:(?:vintage|cosecha|millesime|annata)\s*[:.]?\s*)?(?:19|20)\d{2}$/i.test(key(l))).map(l=>Number(l.match(/\d{4}/)![0])).filter(v=>v<=new Date().getFullYear()+1);

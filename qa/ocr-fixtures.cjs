@@ -1,8 +1,8 @@
 // Synthetic labels only: no personal photographs or collection data.
 const cases=[
- {id:'wine-front',side:'front',lines:['ALMA DE CHILE','GRAN RESERVA','CABERNET SAUVIGNON','2024','MAULE VALLEY'],expected:{category:'wine',ingredients:'Cabernet Sauvignon',vintage:2024,country:'Chile',region:'Maule Valley'}},
+ {id:'wine-front',side:'front',lines:['ALMA DE CHILE','GRAN RESERVA','CABERNET SAUVIGNON','2024','MAULE VALLEY'],expected:{name:'Alma De Chile Gran Reserva Cabernet Sauvignon',brand:'Alma De Chile',category:'wine',style:'레드',ingredients:'Cabernet Sauvignon',vintage:2024,country:'Chile',region:'Maule Valley'}},
  {id:'wine-back',side:'back',lines:['PRODUCT OF CHILE','ALCOHOL 13.5% VOL','750 ML'],expected:{abv:13.5,volumeMl:750}},
- {id:'whisky-front',side:'front',lines:['HIGHLAND EXAMPLE','SINGLE MALT SCOTCH WHISKY','12 YEARS OLD','43% VOL','700 ML'],expected:{category:'whisky',ageYears:12,abv:43,volumeMl:700,country:'Scotland'}}
+ {id:'whisky-front',side:'front',lines:['HIGHLAND EXAMPLE','SINGLE MALT SCOTCH WHISKY','12 YEARS OLD','43% VOL','700 ML'],expected:{name:'HIGHLAND EXAMPLE',category:'whisky',style:'싱글몰트',ageYears:12,abv:43,volumeMl:700,country:'Scotland'}}
 ];
 function renderLabel({lines,id}){
  const c=document.createElement('canvas');c.width=1400;c.height=1800;
