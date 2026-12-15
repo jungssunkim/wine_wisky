@@ -11,8 +11,9 @@ import { type OcrLanguage } from "../lib/labelOcr";
 import { readSmartLabel, hasNativeLabelOcr } from "../lib/smartLabelOcr";
 import { makeScanDraft, matchProducts, productCatalog, type CatalogProduct } from "../data/productCatalog";
 import { BottleEditor } from "../components/BottleEditor";
+import { matchSavedLabels, makeSavedLabelDraft } from "../lib/savedLabelMatch";
 
-export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<boolean>; onBack: () => void}) {
+export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottle) => Promise<boolean>; onBack: () => void; bottles?: Bottle[]}) {
   const [language,setLanguage]=useState<OcrLanguage>("eng");
   const [photo, setPhoto] = useState<string>();
   const ocrSource = useRef<string>();
@@ -32,6 +33,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
   const [error, setError] = useState("");
   const [seed, setSeed] = useState<Bottle>();
   const [confirmed, setConfirmed] = useState(false);
+  const [localReference, setLocalReference] = useState(false);
   const camera = useRef<HTMLInputElement>(null);
   const album = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
@@ -161,16 +163,22 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     finally { if (generation.current === token) { setBusy(false); task.current = undefined; } }
   }
   function choose(product?: CatalogProduct) {
-    setSeed(makeScanDraft(text, photo, product, backText)); setConfirmed(!product); setError("");
+    setLocalReference(false); setSeed(makeScanDraft(text, photo, product, backText)); setConfirmed(!product); setError("");
+  }
+  function chooseSaved(reference:Bottle) {
+    setLocalReference(true); setConfirmed(false); setSeed(makeSavedLabelDraft(text, photo, reference, backText)); setError("");
   }
   if (seed) return <main className="page scan-page">
     <header className="topbar"><div><span className="eyebrow">CONFIRM YOUR BOTTLE</span><h1>제품 확인</h1></div><button className="icon-button" aria-label="인식 결과로 돌아가기" onClick={handleBack}><ChevronLeft /></button></header>
     <p className="intro-copy">제품명·연산을 확인하고 실제 병에 적힌 도수와 용량을 검토해 주세요. 앞면과 뒷면에서 추출한 정보는 초안이며 가격과 페어링은 추정하지 않습니다.</p>
     {seed.sourceLinks?.map(link => <a className="source-link" href={link.url} key={link.url} target="_blank" rel="noopener noreferrer">{link.title} 열기 ↗</a>)}
+    {localReference && <p className="backup-help">이전에 직접 등록한 제품 정보를 참고했습니다. 이번 병의 빈티지·도수·용량·가격은 따로 확인해야 합니다.</p>}
+    {localReference && <label className="restore-confirm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} /><span>이전 등록 정보와 실제 라벨을 비교했습니다</span></label>}
     {!!seed.sourceLinks?.length && <label className="restore-confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>라벨과 비교했고 이 제품이 맞습니다</span></label>}
     <BottleEditor seed={seed} saveDisabled={!confirmed} onSave={onSave} onCancel={() => setSeed(undefined)} />
   </main>;
   const matches = matchProducts(query);
+  const savedMatches = matchSavedLabels(query,bottles,backText);
   const extracted = makeScanDraft(text, photo, undefined, backText);
   const hasExtracted = !!(extracted.name || extracted.country || extracted.region || extracted.ingredients || extracted.vintage || extracted.abv || extracted.volumeMl);
   return <main className="page scan-page">
@@ -248,6 +256,15 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
           <div><dt>용량</dt><dd>{extracted.volumeMl > 0 ? extracted.volumeMl + " ml" : "확인 필요"}</dd></div>
         </dl>
         <button className="camera-button" disabled={busy} onClick={() => choose()}>추출 정보로 자동 입력</button>
+      </section>}
+      {savedMatches.length>0 && <section className="scan-saved-matches" aria-label="이전 등록 제품 참고">
+        <h3>내 술장에 등록했던 제품</h3>
+        <p className="backup-help">제품명이 정확히 일치한 항목만 참고합니다. 이번 병에 맞는지 확인해 주세요.</p>
+        {savedMatches.map(bottle => <div className="scan-saved-candidate" key={bottle.id}>
+          <strong>{bottle.name}</strong>
+          <p>{[bottle.country,bottle.region,bottle.vintage?String(bottle.vintage):"",bottle.ingredients].filter(Boolean).join(" · ")}</p>
+          <button className="secondary-button" disabled={busy} onClick={()=>chooseSaved(bottle)}>이전 등록 정보 참고 · {bottle.name}</button>
+        </div>)}
       </section>}
       {matches.map(p => <div className="scan-candidate" key={p.id}>
         <h3>{p.name}</h3><p>{p.note}</p>
