@@ -1,30 +1,46 @@
+/** Percent of the image trimmed from each edge. These values affect OCR only. */
+export type LabelCrop = { left: number; right: number; top: number; bottom: number };
+export const fullLabelCrop: LabelCrop = { left:0, right:0, top:0, bottom:0 };
+export const centerLabelCrop: LabelCrop = { left:20, right:20, top:0, bottom:0 };
+export function normalizeLabelCrop(crop: boolean | LabelCrop): LabelCrop {
+  if (typeof crop === "boolean") return {...(crop ? centerLabelCrop : fullLabelCrop)};
+  const edge=(n:number)=>Number.isFinite(n)?Math.max(0,Math.min(35,Math.round(n))):0;
+  return {left:edge(crop.left),right:edge(crop.right),top:edge(crop.top),bottom:edge(crop.bottom)};
+}
 /** Keep recognition pixels separate from the persisted bottle thumbnail. */
-export async function prepareLabelImages(source: string, centerOnly = false): Promise<{primary: string; retry: string}> {
+export async function prepareLabelImages(source: string, crop: boolean | LabelCrop = false): Promise<{primary: string; retry: string}> {
   const image = new Image();
   image.src = source;
   await image.decode();
   const width = image.naturalWidth, height = image.naturalHeight;
   if (!width || !height || Math.max(width, height) > 2000)
     throw new Error("라벨 이미지 크기를 확인하지 못했어요.");
-  // Optional, explicit center crop: useful when a portrait bottle occupies
-  // only the middle of the photo. Full image remains available to the user.
-  const cropWidth = centerOnly ? Math.max(1, Math.round(width * 0.60)) : width;
-  const x = Math.floor((width - cropWidth) / 2);
-  const canvas = document.createElement("canvas");
+  const edges = normalizeLabelCrop(crop);
   const border = 16;
-  canvas.width = cropWidth + border * 2;
-  canvas.height = height + border * 2;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("라벨 보정을 사용할 수 없어요.");
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(image, x, 0, cropWidth, height, border, border, cropWidth, height);
-  const primary = canvas.toDataURL("image/png");
-  // A second pass stretches luminance percentiles, not a hard binary
-  // threshold: retain antialiased serif strokes and faint label details.
-  const pixels = ctx.getImageData(border, border, cropWidth, height);
+  const render=(area:LabelCrop)=>{
+    const cropWidth = Math.max(1, Math.round(width * (100-area.left-area.right)/100));
+    const cropHeight = Math.max(1, Math.round(height * (100-area.top-area.bottom)/100));
+    const x = Math.min(width-cropWidth, Math.round(width*area.left/100));
+    const y = Math.min(height-cropHeight, Math.round(height*area.top/100));
+    const canvas = document.createElement("canvas");
+    canvas.width = cropWidth + border * 2;
+    canvas.height = cropHeight + border * 2;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) throw new Error("라벨 보정을 사용할 수 없어요.");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, x, y, cropWidth, cropHeight, border, border, cropWidth, cropHeight);
+    return {canvas,ctx,cropWidth,cropHeight};
+  };
+  const first=render(edges);
+  const primary=first.canvas.toDataURL("image/png");
+  // On a portrait photo with no user crop, a second pass ignores a modest
+  // amount of background. Never override a manually selected recognition area.
+  const autoCenter=width/height<0.85 && Object.values(edges).every(v=>v===0);
+  const {canvas,ctx,cropWidth,cropHeight}=autoCenter?render({left:10,right:10,top:0,bottom:0}):first;
+  const pixels = ctx.getImageData(border, border, cropWidth, cropHeight);
   const histogram = new Uint32Array(256);
-  const gray = new Uint8Array(cropWidth * height);
+  const gray = new Uint8Array(cropWidth * cropHeight);
   for (let i = 0, j = 0; i < pixels.data.length; i += 4, j++) {
     const value = Math.round(0.299 * pixels.data[i] + 0.587 * pixels.data[i+1] + 0.114 * pixels.data[i+2]);
     gray[j] = value; histogram[value]++;

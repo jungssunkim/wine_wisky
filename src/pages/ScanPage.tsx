@@ -6,7 +6,7 @@ import type { Bottle } from "../types";
 import { categories } from "../data/categories";
 import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { prepareLabelPhoto } from "../lib/bottlePhoto";
-import { prepareLabelImages } from "../lib/labelImage";
+import { prepareLabelImages, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, type LabelCrop } from "../lib/labelImage";
 import { type OcrLanguage } from "../lib/labelOcr";
 import { readSmartLabel, hasNativeLabelOcr } from "../lib/smartLabelOcr";
 import { makeScanDraft, matchProducts, productCatalog, type CatalogProduct } from "../data/productCatalog";
@@ -16,7 +16,8 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
   const [language,setLanguage]=useState<OcrLanguage>("eng");
   const [photo, setPhoto] = useState<string>();
   const ocrSource = useRef<string>();
-  const [centerOnly, setCenterOnly] = useState(false);
+  const [crop, setCrop] = useState<LabelCrop>({...fullLabelCrop});
+  const cropped = Object.values(crop).some(v=>v!==0);
   const [backPhoto, setBackPhoto] = useState<string>();
   const backOcrSource = useRef<string>();
   const [backText, setBackText] = useState("");
@@ -88,7 +89,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
         setBackPhoto(prepared.photo); setBackText(""); setBackOpen(true);
         setSearched(!!text.trim()); setMessage("뒷면 사진을 준비했어요. 뒷면 라벨 읽기를 눌러 주세요.");
       } else {
-        ocrSource.current = prepared.ocrSource; setCenterOnly(false);
+        ocrSource.current = prepared.ocrSource; setCrop({...fullLabelCrop});
         setPhoto(prepared.photo); setText(""); setQuery(""); setSearched(false);
         // A newly selected front may be another bottle. Never mix old rear data.
         setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false);
@@ -124,7 +125,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
       if (!rotatedBlob) throw new Error("회전한 사진을 저장할 수 없어요.");
       const rotated = await prepareLabelPhoto(new File([rotatedBlob], "rotated-label.jpg", {type:"image/jpeg"}));
       if (token !== generation.current) return;
-      ocrSource.current = rotated.ocrSource;
+      ocrSource.current = rotated.ocrSource; setCrop({...fullLabelCrop});
       setPhoto(rotated.photo); setText(""); setQuery(""); setSearched(false);
       setMessage(direction === "clockwise" ? "사진을 시계 방향으로 90도 회전했어요." : "사진을 반시계 방향으로 90도 회전했어요.");
     } catch (e) {
@@ -141,7 +142,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     try {
       setMessage("고해상도 라벨을 준비하고 있어요…");
       const source = side === "front" ? ocrSource.current : backOcrSource.current;
-      const inputs = await prepareLabelImages(source ?? chosen, side === "front" && centerOnly);
+      const inputs = await prepareLabelImages(source ?? chosen, side === "front" ? crop : false);
       if (generation.current !== token) return;
       const job = readSmartLabel(inputs.primary, inputs.retry, value => { if (generation.current === token) setMessage(value); }, language, preferNative);
       task.current = job;
@@ -176,18 +177,32 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     <header className="topbar"><div><span className="eyebrow">READ THE LABEL</span><h1>사진으로 술 찾기</h1></div><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={handleBack}><ChevronLeft /></button></header>
     <p className="intro-copy">다국어 라벨 읽기 · 사진은 기기 안에서 처리합니다. Android 내장 인식은 오프라인으로 사용할 수 있고, 보조 인식 엔진은 최초 다운로드에 인터넷이 필요해요.</p>
     <input hidden ref={camera} type="file" aria-label="라벨 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
-    <input hidden ref={album} type="file" aria-label="라벨 사진 파일" accept="image/jpeg,image/png,image/webp" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+    <input hidden ref={album} type="file" aria-label="라벨 사진 파일" accept="image/*" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
     <div className="photo-actions">
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
       {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS")}>안드로이드 앨범으로 다시 시도</button></>}
     </div>
-    {photo && <><img className="scan-photo" src={photo} alt="선택한 술 라벨" /><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); ocrSource.current = undefined; setCenterOnly(false); setText(""); setQuery(""); setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
+    {photo && <><img className="scan-photo" src={photo} alt="선택한 술 라벨" /><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); ocrSource.current = undefined; setCrop({...fullLabelCrop}); setText(""); setQuery(""); setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
     {photo && <p className="backup-help">라벨 읽기 없이 사진을 유지한 채 직접 등록할 수도 있어요.</p>}
     <label>라벨 언어<select aria-label="라벨 언어" disabled={busy} value={language} onChange={e=>setLanguage(e.target.value as OcrLanguage)}><option value="eng">영어</option><option value="kor">한국어 + 영어</option><option value="jpn">일본어 + 영어</option><option value="chi_sim">중국어 간체 + 영어</option><option value="spa">스페인어 + 영어</option><option value="fra">프랑스어 + 영어</option><option value="ita">이탈리아어 + 영어</option><option value="deu">독일어 + 영어</option><option value="por">포르투갈어 + 영어</option></select></label>
-    {photo && <label className="restore-confirm"><input type="checkbox" checked={centerOnly} disabled={busy} onChange={e => { setCenterOnly(e.target.checked); setSearched(false); }} /><span>중앙 라벨만 집중 인식 (사진 가운데 60% 폭)</span></label>}
-    {photo && centerOnly && <p className="backup-help">병 주변 배경이 많을 때 선택하세요. 라벨이 화면 밖으로 잘리면 해제한 뒤 다시 읽어 주세요.</p>}
+    {photo && <details className="scan-crop-controls">
+      <summary>라벨 인식 범위 조정{cropped ? " · 적용 중" : ""}</summary>
+      <p className="backup-help">밝은 테두리 안쪽만 읽습니다. 저장되는 술병 사진은 바뀌지 않아요.</p>
+      <div className="scan-crop-stage"><div className="scan-crop-image">
+        <img src={photo} alt="인식 범위 미리보기" />
+        <div className="scan-crop-outline" style={{left:crop.left+"%",right:crop.right+"%",top:crop.top+"%",bottom:crop.bottom+"%"}} />
+      </div></div>
+      <div className="photo-actions">
+        <button className="secondary-button" disabled={busy} onClick={() => {setCrop({...centerLabelCrop});setSearched(false)}}>중앙 라벨 선택</button>
+        <button className="secondary-button" disabled={busy} onClick={() => {setCrop({...fullLabelCrop});setSearched(false)}}>전체 사진 선택</button>
+      </div>
+      {([["left","왼쪽"],["right","오른쪽"],["top","위쪽"],["bottom","아래쪽"]] as const).map(([edge,label]) => <label key={edge} className="scan-crop-edge">
+        <span>{label} 제외 · {crop[edge]}%</span>
+        <input type="range" min={0} max={35} step={1} value={crop[edge]} disabled={busy} aria-label={label+" 인식 제외 범위"} onChange={e => {setCrop(old=>normalizeLabelCrop({...old,[edge]:Number(e.target.value)}));setSearched(false)}} />
+      </label>)}
+    </details>}
     <button className="camera-button scan-read" disabled={!photo || busy} onClick={() => void recognize()}>{language==="eng"?"영문 라벨 읽기":"선택 언어 라벨 읽기"}</button>
     {photo && hasNativeLabelOcr() && !busy && !!text && <button className="secondary-button scan-read" onClick={() => void recognize(false)}>다른 인식 엔진으로 다시 읽기</button>}
     {busy && <button className="secondary-button scan-read" onClick={cancel}>인식 취소</button>}

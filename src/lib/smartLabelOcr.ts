@@ -33,12 +33,23 @@ export function readSmartLabel(primary:string,retry:string,onProgress:(message:s
    try{
     onProgress("기기 내장 문자 인식으로 라벨을 읽고 있어요…");
     const cap=bridge()!;
-    const args={image:primary,language};
-    const native=cap.nativePromise?cap.nativePromise("LabelText","recognize",args):cap.Plugins!.LabelText!.recognize(args);
-    const response=await Promise.race([native,cancelSignal,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error("native OCR timeout")),15000)})]) as {text?:unknown};
-    check();
-    if(typeof response?.text==="string")nativeText=response.text.slice(0,2000).trim();
+    const nativePass=async(image:string)=>{
+     const args={image,language};
+     const native=cap.nativePromise?cap.nativePromise("LabelText","recognize",args):cap.Plugins!.LabelText!.recognize(args);
+     try{
+      const response=await Promise.race([native,cancelSignal,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error("native OCR timeout")),15000)})]) as {text?:unknown};
+      check();
+      return typeof response?.text==="string"?response.text.slice(0,2000).trim():"";
+     }finally{clearTimeout(timer);}
+    };
+    nativeText=await nativePass(primary);
     if(adequate(nativeText))return nativeText;
+    if(retry!==primary){
+     onProgress("기기에서 라벨 대비를 높여 다시 읽고 있어요…");
+     const enhanced=await nativePass(retry);
+     if(textScore(enhanced)>textScore(nativeText))nativeText=enhanced;
+     if(adequate(nativeText))return nativeText;
+    }
    }catch{check();}
    finally{clearTimeout(timer);}
    onProgress("다른 인식 방식으로 글자를 보완하고 있어요…");

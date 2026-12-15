@@ -19,6 +19,8 @@ const assert=require('node:assert/strict');
    ambiguity:extractLabelFields('WHISKY\nGIN\nWINE'),
    percentages:extractLabelFields('100% agave\nTequila\n40% vol\n750ml'),
    localized:extractLabelFields('Vino tinto\nCosecha 2022\n750 밀리리터'),
+   japanese:extractLabelFields('純米大吟醸\n精米歩合 45%\nアルコール分 16度\n720ml'),
+   korean:extractLabelFields('막걸리\n알코올 6%\n750 밀리리터'),
    whisky:extractLabelFields('Single Malt Scotch Whisky\n12 Years Old\n43% vol\n700 ml'),
    matched:makeScanDraft('JOHNNIE WALKER BLACK LABEL 40% 700ml',undefined,matchProducts('JOHNNIE WALKER BLACK LABEL')[0])
   };
@@ -34,8 +36,10 @@ const assert=require('node:assert/strict');
  assert.equal(result.conflict.vintage,undefined);assert.equal(result.conflict.abv,undefined);assert.equal(result.conflict.volumeMl,undefined);
  assert.equal(result.yearNotVintage.vintage,undefined);
  assert.equal(result.ambiguity.category,undefined);
- assert.equal(result.percentages.abv,undefined,'Ambiguous percentages must not be used as ABV');
+ assert.equal(result.percentages.abv,40,'Explicit alcohol percentage wins over agave percentage');
  assert.equal(result.localized.vintage,2022);assert.equal(result.localized.volumeMl,750);
+ assert.equal(result.japanese.abv,16);assert.equal(result.japanese.category,'sake');
+ assert.equal(result.korean.abv,6);assert.equal(result.korean.category,'makgeolli');
  assert.equal(result.whisky.ageYears,12);assert.equal(result.whisky.country,'Scotland');
  assert.equal(result.matched.name,'Johnnie Walker Black Label');assert.equal(result.matched.abv,40);assert.equal(result.matched.volumeMl,700);
  await page.getByRole('button',{name:'술 추가',exact:true}).click();

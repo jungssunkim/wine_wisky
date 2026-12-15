@@ -72,7 +72,7 @@ const noise=(s:string)=>s.length<3||!/\p{L}{3}/u.test(s)||/^[\d\s.,%]+$/.test(s)
 /** Extract only label-backed hints. No external catalog, invented brand,
  * default bottle volume, price, or assumed alcohol content. */
 export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]):LabelFields {
- const text=normalize(raw.slice(0,2000));
+ const text=normalize(raw.slice(0,4002));
  const flat=key(text.replace(/\s+/g," "));
  const lines=text.split(/\r?\n/).map(s=>s.trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu,"")).filter(Boolean);
  const grapes=varieties.filter(([pattern])=>pattern.test(flat));
@@ -84,9 +84,17 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
  const region=one(foundRegions.map(([,r])=>r));
  // A region alone is a wine/spirit origin hint, not a product identity.
  const country=one([...countries.filter(([p])=>p.test(flat)).map(([,v])=>v),...foundRegions.map(([, ,v])=>v)]);
- const abvs=[...text.matchAll(/(?:\b(?:alc(?:ohol)?\.?|abv)\s*[:.]?\s*)?(?<![\d.,])(\d{1,3}(?:[.,]\d{1,2})?)\s*%[ \t]*(?:vol\.?|abv|a\/v)?/gi)]
-   .filter(m=>!!m[0].match(/alc|abv|vol|a\/v/i)||!/\b(?:rice|polish|정미율|精米)\s*$/i.test(text.slice(Math.max(0,(m.index??0)-24),m.index??0)))
-   .filter(m=>!/\b(?:rice polishing|polishing ratio|rice|juice|grape|sugar|malt)\b|정미율|精米/i.test(text.slice(Math.max(0,(m.index??0)-24),(m.index??0)+m[0].length+18))||/alc|abv|vol|a\/v/i.test(m[0]))
+ // Prefer explicitly marked alcohol values over rice-polishing, grape,
+ // agave, sugar and other percentages. An unmarked percent is a hint only.
+ const abvTokens=[...text.matchAll(/(?:\b(?:alc(?:ohol)?\.?|abv)\s*[:.]?\s*|(?:알코올(?:분)?|알콜|도수|アルコール(?:分|度数)?|酒精度)\s*[:：]?\s*)?(?<![\d.,])(\d{1,3}(?:[.,]\d{1,2})?)\s*%[ \t]*(?:vol\.?|abv|a\/v)?/gi)];
+ const explicitAbvs=abvTokens.filter(m=>/alc|abv|vol|a\/v|알코올|알콜|도수|アルコール|酒精度/i.test(m[0]));
+ const localizedAbvs=[...text.matchAll(/(?:알코올(?:분)?|알콜|도수|アルコール(?:分|度数)?|酒精度)\s*[:：]?\s*(\d{1,2}(?:[.,]\d)?)\s*(?:도|度)/g)];
+ const plainAbvs=abvTokens.filter(m=>{
+  const before=text.slice(Math.max(0,(m.index??0)-28),m.index??0);
+  const after=text.slice((m.index??0)+m[0].length,(m.index??0)+m[0].length+25);
+  return category!=="sake" && !/\b(?:rice|polishing|juice|grape|sugar|malt|agave|natural|fruit)\b|정미율|精米|원재료/i.test(before+" "+after);
+ });
+ const abvs=(explicitAbvs.length||localizedAbvs.length?[...explicitAbvs,...localizedAbvs]:plainAbvs)
    .map(m=>Number(m[1].replace(",","."))).filter(v=>v>=0&&v<=100);
  const volumes=[...text.matchAll(/(?:^|[^\p{L}\p{N}.])(\d{1,5}(?:[.,]\d{1,3})?)\s*(ml|cl|litres?|liters?|l|㎖|밀리리터)(?![\p{L}\p{N}])/giu)]
    .map(m=>Number(m[1].replace(",","."))* (/^(?:cl)$/i.test(m[2])?10:/^(?:l|litres?|liters?)$/i.test(m[2])?1000:1))
@@ -95,7 +103,7 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
  const age=category==="whisky"||category==="brandy"||category==="rum"?one([...flat.matchAll(/\b(\d{1,3})\s*(?:years?\s+old|year old|yo|years? aged)\b/g)].map(m=>Number(m[1])).filter(v=>v<=200)):undefined;
  const fields:LabelFields={category,country,region:foundRegions.length===1?region:undefined,abv:one(abvs),volumeMl:one(volumes),ageYears:age};
  const nameLines=lines.filter(l=>!noise(l)&&!varieties.some(([p])=>p.test(key(l)))&&!regions.some(([p])=>p.test(key(l)))&&!countries.some(([p])=>p.test(key(l)))&&!/\d+\s*(?:%|ml\b|cl\b|l\b)/i.test(l)&&!/\b(?:wine|vino|whisky|whiskey|sake|beer)\b/i.test(l));
- const fallback=lines.find(l=>!noise(l));
+ const fallback=lines.find(l=>!noise(l)&&!/^(?:\d+(?:[.,]\d+)?\s*(?:%|ml|cl|l)|\d{4})\b/i.test(l));
  if(category==="wine"){
   const style=/\b(?:champagne|prosecco|cava|sparkling|espumoso)\b/i.test(flat)?"스파클링":/\b(?:rose|rosado)\b/i.test(flat)?"로제":/\b(?:red wine|vino tinto|vin rouge)\b/i.test(flat)?"레드":/\b(?:white wine|vino blanco|vin blanc)\b/i.test(flat)?"화이트":one(grapes.map(([, ,s])=>s));
   const variety=grapes.map(([,v])=>v).join(", ");

@@ -311,3 +311,12 @@ button:disabled { opacity: .55; cursor: wait; }
 .scan-back-label summary { cursor: pointer; min-height: 36px; line-height: 1.5; font-weight: 600; }
 .scan-back-label .scan-query { display: grid; gap: 8px; margin: 12px 0; }
 .scan-back-photo { display: block; max-width: 100%; max-height: 200px; object-fit: contain; margin: 12px auto; border-radius: 10px; }
+
+.scan-crop-controls { margin: 12px 0; padding: 12px; border: 1px solid #715238; border-radius: 12px; }
+.scan-crop-controls summary { min-height: 36px; cursor: pointer; }
+.scan-crop-stage { display: flex; justify-content: center; padding: 8px 0 16px; }
+.scan-crop-image { position: relative; max-width: 100%; overflow: hidden; border-radius: 8px; }
+.scan-crop-image img { display: block; max-width: 100%; max-height: 260px; width: auto; height: auto; }
+.scan-crop-outline { position: absolute; border: 2px solid #f4ce8b; box-shadow: 0 0 0 999px rgba(0,0,0,.55); pointer-events: none; }
+.scan-crop-edge { display: grid; gap: 5px; padding: 6px 0; font-size: 13px; }
+.scan-crop-edge input { width: 100%; min-height: 40px; accent-color: #d5a15e; }

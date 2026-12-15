@@ -23,6 +23,9 @@ const assert=require('node:assert/strict');
    const nativeOnly=workers===0;
    window.Capacitor.nativePromise=async()=>({text:'??'});
    const weak=await readSmartLabel(source,source,()=>{},'eng').promise;
+   let retryCalls=0;
+   window.Capacitor.nativePromise=async()=>({text:++retryCalls===1?'??':output});
+   const enhanced=await readSmartLabel(source,'data:image/png;base64,AAAA',()=>{},'eng').promise;
    window.Capacitor.nativePromise=async()=>{throw Error('unavailable')};
    const failed=await readSmartLabel(source,source,()=>{},'eng').promise;
    window.Capacitor.nativePromise=()=>new Promise(()=>{});
@@ -30,10 +33,11 @@ const assert=require('node:assert/strict');
    const outcome=canceled.promise.then(()=>false,()=>true);
    canceled.cancel();
    const cancelOk=await outcome;
-   return {good,nativeOnly,weak,failed,calls,workers,cancelOk};
+   return {good,nativeOnly,weak,enhanced,retryCalls,failed,calls,workers,cancelOk};
   }finally{window.Worker=Native;window.Capacitor=old}
  });
  assert(result.nativeOnly);assert.equal(result.good,result.weak);assert.equal(result.good,result.failed);
+ assert.equal(result.enhanced,result.good);assert.equal(result.retryCalls,2);
  assert.deepEqual(result.calls,[['LabelText','recognize','spa']]);assert.equal(result.workers,2);assert(result.cancelOk);
  console.log('Smart label native preference, weak-result fallback, native failure and cancellation PASS');
  }finally{await browser.close()}
