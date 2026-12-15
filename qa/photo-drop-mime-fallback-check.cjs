@@ -7,7 +7,12 @@ const paste = editor.match(/onPaste=\{e=>\{[\s\S]*?\}\}/)?.[0];
 assert.ok(drop, "Photo drop handler must exist");
 assert.ok(paste, "Photo clipboard handler must exist");
 for (const [name, handler] of [["drop", drop], ["paste", paste]]) {
- if (name === "drop") {\n assert.match(handler, /files\.find\(f=>f\.type\.startsWith/, "Drop must prioritize explicitly identified image files");\n assert.match(handler, /files\.find\(f=>!f\.type\|\|f\.type==="application\/octet-stream"\)/, "Drop must also accept metadata-free files for signature validation");\n} else {\n assert.match(handler, /files\?\.\[0\]/, "Paste must accept metadata-free clipboard files");\n}
+ if (name === "drop") {
+ assert.match(handler, /files\.find\(f=>f\.type\.startsWith/, "Drop must prioritize explicitly identified image files");
+ assert.match(handler, /files\.find\(f=>!f\.type\|\|f\.type==="application\/octet-stream"\)/, "Drop must also accept metadata-free files for signature validation");
+} else {
+ assert.match(handler, /files\?\.\[0\]/, "Paste must accept metadata-free clipboard files");
+}
  assert.match(handler, /if\(file\).*selectPhoto\(file\)/, name + " must send selected file through validation");
  assert.match(handler, /selectPhoto\(file\)/, name + " must validate the selected file");
 }
