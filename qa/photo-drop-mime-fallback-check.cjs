@@ -11,7 +11,9 @@ for (const [name, handler] of [["drop", drop], ["paste", paste]]) {
  assert.match(handler, /files\.find\(f=>f\.type\.startsWith/, "Drop must prioritize explicitly identified image files");
  assert.match(handler, /files\.find\(f=>!f\.type\|\|f\.type==="application\/octet-stream"\)/, "Drop must also accept metadata-free files for signature validation");
 } else {
- assert.match(handler, /files\?\.\[0\]/, "Paste must accept metadata-free clipboard files");
+ assert.match(handler, /Array\.from\(e\.clipboardData\.files\?\?\[\]\)/, "Paste must inspect all clipboard files");
+ assert.match(handler, /files\.find\(f=>f\.type\.startsWith/, "Paste must prioritize image files even when text is first");
+ assert.match(handler, /files\.find\(f=>!f\.type\|\|f\.type==="application\/octet-stream"\)/, "Paste must retain signature-validated metadata-free fallback");
 }
  assert.match(handler, /if\(file\).*selectPhoto\(file\)/, name + " must send selected file through validation");
  assert.match(handler, /selectPhoto\(file\)/, name + " must validate the selected file");
