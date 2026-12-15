@@ -300,3 +300,9 @@ button:disabled { opacity: .55; cursor: wait; }
 .bottom-nav { grid-template-columns: 1fr 1fr 64px 1fr 1fr; }
 
 .cutout-comparison {display:grid;grid-template-columns:1fr 1fr;gap:10px}.cutout-comparison img {width:100%;height:160px;object-fit:contain;background:repeating-conic-gradient(#554b40 0% 25%,#302720 0% 50%) 0 0/16px 16px;border-radius:8px}.cutout-comparison button {grid-column:1/-1}
+
+.scan-extracted { margin: 12px 0; padding: 14px; border: 1px solid #715238; border-radius: 14px; background: #1b1511; }
+.scan-extracted h3 { font-size: 17px; overflow-wrap: anywhere; }
+.scan-extracted p { font-size: 13px; line-height: 1.6; color: #cbb8a5; }
+.scan-extracted button { width: 100%; }
+.scan-page select { color: #f4eee7; background: #1b1511; border: 1px solid #715238; padding: 10px; border-radius: 10px; min-height: 44px; font: inherit; }

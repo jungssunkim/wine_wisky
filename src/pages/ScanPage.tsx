@@ -3,6 +3,7 @@ import { useConfirmLeave, useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Camera, ImagePlus } from "lucide-react";
 import type { Bottle } from "../types";
+import { categories } from "../data/categories";
 import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { prepareLabelPhoto } from "../lib/bottlePhoto";
 import { prepareLabelImages } from "../lib/labelImage";
@@ -174,12 +175,13 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     <details className="supported-products"><summary>현재 지원 제품 보기</summary><ul>{productCatalog.map(p => <li key={p.id}>{p.name}</li>)}</ul></details>
     {searched && <section className="scan-results"><h2>확인할 제품 후보</h2>
       {!matches.length && <p role="status">공식 등록 제품과 일치하지 않아도 라벨에서 읽은 정보로 등록할 수 있어요.</p>}
-      {hasExtracted && <section className="scan-candidate" aria-label="라벨 자동 입력 초안">
+      {hasExtracted && <section className="scan-extracted" aria-label="라벨 자동 입력 초안">
         <h3>라벨에서 추출한 정보</h3>
         <p>자동 추출 초안 · 실제 라벨과 비교해 주세요. 제품 DB 조회 결과가 아닙니다.</p>
         <dl className="purchase-details">
           <div><dt>제품명</dt><dd>{extracted.name || "확인 필요"}</dd></div>
-          <div><dt>주류 종류</dt><dd>{extracted.category === "other" ? "확인 필요" : extracted.category === "wine" ? "와인" : extracted.category}</dd></div>
+          <div><dt>주류 종류</dt><dd>{extracted.category === "other" ? "확인 필요" : categories.find(c=>c.value===extracted.category)?.label}</dd></div>
+          {extracted.brand && <div><dt>라벨 브랜드 추정</dt><dd>{extracted.brand}</dd></div>}
           {extracted.style && <div><dt>스타일</dt><dd>{extracted.style}</dd></div>}
           {extracted.ingredients && <div><dt>품종</dt><dd>{extracted.ingredients}</dd></div>}
           {extracted.vintage && <div><dt>빈티지</dt><dd>{extracted.vintage}</dd></div>}

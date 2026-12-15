@@ -1,6 +1,6 @@
 import type { Bottle } from "../types";
 
-type LabelFields = Partial<Pick<Bottle,"name"|"category"|"country"|"region"|"ingredients"|"style"|"vintage"|"ageYears"|"abv"|"volumeMl">>;
+type LabelFields = Partial<Pick<Bottle,"name"|"brand"|"category"|"country"|"region"|"ingredients"|"style"|"vintage"|"ageYears"|"abv"|"volumeMl">>;
 const normalize=(s:string)=>s.normalize("NFKC").replace(/\u00ad/g,"").replace(/[‐‑–—]/g,"-");
 const key=(s:string)=>normalize(s).normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
 const varieties: [RegExp,string,string][] = [
@@ -76,24 +76,25 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
  const flat=key(text.replace(/\s+/g," "));
  const lines=text.split(/\r?\n/).map(s=>s.trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu,"")).filter(Boolean);
  const grapes=varieties.filter(([pattern])=>pattern.test(flat));
- const explicit=one(classes.filter(([pattern])=>pattern.test(flat)).map(([,category])=>category));
+ const explicitMatches=classes.filter(([pattern])=>pattern.test(flat)).map(([,category])=>category);
+ const explicit=one(explicitMatches);
  const wineEvidence=grapes.length>0||/\b(?:wine|vino|vin rouge|vin blanc|champagne|prosecco|cava)\b|와인/i.test(flat);
- const category=knownCategory??explicit??(wineEvidence?"wine":undefined);
+ const category=knownCategory??explicit??(!explicitMatches.length&&wineEvidence?"wine":undefined);
  const foundRegions=regions.filter(([p])=>p.test(flat));
  const region=one(foundRegions.map(([,r])=>r));
  // A region alone is a wine/spirit origin hint, not a product identity.
  const country=one([...countries.filter(([p])=>p.test(flat)).map(([,v])=>v),...foundRegions.map(([, ,v])=>v)]);
- const abvs=[...text.matchAll(/(?:\b(?:alc(?:ohol)?\.?|abv)\s*[:.]?\s*)?(\d{1,2}(?:[.,]\d{1,2})?)\s*%\s*(?:vol\.?|abv|a\/v)?/gi)]
+ const abvs=[...text.matchAll(/(?:\b(?:alc(?:ohol)?\.?|abv)\s*[:.]?\s*)?(?<![\d.,])(\d{1,3}(?:[.,]\d{1,2})?)\s*%[ \t]*(?:vol\.?|abv|a\/v)?/gi)]
    .filter(m=>!!m[0].match(/alc|abv|vol|a\/v/i)||!/\b(?:rice|polish|정미율|精米)\s*$/i.test(text.slice(Math.max(0,(m.index??0)-24),m.index??0)))
    .filter(m=>!/\b(?:rice polishing|polishing ratio|rice|juice|grape|sugar|malt)\b|정미율|精米/i.test(text.slice(Math.max(0,(m.index??0)-24),(m.index??0)+m[0].length+18))||/alc|abv|vol|a\/v/i.test(m[0]))
    .map(m=>Number(m[1].replace(",","."))).filter(v=>v>=0&&v<=100);
- const volumes=[...text.matchAll(/(?:^|[^\p{L}\p{N}.])(\d{1,5}(?:[.,]\d{1,3})?)\s*(ml|cl|litres?|liters?|l|㎖|밀리리터)\b/giu)]
+ const volumes=[...text.matchAll(/(?:^|[^\p{L}\p{N}.])(\d{1,5}(?:[.,]\d{1,3})?)\s*(ml|cl|litres?|liters?|l|㎖|밀리리터)(?![\p{L}\p{N}])/giu)]
    .map(m=>Number(m[1].replace(",","."))* (/^(?:cl)$/i.test(m[2])?10:/^(?:l|litres?|liters?)$/i.test(m[2])?1000:1))
    .filter(v=>Number.isInteger(v)&&v>=1&&v<=100000);
- const standaloneYears=lines.filter(l=>/^(?:vintage\s*[:.]?\s*)?(?:19|20)\d{2}$/i.test(l)).map(l=>Number(l.match(/\d{4}/)![0])).filter(v=>v<=new Date().getFullYear()+1);
+ const standaloneYears=lines.filter(l=>/^(?:(?:vintage|cosecha|millesime|annata)\s*[:.]?\s*)?(?:19|20)\d{2}$/i.test(key(l))).map(l=>Number(l.match(/\d{4}/)![0])).filter(v=>v<=new Date().getFullYear()+1);
  const age=category==="whisky"||category==="brandy"||category==="rum"?one([...flat.matchAll(/\b(\d{1,3})\s*(?:years?\s+old|year old|yo|years? aged)\b/g)].map(m=>Number(m[1])).filter(v=>v<=200)):undefined;
  const fields:LabelFields={category,country,region:foundRegions.length===1?region:undefined,abv:one(abvs),volumeMl:one(volumes),ageYears:age};
- const nameLines=lines.filter(l=>!noise(l)&&!varieties.some(([p])=>p.test(key(l)))&&!regions.some(([p])=>p.test(key(l)))&&!countries.some(([p])=>p.test(key(l)))&&!/\d+\s*(?:%|ml|cl)\b/i.test(l)&&!/\b(?:wine|vino|whisky|whiskey|sake|beer)\b/i.test(l));
+ const nameLines=lines.filter(l=>!noise(l)&&!varieties.some(([p])=>p.test(key(l)))&&!regions.some(([p])=>p.test(key(l)))&&!countries.some(([p])=>p.test(key(l)))&&!/\d+\s*(?:%|ml\b|cl\b|l\b)/i.test(l)&&!/\b(?:wine|vino|whisky|whiskey|sake|beer)\b/i.test(l));
  const fallback=lines.find(l=>!noise(l));
  if(category==="wine"){
   const style=/\b(?:champagne|prosecco|cava|sparkling|espumoso)\b/i.test(flat)?"스파클링":/\b(?:rose|rosado)\b/i.test(flat)?"로제":/\b(?:red wine|vino tinto|vin rouge)\b/i.test(flat)?"레드":/\b(?:white wine|vino blanco|vin blanc)\b/i.test(flat)?"화이트":one(grapes.map(([, ,s])=>s));
@@ -105,6 +106,7 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
   if(brand&&/^(?:de|del|du|des|di|da)\s+\p{L}/iu.test(lines[candidateIndex+1]??""))brand+=" "+lines[candidateIndex+1];
   if(!brand&&fallback&&!varieties.some(([p])=>p.test(key(fallback)))&&!regions.some(([p])=>p.test(key(fallback))))brand=fallback;
   const pieces=[brand?title(brand):"",tier?title(tier):"",...grapes.map(([,v])=>v)].filter(Boolean);
+  if(brand) fields.brand=title(brand).slice(0,100);
   fields.name=pieces.join(" ").slice(0,100)||undefined;
   fields.ingredients=variety.slice(0,100)||undefined;
   fields.style=style;

@@ -46,7 +46,7 @@ export function makeScanDraft(text: string, photo?: string, product?: CatalogPro
   const appearance = categories.find(c => c.value === category)!;
   return {
     id: "scan-draft", name: product?.name ?? hints.name ?? "",
-    shortName: product?.name ?? hints.name ?? "", brand: product?.brand ?? "", category,
+    shortName: product?.name ?? hints.name ?? "", brand: product?.brand ?? hints.brand ?? "", category,
     country: product?.country ?? hints.country ?? "", region: hints.region,
     abv: hints.abv ?? product?.abv ?? 0, volumeMl: hints.volumeMl ?? 0,
     vintage: hints.vintage, ingredients: hints.ingredients, style: hints.style, ageYears: hints.ageYears,

@@ -16,13 +16,16 @@ const assert=require('node:assert/strict');
    sake:extractLabelFields('Junmai Daiginjo\nRice polishing ratio 45%\nAlcohol 16% vol\n720 ml'),
    conflict:extractLabelFields('Wine\n2019\n2020\n13% vol\n14% vol\n750 ml\n375 ml'),
    yearNotVintage:extractLabelFields('Wine\nEstablished 1998\n2023 bottling'),
+   ambiguity:extractLabelFields('WHISKY\nGIN\nWINE'),
+   percentages:extractLabelFields('100% agave\nTequila\n40% vol\n750ml'),
+   localized:extractLabelFields('Vino tinto\nCosecha 2022\n750 밀리리터'),
    whisky:extractLabelFields('Single Malt Scotch Whisky\n12 Years Old\n43% vol\n700 ml'),
    matched:makeScanDraft('JOHNNIE WALKER BLACK LABEL 40% 700ml',undefined,matchProducts('JOHNNIE WALKER BLACK LABEL')[0])
   };
  },sample);
  const d=result.draft;
  assert.equal(d.name,'Alma De Chile Gran Reserva Cabernet Sauvignon');
- assert.equal(d.category,'wine');assert.equal(d.ingredients,'Cabernet Sauvignon');assert.equal(d.vintage,2024);
+ assert.equal(d.brand,'Alma De Chile');assert.equal(d.category,'wine');assert.equal(d.ingredients,'Cabernet Sauvignon');assert.equal(d.vintage,2024);
  assert.equal(d.country,'Chile');assert.equal(d.region,'Maule Valley');assert.equal(d.style,'레드');
  assert.equal(d.abv,0);assert.equal(d.volumeMl,0);assert(d.priceIsUnknown);assert.equal(d.sourceLinks,undefined);
  assert.equal(result.unknown.name,'UNKNOWN BOTTLE');assert.equal(result.unknown.category,'other');
@@ -30,6 +33,9 @@ const assert=require('node:assert/strict');
  assert.equal(result.sake.abv,16);assert.equal(result.sake.category,'sake');assert.equal(result.sake.volumeMl,720);
  assert.equal(result.conflict.vintage,undefined);assert.equal(result.conflict.abv,undefined);assert.equal(result.conflict.volumeMl,undefined);
  assert.equal(result.yearNotVintage.vintage,undefined);
+ assert.equal(result.ambiguity.category,undefined);
+ assert.equal(result.percentages.abv,undefined,'Ambiguous percentages must not be used as ABV');
+ assert.equal(result.localized.vintage,2022);assert.equal(result.localized.volumeMl,750);
  assert.equal(result.whisky.ageYears,12);assert.equal(result.whisky.country,'Scotland');
  assert.equal(result.matched.name,'Johnnie Walker Black Label');assert.equal(result.matched.abv,40);assert.equal(result.matched.volumeMl,700);
  await page.getByRole('button',{name:'술 추가',exact:true}).click();
