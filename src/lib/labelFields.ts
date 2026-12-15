@@ -2,7 +2,7 @@ import type { Bottle } from "../types";
 
 type LabelFields = Partial<Pick<Bottle,"name"|"brand"|"category"|"country"|"region"|"ingredients"|"style"|"vintage"|"ageYears"|"abv"|"volumeMl">>;
 const normalize=(s:string)=>s.normalize("NFKC").replace(/\u00ad/g,"").replace(/[‐‑–—]/g,"-");
-const key=(s:string)=>normalize(s).normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
+const key=(s:string)=>normalize(s).normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu,"$1").normalize("NFC").toLowerCase();
 const varieties: [RegExp,string,string][] = [
  [/\bcabernet\s+sauvignon\b|카베르네\s*소비뇽/i,"Cabernet Sauvignon","레드"],
  [/\bcabernet\s+franc\b/i,"Cabernet Franc","레드"],

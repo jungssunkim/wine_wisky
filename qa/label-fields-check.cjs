@@ -21,6 +21,9 @@ const assert=require('node:assert/strict');
    localized:extractLabelFields('Vino tinto\nCosecha 2022\n750 밀리리터'),
    japanese:extractLabelFields('純米大吟醸\n精米歩合 45%\nアルコール分 16度\n720ml'),
    korean:extractLabelFields('막걸리\n알코올 6%\n750 밀리리터'),
+   koreanWine:extractLabelFields('칠레 와인\n카베르네 소비뇽\n2024'),
+   japaneseShochu:extractLabelFields('焼酎\nアルコール分 25度\n720ml'),
+   accent:extractLabelFields('CARMÉNÈRE\nMaule Valley\n2023'),
    noisy:extractLabelFields('Age\nDE CHILE\nUMITED Son OAK AGE\nGRAN RESERVA\nCABERNET SAUVIGNO\n20124\nDo, ones'),
    combinedName:extractLabelFields('ALMA DE CHILE GRAN RESERVA CABERNET SAUVIGNON\n2024\nMAULE VALLEY'),
    whisky:extractLabelFields('Single Malt Scotch Whisky\n12 Years Old\n43% vol\n700 ml'),
@@ -42,6 +45,9 @@ const assert=require('node:assert/strict');
  assert.equal(result.localized.vintage,2022);assert.equal(result.localized.volumeMl,750);
  assert.equal(result.japanese.abv,16);assert.equal(result.japanese.category,'sake');
  assert.equal(result.korean.abv,6);assert.equal(result.korean.category,'makgeolli');
+ assert.equal(result.koreanWine.category,'wine');assert.equal(result.koreanWine.ingredients,'Cabernet Sauvignon');assert.equal(result.koreanWine.country,'Chile');
+ assert.equal(result.japaneseShochu.category,'shochu');assert.equal(result.japaneseShochu.abv,25);
+ assert.equal(result.accent.ingredients,'Carménère');assert.equal(result.accent.country,'Chile');
  assert.equal(result.noisy.ingredients,'Cabernet Sauvignon');assert.equal(result.noisy.category,'wine');
  assert.equal(result.noisy.name,undefined);assert.equal(result.noisy.brand,undefined);assert.equal(result.noisy.vintage,undefined);
  assert.equal(result.combinedName.name,'Alma De Chile Gran Reserva Cabernet Sauvignon');

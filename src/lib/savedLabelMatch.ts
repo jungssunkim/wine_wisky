@@ -3,7 +3,7 @@ import { categories } from "../data/categories";
 import { makeScanDraft } from "../data/productCatalog";
 import { extractLabelFields } from "./labelFields";
 
-const key=(value:string)=>value.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+const key=(value:string)=>value.normalize("NFKD").replace(/(\p{Script=Latin})\p{M}+/gu,"$1").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
 const generic=/^(?:wine|red wine|white wine|whisky|whiskey|beer|sake|vodka|gin|rum|soju|makgeolli|cabernet sauvignon|merlot|chardonnay|와인|레드 와인|화이트 와인|위스키|소주|막걸리|맥주|사케)$/i;
 const meaningful=(value:string)=>value.length>=5 && !generic.test(value);
 const conflicts=(a:string|undefined,b:string|undefined)=>!!a&&!!b&&key(a)!==key(b);
