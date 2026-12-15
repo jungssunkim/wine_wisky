@@ -244,7 +244,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         <h3>라벨에서 추출한 정보</h3>
         <p>자동 추출 초안 · 실제 라벨과 비교해 주세요. 제품 DB 조회 결과가 아닙니다.</p>
         <dl className="purchase-details">
-          <div><dt>제품명</dt><dd>{extracted.name || "확인 필요"}</dd></div>
+          <div><dt>제품명</dt><dd>{extracted.name || "브랜드가 불명확해 확인 필요"}</dd></div>
           <div><dt>주류 종류</dt><dd>{extracted.category === "other" ? "확인 필요" : categories.find(c=>c.value===extracted.category)?.label}</dd></div>
           {extracted.brand && <div><dt>라벨 브랜드 추정</dt><dd>{extracted.brand}</dd></div>}
           {extracted.style && <div><dt>스타일</dt><dd>{extracted.style}</dd></div>}

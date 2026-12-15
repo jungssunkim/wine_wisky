@@ -23,6 +23,40 @@ const varieties: [RegExp,string,string][] = [
  [/\bgewurztraminer\b/i,"Gewürztraminer","화이트"],
  [/\bmoscato\b|\bmuscat\b|모스카토/i,"Moscato / Muscat","화이트"]
 ];
+// Only known multiword grape terms get a narrowly bounded typo correction.
+// This does not fuzzy-match brands, vintages, product variants or arbitrary names.
+function oneEdit(a:string,b:string):boolean {
+ if(a===b)return true;
+ if(Math.abs(a.length-b.length)>1)return false;
+ let i=0,j=0,edits=0;
+ while(i<a.length&&j<b.length){
+  if(a[i]===b[j]){i++;j++;continue;}
+  if(++edits>1)return false;
+  if(a.length>=b.length)i++;
+  if(b.length>=a.length)j++;
+ }
+ return edits+(a.length-i)+(b.length-j)<=1;
+}
+const multiwordVarieties:Record<string,string[]>={
+ "Cabernet Sauvignon":["cabernet sauvignon"],"Cabernet Franc":["cabernet franc"],
+ "Sauvignon Blanc":["sauvignon blanc"],"Pinot Noir":["pinot noir"],
+ "Pinot Gris / Grigio":["pinot gris","pinot grigio"],"Chenin Blanc":["chenin blanc"]
+};
+function grapesIn(value:string){
+ const normalized=key(value);
+ const words=normalized.match(/[a-z]+/g)??[];
+ return varieties.filter(([pattern,name])=>{
+  if(pattern.test(normalized))return true;
+  return (multiwordVarieties[name]??[]).some(phrase=>{
+   const [first,second]=phrase.split(" ");
+   // One word must be exact, and the corrected word must have >= 5 letters.
+   return words.some((word,i)=>i+1<words.length&&(
+    (word===first&&second.length>=5&&oneEdit(words[i+1],second))||
+    (words[i+1]===second&&first.length>=5&&oneEdit(word,first))
+   ));
+  });
+ });
+}
 const regions: [RegExp,string,string][] = [
  [/\bmaule\s+valley\b|\bvalle\s+del\s+maule\b/i,"Maule Valley","Chile"],
  [/\bmaipo\s+valley\b|\bvalle\s+del\s+maipo\b/i,"Maipo Valley","Chile"],
@@ -75,7 +109,7 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
  const text=normalize(raw.slice(0,4002));
  const flat=key(text.replace(/\s+/g," "));
  const lines=text.split(/\r?\n/).map(s=>s.trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu,"")).filter(Boolean);
- const grapes=varieties.filter(([pattern])=>pattern.test(flat));
+ const grapes=grapesIn(flat);
  const explicitMatches=classes.filter(([pattern])=>pattern.test(flat)).map(([,category])=>category);
  const explicit=one(explicitMatches);
  const wineEvidence=grapes.length>0||/\b(?:wine|vino|vin rouge|vin blanc|champagne|prosecco|cava)\b|와인/i.test(flat);
@@ -102,20 +136,46 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
  const standaloneYears=lines.filter(l=>/^(?:(?:vintage|cosecha|millesime|annata)\s*[:.]?\s*)?(?:19|20)\d{2}$/i.test(key(l))).map(l=>Number(l.match(/\d{4}/)![0])).filter(v=>v<=new Date().getFullYear()+1);
  const age=category==="whisky"||category==="brandy"||category==="rum"?one([...flat.matchAll(/\b(\d{1,3})\s*(?:years?\s+old|year old|yo|years? aged)\b/g)].map(m=>Number(m[1])).filter(v=>v<=200)):undefined;
  const fields:LabelFields={category,country,region:foundRegions.length===1?region:undefined,abv:one(abvs),volumeMl:one(volumes),ageYears:age};
- const nameLines=lines.filter(l=>!noise(l)&&!varieties.some(([p])=>p.test(key(l)))&&!regions.some(([p])=>p.test(key(l)))&&!countries.some(([p])=>p.test(key(l)))&&!/\d+\s*(?:%|ml\b|cl\b|l\b)/i.test(l)&&!/\b(?:wine|vino|whisky|whiskey|sake|beer)\b/i.test(l));
  const fallback=lines.find(l=>!noise(l)&&!/^(?:\d+(?:[.,]\d+)?\s*(?:%|ml|cl|l)|\d{4})\b/i.test(l));
  if(category==="wine"){
   const style=/\b(?:champagne|prosecco|cava|sparkling|espumoso)\b/i.test(flat)?"스파클링":/\b(?:rose|rosado)\b/i.test(flat)?"로제":/\b(?:red wine|vino tinto|vin rouge)\b/i.test(flat)?"레드":/\b(?:white wine|vino blanco|vin blanc)\b/i.test(flat)?"화이트":one(grapes.map(([, ,s])=>s));
   const variety=grapes.map(([,v])=>v).join(", ");
-  const tier=lines.find(l=>/^(?:gran reserva|grand reserve|grande reserve|reserva|reserve|riserva)$/i.test(key(l)));
-  // Handle a decorative two-line brand, e.g. "ALMA" / "DE CHILE".
-  const candidateIndex=lines.findIndex(l=>nameLines.includes(l));
-  let brand=candidateIndex>=0?lines[candidateIndex]:"";
-  if(brand&&/^(?:de|del|du|des|di|da)\s+\p{L}/iu.test(lines[candidateIndex+1]??""))brand+=" "+lines[candidateIndex+1];
-  if(!brand&&fallback&&!varieties.some(([p])=>p.test(key(fallback)))&&!regions.some(([p])=>p.test(key(fallback))))brand=fallback;
-  const pieces=[brand?title(brand):"",tier?title(tier):"",...grapes.map(([,v])=>v)].filter(Boolean);
-  if(brand) fields.brand=title(brand).slice(0,100);
-  fields.name=pieces.join(" ").slice(0,100)||undefined;
+  const tierPattern=/\b(?:gran reserva|grand reserve|grande reserve|reserva|reserve|riserva)\b/i;
+  const tier=text.match(tierPattern)?.[0];
+  const isDescriptor=(line:string)=>descriptive.test(key(line))||/\boak\s+ag(?:e|ed|ing)\b|\b(?:limited|umited)\s+edition\b/i.test(key(line));
+  const viable=(line:string)=>line.length>=4&&!noise(line)&&!isDescriptor(line)&&!grapesIn(line).length
+    &&!regions.some(([p])=>p.test(key(line)))&&!countries.some(([p])=>p.test(key(line)))
+    &&!/\d+\s*(?:%|ml\b|cl\b|l\b)/i.test(line)&&!/\b(?:wine|vino|whisky|whiskey|sake|beer)\b/i.test(line)
+    &&!/^(?:de|del|du|des|di|da)\s+/i.test(line);
+  // The brand usually precedes tier, illustration captions and varietal.
+  // If it was unreadable, do not invent a name from footer/illustration noise.
+  const marker=lines.findIndex(l=>isDescriptor(l)||grapesIn(l).length>0||tierPattern.test(key(l))||/^\d{4}$/.test(l));
+  const header=marker<0?lines:lines.slice(0,marker);
+  let brand="";
+  const at=header.findIndex(viable);
+  if(at>=0){
+   brand=header[at];
+   if(/^(?:de|del|du|des|di|da)\s+\p{L}/iu.test(header[at+1]??""))brand+=" "+header[at+1];
+  }else if(header.length===1&&!noise(header[0])&&!isDescriptor(header[0])&&header[0].length>=4
+   &&!grapesIn(header[0]).length&&!/^(?:de|del|du|des|di|da|product of)\s+/i.test(header[0])
+   &&!countries.some(([p,country])=>p.test(key(header[0]))&&key(header[0])===key(country))){
+   // A single brand line can legitimately include its country, e.g. ALMA DE CHILE.
+   brand=header[0];
+  }
+  // Handle product name and tier on the same line, without treating the
+  // varietal itself as the name of an unidentified wine.
+  if(!brand&&marker===0){
+   const line=lines[0];
+   const tierAt=line.search(tierPattern);
+   if(tierAt>0){
+    const prefix=line.slice(0,tierAt).trim();
+    if(prefix.length>=4&&!noise(prefix)&&!isDescriptor(prefix)&&!grapesIn(prefix).length)brand=prefix;
+   }
+  }
+  if(brand){
+   fields.brand=title(brand).slice(0,100);
+   fields.name=[fields.brand,tier?title(tier):"",...grapes.map(([,v])=>v)].filter(Boolean).join(" ").slice(0,100);
+  }
   fields.ingredients=variety.slice(0,100)||undefined;
   fields.style=style;
   fields.vintage=one(standaloneYears);
