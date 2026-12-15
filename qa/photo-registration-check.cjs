@@ -158,6 +158,27 @@ const assert = require('node:assert/strict');
    assert.deepEqual(errors,[]);
    await page.close();
   }
+  // Dropping a photo on the actual preview replaces it without losing the form.
+  {
+   const page=await browser.newPage({viewport:{width:412,height:844}});
+   await page.goto('http://127.0.0.1:5173');
+   await page.getByRole('button',{name:'술 추가',exact:true}).click();
+   await page.getByRole('button',{name:'내 술 직접 등록 · 사진 첨부',exact:true}).click();
+   await page.getByRole('textbox',{name:'제품명 *',exact:true}).fill('미리보기 드롭 병');
+   const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=40;c.height=60;c.getContext('2d').fillRect(0,0,40,60);return c.toDataURL('image/png').split(',')[1]});
+   const dropped=await page.locator('.editor-preview').evaluate((el,base64)=>{
+    const bytes=Uint8Array.from(atob(base64),x=>x.charCodeAt(0));
+    const file=new File([bytes],'bottle.png',{type:'image/png'});
+    const event=new Event('drop',{bubbles:true,cancelable:true});
+    Object.defineProperty(event,'dataTransfer',{value:{files:[file]}});
+    el.dispatchEvent(event);
+    return event.defaultPrevented;
+   },png);
+   assert.equal(dropped,true,'Preview drop must prevent browser navigation');
+   await page.locator('.editor-preview img').waitFor();
+   assert.equal(await page.getByRole('textbox',{name:'제품명 *',exact:true}).inputValue(),'미리보기 드롭 병');
+   await page.close();
+  }
   // A dropped file must never navigate the WebView away from an unsaved bottle.
   // Even a busy photo editor must cancel the browser's default drop behavior.
   {
