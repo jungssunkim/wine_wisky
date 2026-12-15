@@ -7,7 +7,8 @@ import { categories } from "../data/categories";
 import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { prepareLabelPhoto } from "../lib/bottlePhoto";
 import { prepareLabelImages } from "../lib/labelImage";
-import { readLabel, type OcrLanguage } from "../lib/labelOcr";
+import { type OcrLanguage } from "../lib/labelOcr";
+import { readSmartLabel, hasNativeLabelOcr } from "../lib/smartLabelOcr";
 import { makeScanDraft, matchProducts, productCatalog, type CatalogProduct } from "../data/productCatalog";
 import { BottleEditor } from "../components/BottleEditor";
 
@@ -27,7 +28,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
   const camera = useRef<HTMLInputElement>(null);
   const album = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
-  const task = useRef<ReturnType<typeof readLabel>>();
+  const task = useRef<ReturnType<typeof readSmartLabel>>();
   const leave = useConfirmLeave();
   // The scan draft is guarded by the parent while the editor handles its own changes.
   useUnsavedChanges(!!photo || !!text || busy);
@@ -117,7 +118,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
       if (token === generation.current) setBusy(false);
     }
   }
-  async function recognize() {
+  async function recognize(preferNative = true) {
     if (!photo || busy) return;
     const token = ++generation.current;
     setBusy(true); setError(""); setSearched(false);
@@ -125,7 +126,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
       setMessage("고해상도 라벨을 준비하고 있어요…");
       const inputs = await prepareLabelImages(ocrSource.current ?? photo, centerOnly);
       if (generation.current !== token) return;
-      const job = readLabel(inputs.primary, value => { if (generation.current === token) setMessage(value); }, language, inputs.retry);
+      const job = readSmartLabel(inputs.primary, inputs.retry, value => { if (generation.current === token) setMessage(value); }, language, preferNative);
       task.current = job;
       const result = await job.promise;
       if (generation.current !== token) return;
@@ -149,7 +150,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
   const hasExtracted = !!(extracted.name || extracted.country || extracted.region || extracted.ingredients || extracted.vintage || extracted.abv || extracted.volumeMl);
   return <main className="page scan-page">
     <header className="topbar"><div><span className="eyebrow">READ THE LABEL</span><h1>사진으로 술 찾기</h1></div><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={handleBack}><ChevronLeft /></button></header>
-    <p className="intro-copy">다국어 라벨 읽기 · 사진은 기기 안에서 처리합니다. 첫 실행에는 인식 엔진 다운로드를 위한 인터넷 연결이 필요해요.</p>
+    <p className="intro-copy">다국어 라벨 읽기 · 사진은 기기 안에서 처리합니다. Android 내장 인식은 오프라인으로 사용할 수 있고, 보조 인식 엔진은 최초 다운로드에 인터넷이 필요해요.</p>
     <input hidden ref={camera} type="file" aria-label="라벨 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
     <input hidden ref={album} type="file" aria-label="라벨 사진 파일" accept="image/jpeg,image/png,image/webp" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
     <div className="photo-actions">
@@ -160,10 +161,11 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     {photo && <><img className="scan-photo" src={photo} alt="선택한 술 라벨" /><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); ocrSource.current = undefined; setCenterOnly(false); setText(""); setQuery(""); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
     {photo && <p className="backup-help">라벨 읽기 없이 사진을 유지한 채 직접 등록할 수도 있어요.</p>}
-    <label>라벨 언어<select aria-label="라벨 언어" disabled={busy} value={language} onChange={e=>setLanguage(e.target.value as OcrLanguage)}><option value="eng">영어</option><option value="kor">한국어 + 영어</option><option value="jpn">일본어 + 영어</option><option value="chi_sim">중국어 간체 + 영어</option></select></label>
+    <label>라벨 언어<select aria-label="라벨 언어" disabled={busy} value={language} onChange={e=>setLanguage(e.target.value as OcrLanguage)}><option value="eng">영어</option><option value="kor">한국어 + 영어</option><option value="jpn">일본어 + 영어</option><option value="chi_sim">중국어 간체 + 영어</option><option value="spa">스페인어 + 영어</option><option value="fra">프랑스어 + 영어</option><option value="ita">이탈리아어 + 영어</option><option value="deu">독일어 + 영어</option><option value="por">포르투갈어 + 영어</option></select></label>
     {photo && <label className="restore-confirm"><input type="checkbox" checked={centerOnly} disabled={busy} onChange={e => { setCenterOnly(e.target.checked); setSearched(false); }} /><span>중앙 라벨만 집중 인식 (사진 가운데 60% 폭)</span></label>}
     {photo && centerOnly && <p className="backup-help">병 주변 배경이 많을 때 선택하세요. 라벨이 화면 밖으로 잘리면 해제한 뒤 다시 읽어 주세요.</p>}
     <button className="camera-button scan-read" disabled={!photo || busy} onClick={() => void recognize()}>{language==="eng"?"영문 라벨 읽기":"선택 언어 라벨 읽기"}</button>
+    {photo && hasNativeLabelOcr() && !busy && !!text && <button className="secondary-button scan-read" onClick={() => void recognize(false)}>다른 인식 엔진으로 다시 읽기</button>}
     {busy && <button className="secondary-button scan-read" onClick={cancel}>인식 취소</button>}
     <p className="backup-message" role="status">{message}</p>
     {error && <p className="form-error" role="alert">{error}</p>}

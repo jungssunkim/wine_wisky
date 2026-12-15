@@ -1,0 +1,40 @@
+const {chromium}=require('@playwright/test');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ try{
+ const page=await browser.newPage();
+ await page.goto('http://127.0.0.1:5173');
+ const result=await page.evaluate(async()=>{
+  const {readSmartLabel}=await import('/src/lib/smartLabelOcr.ts');
+  const Native=window.Worker,old=window.Capacitor;
+  const output='ALMA DE CHILE\nCABERNET SAUVIGNON\n2024\nMAULE VALLEY';
+  const calls=[];
+  let workers=0;
+  window.Worker=class{
+   constructor(){workers++}
+   terminate(){}
+   postMessage(packet){queueMicrotask(()=>this.onmessage?.({data:{...packet,status:'resolve',data:packet.action==='recognize'?{text:output,confidence:90}:{}}}))}
+  };
+  try{
+   const source='data:image/jpeg;base64,AAAA';
+   window.Capacitor={getPlatform:()=> 'android',isPluginAvailable:()=>true,nativePromise:async(p,m,args)=>{calls.push([p,m,args.language]);return {text:output}}};
+   const good=await readSmartLabel(source,source,()=>{},'spa').promise;
+   const nativeOnly=workers===0;
+   window.Capacitor.nativePromise=async()=>({text:'??'});
+   const weak=await readSmartLabel(source,source,()=>{},'eng').promise;
+   window.Capacitor.nativePromise=async()=>{throw Error('unavailable')};
+   const failed=await readSmartLabel(source,source,()=>{},'eng').promise;
+   window.Capacitor.nativePromise=()=>new Promise(()=>{});
+   const canceled=readSmartLabel(source,source,()=>{},'eng');
+   const outcome=canceled.promise.then(()=>false,()=>true);
+   canceled.cancel();
+   const cancelOk=await outcome;
+   return {good,nativeOnly,weak,failed,calls,workers,cancelOk};
+  }finally{window.Worker=Native;window.Capacitor=old}
+ });
+ assert(result.nativeOnly);assert.equal(result.good,result.weak);assert.equal(result.good,result.failed);
+ assert.deepEqual(result.calls,[['LabelText','recognize','spa']]);assert.equal(result.workers,2);assert(result.cancelOk);
+ console.log('Smart label native preference, weak-result fallback, native failure and cancellation PASS');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exit(1)});

@@ -5,7 +5,7 @@
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 type Packet = { jobId: string; status: "resolve" | "reject" | "progress"; data: unknown };
 
-export type OcrLanguage = "eng" | "kor" | "jpn" | "chi_sim";
+export type OcrLanguage = "eng" | "kor" | "jpn" | "chi_sim" | "spa" | "fra" | "ita" | "deu" | "por";
 type OcrResult = { text: string; confidence?: number };
 function usefulCharacters(text: string): number {
   return (text.match(/[\p{L}\p{N}]/gu) ?? []).length;

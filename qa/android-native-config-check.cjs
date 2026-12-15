@@ -19,7 +19,7 @@ try{
  fs.writeFileSync(path.join(root,'capacitor.config.json'),JSON.stringify({appId:'com.jungssunkim.whiskycabinet'}));
  fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({version:'0.1.0'}));
  const gradle=path.join(root,'android/app/build.gradle');
- fs.writeFileSync(gradle,'android {\n    applicationId "com.jungssunkim.whiskycabinet"\n    versionCode 1\n    versionName "1.0"\n}\n');
+ fs.writeFileSync(gradle,'android {\n    applicationId "com.jungssunkim.whiskycabinet"\n    versionCode 1\n    versionName "1.0"\n}\ndependencies {\n}\n');
  const oldCode=process.env.CABINET_VERSION_CODE;
  process.env.CABINET_VERSION_CODE='123';
  const activity=path.join(main,'java/com/jungssunkim/whiskycabinet/MainActivity.java');
@@ -36,6 +36,14 @@ try{
  if(oldCode===undefined)delete process.env.CABINET_VERSION_CODE;else process.env.CABINET_VERSION_CODE=oldCode;
  const result=fs.readFileSync(manifest,'utf8');
  const java=fs.readFileSync(activity,'utf8');
+ assert.match(java,/registerPlugin\(LabelTextPlugin\.class\);[\s\S]*super\.onCreate/);
+ const labelPlugin=fs.readFileSync(path.join(path.dirname(activity),'LabelTextPlugin.java'),'utf8');
+ assert.match(labelPlugin,/@CapacitorPlugin\(name = "LabelText"\)/);
+ assert.match(labelPlugin,/InputImage\.fromBitmap/);
+ for(const name of ['text-recognition','text-recognition-korean','text-recognition-japanese','text-recognition-chinese']){
+  const dependency="com.google.mlkit:"+name+":16.0.1";
+  assert.equal(fs.readFileSync(gradle,'utf8').split(dependency).length-1,1);
+ }
  assert.match(java,/OnBackPressedCallback/);
  assert.match(java,/cabinet:android-back/);
  assert.match(java,/moveTaskToBack\(true\)/);

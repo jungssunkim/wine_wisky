@@ -44,8 +44,17 @@ function prepareAndroid(root=process.cwd()) {
  const codePattern=/^([ \t]*versionCode[ \t]+)\d+[ \t]*$/m;
  const namePattern=/^([ \t]*versionName[ \t]+)["'][^"'\r\n]+["'][ \t]*$/m;
  if(!codePattern.test(gradle)||!namePattern.test(gradle))throw new Error('Generated Gradle version fields missing');
- const versioned=gradle.replace(codePattern,(_,prefix)=>prefix+code)
+ let versioned=gradle.replace(codePattern,(_,prefix)=>prefix+code)
   .replace(namePattern,(_,prefix)=>prefix+'"'+packageVersion+'-android.'+code+'"');
+ // Bundle recognition models for offline use.
+ const models=['text-recognition','text-recognition-korean','text-recognition-japanese','text-recognition-chinese'];
+ const missing=models.filter(name=>!versioned.includes("com.google.mlkit:"+name+":16.0.1"));
+ if(missing.length){
+  if(!/^dependencies\s*\{/m.test(versioned))throw new Error('Generated Gradle dependencies block missing');
+  versioned=versioned.replace(/^dependencies\s*\{/m,match=>match+'\n'+missing.map(name=>"    implementation 'com.google.mlkit:"+name+":16.0.1'").join('\n'));
+ }
+ const labelPlugin=fs.readFileSync(path.join(__dirname,'android','LabelTextPlugin.java'),'utf8');
+ fs.writeFileSync(path.join(path.dirname(activityPath),'LabelTextPlugin.java'),labelPlugin);
  if(updated!==manifest)fs.writeFileSync(manifestPath,updated);
  fs.writeFileSync(activityPath,template);
  if(gradle!==versioned)fs.writeFileSync(gradlePath,versioned);

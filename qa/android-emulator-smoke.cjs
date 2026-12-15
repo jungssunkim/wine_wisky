@@ -75,6 +75,9 @@ async function openCdp(){
   const runtime=await cdp.evaluate('({camera:!!window.Capacitor?.Plugins?.Camera,filesystem:!!window.Capacitor?.Plugins?.Filesystem,share:!!window.Capacitor?.Plugins?.Share})');
   assert.deepEqual(runtime,{camera:true,filesystem:true,share:true});
   console.log('Android WebView launched and all three native plugins are exposed.');
+  const labelText=await cdp.evaluate("(async()=>{const c=document.createElement('canvas');c.width=1400;c.height=700;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';x.font='bold 70px serif';x.fillText('ALMA DE CHILE',60,120);x.fillText('CABERNET SAUVIGNON',60,270);x.fillText('2024',60,420);const result=await window.Capacitor.nativePromise('LabelText','recognize',{image:c.toDataURL('image/jpeg',0.95),language:'spa'});return result.text;})()"); 
+  assert.match(labelText,/CABERNET/i);assert.match(labelText,/SAUVIGNON/i);assert.match(labelText,/2024/);
+  console.log('Bundled on-device ML Kit wine label recognition PASS');
   await cdp.tap('술 추가');await cdp.heading('새로운 한 병');
   await cdp.tap('사진으로 술 찾기 · 영문 라벨');await cdp.heading('사진으로 술 찾기');
   const cameraIntent=adb('shell','cmd','package','resolve-activity','--brief','-a','android.media.action.IMAGE_CAPTURE');
