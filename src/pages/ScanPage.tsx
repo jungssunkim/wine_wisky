@@ -311,6 +311,6 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       </div>)}
       {!!text.trim() && <a className="source-link" href={"https://www.google.com/search?q=" + encodeURIComponent(text.trim().slice(0, 250))} target="_blank" rel="noopener noreferrer">이 글자로 웹에서 검색하기 ↗</a>}
     </section>}
-    {(photo || searched || backText.trim()) && <button className="secondary-button scan-read" disabled={busy} onClick={() => choose()}>직접 입력으로 진행</button>}
+    <button type="button" className="secondary-button scan-read" disabled={busy} onClick={() => choose()}>{photo || searched || backText.trim() ? "직접 입력으로 진행" : "카메라 없이 직접 등록하기"}</button>
   </main>;
 }
