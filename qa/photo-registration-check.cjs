@@ -158,6 +158,24 @@ const assert = require('node:assert/strict');
    assert.deepEqual(errors,[]);
    await page.close();
   }
+  // A dropped file must never navigate the WebView away from an unsaved bottle.
+  // Even a busy photo editor must cancel the browser's default drop behavior.
+  {
+   const page=await browser.newPage({viewport:{width:412,height:844}});
+   await page.goto('http://127.0.0.1:5173');
+   await page.getByRole('button',{name:'술 추가',exact:true}).click();
+   await page.getByRole('button',{name:'내 술 직접 등록 · 사진 첨부',exact:true}).click();
+   await page.getByRole('textbox',{name:'제품명 *',exact:true}).fill('저장 전 드롭 보호');
+   const drop=await page.locator('.photo-drop-target').evaluate(target=>{
+    const event=new Event('drop',{bubbles:true,cancelable:true});
+    Object.defineProperty(event,'dataTransfer',{value:{files:[]}});
+    const dispatched=target.dispatchEvent(event);
+    return {prevented:event.defaultPrevented,dispatched};
+   });
+   assert.deepEqual(drop,{prevented:true,dispatched:false});
+   assert.equal(await page.getByRole('textbox',{name:'제품명 *',exact:true}).inputValue(),'저장 전 드롭 보호');
+   await page.close();
+  }
   console.log('Android bridge simulation: camera/gallery chooser, invalid-image recovery, rotation, photo registration and IndexedDB reload PASS');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
