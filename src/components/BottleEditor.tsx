@@ -204,7 +204,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       setSaving(false);
     }
   }}>
-    <div className="editor-preview"><BottleFigure bottle={draft} empty={draft.status === "finished"} /></div>
+    <div className="editor-preview" onDragOver={e=>{e.preventDefault();if(!busy)e.dataTransfer.dropEffect="copy";}} onDrop={e=>{e.preventDefault();if(busy)return;const file=e.dataTransfer.files?.[0];if(file)void selectPhoto(file);else setError("사진 파일을 끌어놓아 주세요.");}}><BottleFigure bottle={draft} empty={draft.status === "finished"} /></div>
     <div className="photo-actions">
       <input hidden ref={cameraRef} type="file" aria-label="술병 사진 촬영 파일" accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
       <input hidden ref={albumRef} type="file" aria-label="술병 사진 파일" accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
