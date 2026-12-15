@@ -197,6 +197,30 @@ const assert = require('node:assert/strict');
    assert.equal(await page.getByRole('textbox',{name:'제품명 *',exact:true}).inputValue(),'저장 전 드롭 보호');
    await page.close();
   }
+  // Mixed desktop drops must choose an actual photo, not the first PDF/text attachment.
+  {
+   const page=await browser.newPage({viewport:{width:412,height:844}});
+   await page.goto('http://127.0.0.1:5173');
+   await page.getByRole('button',{name:'술 추가',exact:true}).click();
+   await page.getByRole('button',{name:'내 술 직접 등록 · 사진 첨부',exact:true}).click();
+   await page.getByRole('textbox',{name:'제품명 *',exact:true}).fill('혼합 파일 드롭 병');
+   const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=40;c.height=60;c.getContext('2d').fillRect(0,0,40,60);return c.toDataURL('image/png').split(',')[1]});
+   const result=await page.locator('.editor-preview').evaluate((el,base64)=>{
+    const bytes=Uint8Array.from(atob(base64),x=>x.charCodeAt(0));
+    const event=new Event('drop',{bubbles:true,cancelable:true});
+    Object.defineProperty(event,'dataTransfer',{value:{files:[
+      new File(['not a photo'],'notes.txt',{type:'text/plain'}),
+      new File([bytes],'bottle.png',{type:'image/png'})
+    ]}});
+    el.dispatchEvent(event);
+    return event.defaultPrevented;
+   },png);
+   assert.equal(result,true,'Mixed drop must prevent navigation');
+   await page.locator('.editor-preview img').waitFor();
+   assert.equal(await page.getByRole('textbox',{name:'제품명 *',exact:true}).inputValue(),'혼합 파일 드롭 병');
+   assert.equal(await page.locator('.form-error').count(),0);
+   await page.close();
+  }
   console.log('Android bridge simulation: camera/gallery chooser, invalid-image recovery, rotation, photo registration and IndexedDB reload PASS');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
