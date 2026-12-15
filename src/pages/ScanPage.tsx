@@ -61,11 +61,17 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [busy, seed, leave]);
+  function openFilePicker(input: HTMLInputElement | null) {
+    if (!input) { setError("사진 선택기를 열지 못했어요. 다시 시도해 주세요."); return; }
+    // Android may not dispatch change when the same photo is selected twice.
+    // Reset before opening, not after a pending decode, to support retries.
+    input.value = "";
+    input.click();
+  }
   function pickPhoto(source:"CAMERA"|"PHOTOS") {
-    // The HTML file input is supported by Android WebView without the optional
-    // Capacitor Camera plugin. Keep this synchronous to preserve user activation.
+    // Keep the file picker synchronous with the user's tap on Android WebView.
     setError(""); setNativeFallback(undefined);
-    (source==="CAMERA"?camera:album).current?.click();
+    openFilePicker((source==="CAMERA"?camera:album).current);
   }
   async function tryNativePhoto(source:"CAMERA"|"PHOTOS", side:"front"|"back"="front") {
     // When the native Camera plugin is absent, launch the Android WebView file
@@ -77,7 +83,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       const input = side === "back"
         ? (source === "CAMERA" ? backCamera : backAlbum)
         : (source === "CAMERA" ? camera : album);
-      input.current?.click();
+      openFilePicker(input.current);
       return;
     }
     const token = ++generation.current;
@@ -214,7 +220,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
       {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS")}>안드로이드 앨범으로 다시 시도</button></>}
     </div>
-    {photo && <><button type="button" className="scan-photo-replace" aria-label="앞면 라벨 사진 교체" disabled={busy} onClick={() => album.current?.click()}><img className="scan-photo" src={photo} alt="선택한 술 라벨" /></button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); ocrSource.current = undefined; setCrop({...fullLabelCrop}); setText(""); setQuery(""); setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
+    {photo && <><button type="button" className="scan-photo-replace" aria-label="앞면 라벨 사진 교체" disabled={busy} onClick={() => openFilePicker(album.current)}><img className="scan-photo" src={photo} alt="선택한 술 라벨" /></button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); ocrSource.current = undefined; setCrop({...fullLabelCrop}); setText(""); setQuery(""); setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
     {photo && <p className="backup-help">라벨 읽기 없이 사진을 유지한 채 직접 등록할 수도 있어요.</p>}
     <label>라벨 언어<select aria-label="라벨 언어" disabled={busy} value={language} onChange={e=>setLanguage(e.target.value as OcrLanguage)}><option value="eng">영어</option><option value="kor">한국어 + 영어</option><option value="jpn">일본어 + 영어</option><option value="chi_sim">중국어 간체 + 영어</option><option value="spa">스페인어 + 영어</option><option value="fra">프랑스어 + 영어</option><option value="ita">이탈리아어 + 영어</option><option value="deu">독일어 + 영어</option><option value="por">포르투갈어 + 영어</option></select></label>
@@ -243,7 +249,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       const {source,side} = nativeFallback;
       setNativeFallback(undefined); setError("");
       const input = side === "back" ? (source === "CAMERA" ? backCamera : backAlbum) : (source === "CAMERA" ? camera : album);
-      input.current?.click();
+      openFilePicker(input.current);
     }}>{nativeFallback.side === "back" ? "뒷면 " : "앞면 "}{nativeFallback.source === "CAMERA" ? "기본 카메라로 촬영하기" : "기본 사진 선택기로 열기"}</button>}
     <form className="confirm-form scan-query" onSubmit={e => { e.preventDefault(); setQuery(text.trim()); setSearched(true); }}>
       <label>라벨 글자 확인·수정<textarea rows={4} maxLength={2000} value={text} disabled={busy} onChange={e => { setText(e.target.value); setSearched(false); }} placeholder="예: JOHNNIE WALKER BLACK LABEL 40% 700ml" /></label>
@@ -255,12 +261,12 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       <input hidden ref={backCamera} type="file" aria-label="뒷면 라벨 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0], "back"); e.target.value = ""; }} />
       <input hidden ref={backAlbum} type="file" aria-label="뒷면 라벨 사진 파일" accept="image/*" onChange={e => { void selectPhoto(e.target.files?.[0], "back"); e.target.value = ""; }} />
       <div className="photo-actions">
-        <button className="secondary-button" disabled={busy} onClick={() => backCamera.current?.click()}>뒷면 라벨 촬영</button>
-        <button className="secondary-button" disabled={busy} onClick={() => backAlbum.current?.click()}>뒷면 사진 선택</button>
+        <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backCamera.current)}>뒷면 라벨 촬영</button>
+        <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backAlbum.current)}>뒷면 사진 선택</button>
         {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA", "back")}>안드로이드 뒷면 촬영 재시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS", "back")}>안드로이드 뒷면 앨범 재시도</button></>}
       </div>
       {backPhoto && <>
-        <button type="button" className="scan-photo-replace" aria-label="뒷면 라벨 사진 교체" disabled={busy} onClick={() => backAlbum.current?.click()}><img className="scan-back-photo" src={backPhoto} alt="선택한 뒷면 라벨" /></button>
+        <button type="button" className="scan-photo-replace" aria-label="뒷면 라벨 사진 교체" disabled={busy} onClick={() => openFilePicker(backAlbum.current)}><img className="scan-back-photo" src={backPhoto} alt="선택한 뒷면 라벨" /></button>
         <button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise", "back")}>뒷면 사진 왼쪽 90도 회전</button>
         <button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise", "back")}>뒷면 사진 90도 회전</button>
         <button className="camera-button scan-read" disabled={busy} onClick={() => void recognize(true, "back")}>뒷면 라벨 읽기</button>
