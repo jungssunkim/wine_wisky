@@ -204,7 +204,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       setSaving(false);
     }
   }}>
-    <div className="editor-preview" onDragOver={e=>{e.preventDefault();if(!busy)e.dataTransfer.dropEffect="copy";}} onDrop={e=>{e.preventDefault();if(busy)return;const files=Array.from(e.dataTransfer.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name));if(file)void selectPhoto(file);else setError("JPG·PNG·WebP·HEIC/HEIF 사진 파일을 끌어놓아 주세요.");}}><BottleFigure bottle={draft} empty={draft.status === "finished"} /></div>
+    <div className="editor-preview" onDragOver={e=>{e.preventDefault();if(!busy)e.dataTransfer.dropEffect="copy";}} onDrop={e=>{e.preventDefault();if(busy)return;const files=Array.from(e.dataTransfer.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name))??files.find(f=>!f.type||f.type==="application/octet-stream");if(file)void selectPhoto(file);else setError("JPG·PNG·WebP·HEIC/HEIF 사진 파일을 끌어놓아 주세요.");}}><BottleFigure bottle={draft} empty={draft.status === "finished"} /></div>
     <div className="photo-actions">
       <input hidden ref={cameraRef} type="file" aria-label="술병 사진 촬영 파일" accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
       <input hidden ref={albumRef} type="file" aria-label="술병 사진 파일" accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
@@ -212,7 +212,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       <button type="button" className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}>사진 선택</button>
       <div className="photo-drop-target" role="group" aria-label="술병 사진 붙여넣기 또는 끌어놓기"
         onDragOver={e=>{if(!busy){e.preventDefault();e.dataTransfer.dropEffect="copy";}}}
-        onDrop={e=>{e.preventDefault();if(busy)return;const files=Array.from(e.dataTransfer.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name));if(file)void selectPhoto(file);else setError("JPG·PNG·WebP·HEIC/HEIF 사진 파일을 끌어놓아 주세요.");}}
+        onDrop={e=>{e.preventDefault();if(busy)return;const files=Array.from(e.dataTransfer.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name))??files.find(f=>!f.type||f.type==="application/octet-stream");if(file)void selectPhoto(file);else setError("JPG·PNG·WebP·HEIC/HEIF 사진 파일을 끌어놓아 주세요.");}}
         onPaste={e=>{if(busy)return;const file=e.clipboardData.files?.[0];if(file){e.preventDefault();void selectPhoto(file);}}}
         tabIndex={0}>PC에서는 사진을 끌어놓거나, 이 영역을 선택한 뒤 Ctrl+V로 붙여넣을 수 있어요.</div>
       {isNativeAndroid() && hasNativeCameraBridge() && <>
