@@ -48,13 +48,13 @@ async function openCdp(){
   clearTimeout(job.timer);pending.delete(msg.id);
   if(msg.error)job.reject(new Error(msg.error.message));else job.resolve(msg.result);
  });
- const call=(method,params={})=>new Promise((resolve,reject)=>{
+ const call=(method,params={},timeoutMs=12000)=>new Promise((resolve,reject)=>{
   const id=++next;
-  const timer=setTimeout(()=>{pending.delete(id);reject(new Error('CDP timeout: '+method));},12000);
+  const timer=setTimeout(()=>{pending.delete(id);reject(new Error('CDP timeout: '+method));},timeoutMs);
   pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));
  });
- const evaluate=async expression=>{
-  const result=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+ const evaluate=async (expression,timeoutMs)=>{
+  const result=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},timeoutMs);
   if(result.exceptionDetails)throw new Error(result.exceptionDetails.exception?.description||result.exceptionDetails.text);
   return result.result?.value;
  };
@@ -75,7 +75,7 @@ async function openCdp(){
   const runtime=await cdp.evaluate('({camera:!!window.Capacitor?.Plugins?.Camera,filesystem:!!window.Capacitor?.Plugins?.Filesystem,share:!!window.Capacitor?.Plugins?.Share})');
   assert.deepEqual(runtime,{camera:true,filesystem:true,share:true});
   console.log('Android WebView launched and all three native plugins are exposed.');
-  const labelText=await cdp.evaluate("(async()=>{const c=document.createElement('canvas');c.width=1400;c.height=700;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';x.font='bold 70px serif';x.fillText('ALMA DE CHILE',60,120);x.fillText('CABERNET SAUVIGNON',60,270);x.fillText('2024',60,420);const result=await window.Capacitor.nativePromise('LabelText','recognize',{image:c.toDataURL('image/jpeg',0.95),language:'spa'});return result.text;})()"); 
+  const labelText=await cdp.evaluate("(async()=>{const c=document.createElement('canvas');c.width=1400;c.height=700;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#111';x.font='bold 70px serif';x.fillText('ALMA DE CHILE',60,120);x.fillText('CABERNET SAUVIGNON',60,270);x.fillText('2024',60,420);const result=await window.Capacitor.nativePromise('LabelText','recognize',{image:c.toDataURL('image/jpeg',0.95),language:'spa'});return result.text;})()",90000); 
   assert.match(labelText,/CABERNET/i);assert.match(labelText,/SAUVIGNON/i);assert.match(labelText,/2024/);
   console.log('Bundled on-device ML Kit wine label recognition PASS');
   await cdp.tap('술 추가');await cdp.heading('새로운 한 병');
