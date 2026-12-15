@@ -39,6 +39,12 @@ export async function prepareBottlePhoto(file: File): Promise<string> {
   if (!await supportedPhotoFile(file)) {
     throw new Error("JPG, PNG, WebP 또는 HEIC 사진을 선택해 주세요.");
   }
+  // Android document providers often return HEIC with an empty or generic MIME.
+  // Identify it from its verified container header so the bitmap fallback is
+  // available even when the provider does not label the file correctly.
+  const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const heicBrand = header.length >= 12 && String.fromCharCode(...header.slice(4, 8)) === "ftyp" &&
+    ["heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(String.fromCharCode(...header.slice(8, 12)));
   const url = URL.createObjectURL(file);
   try {
     // Some Android WebViews can decode HEIC via ImageBitmap even when the
@@ -59,7 +65,7 @@ export async function prepareBottlePhoto(file: File): Promise<string> {
       width = loaded.naturalWidth;
       height = loaded.naturalHeight;
     } catch (error) {
-      if (file.type !== "image/heic" && file.type !== "image/heif" || typeof createImageBitmap !== "function") throw error;
+      if (!heicBrand || typeof createImageBitmap !== "function") throw error;
       try {
         bitmap = await createImageBitmap(file);
       } catch {
