@@ -144,6 +144,8 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     <BottleEditor seed={seed} saveDisabled={!confirmed} onSave={onSave} onCancel={() => setSeed(undefined)} />
   </main>;
   const matches = matchProducts(query);
+  const extracted = makeScanDraft(text, photo);
+  const hasExtracted = !!(extracted.name || extracted.country || extracted.region || extracted.ingredients || extracted.vintage || extracted.abv || extracted.volumeMl);
   return <main className="page scan-page">
     <header className="topbar"><div><span className="eyebrow">READ THE LABEL</span><h1>사진으로 술 찾기</h1></div><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={handleBack}><ChevronLeft /></button></header>
     <p className="intro-copy">다국어 라벨 읽기 · 사진은 기기 안에서 처리합니다. 첫 실행에는 인식 엔진 다운로드를 위한 인터넷 연결이 필요해요.</p>
@@ -171,7 +173,23 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     <p className="backup-help">앱 내 공식 출처 확인 제품 {productCatalog.length}종과 글자를 대조합니다. 전체 웹 검색이나 제품 인증 결과가 아닙니다.</p>
     <details className="supported-products"><summary>현재 지원 제품 보기</summary><ul>{productCatalog.map(p => <li key={p.id}>{p.name}</li>)}</ul></details>
     {searched && <section className="scan-results"><h2>확인할 제품 후보</h2>
-      {!matches.length && <p role="status">일치하는 등록 제품이 없어요. 글자를 수정하거나 직접 등록해 주세요.</p>}
+      {!matches.length && <p role="status">공식 등록 제품과 일치하지 않아도 라벨에서 읽은 정보로 등록할 수 있어요.</p>}
+      {hasExtracted && <section className="scan-candidate" aria-label="라벨 자동 입력 초안">
+        <h3>라벨에서 추출한 정보</h3>
+        <p>자동 추출 초안 · 실제 라벨과 비교해 주세요. 제품 DB 조회 결과가 아닙니다.</p>
+        <dl className="purchase-details">
+          <div><dt>제품명</dt><dd>{extracted.name || "확인 필요"}</dd></div>
+          <div><dt>주류 종류</dt><dd>{extracted.category === "other" ? "확인 필요" : extracted.category === "wine" ? "와인" : extracted.category}</dd></div>
+          {extracted.style && <div><dt>스타일</dt><dd>{extracted.style}</dd></div>}
+          {extracted.ingredients && <div><dt>품종</dt><dd>{extracted.ingredients}</dd></div>}
+          {extracted.vintage && <div><dt>빈티지</dt><dd>{extracted.vintage}</dd></div>}
+          {extracted.country && <div><dt>원산지</dt><dd>{extracted.country}</dd></div>}
+          {extracted.region && <div><dt>지역</dt><dd>{extracted.region}</dd></div>}
+          <div><dt>도수</dt><dd>{extracted.abv > 0 ? extracted.abv + "%" : "확인 필요"}</dd></div>
+          <div><dt>용량</dt><dd>{extracted.volumeMl > 0 ? extracted.volumeMl + " ml" : "확인 필요"}</dd></div>
+        </dl>
+        <button className="camera-button" disabled={busy} onClick={() => choose()}>추출 정보로 자동 입력</button>
+      </section>}
       {matches.map(p => <div className="scan-candidate" key={p.id}>
         <h3>{p.name}</h3><p>{p.note}</p>
         <a className="source-link" href={p.source} target="_blank" rel="noopener noreferrer">{p.brand} 공식 정보 ↗</a>

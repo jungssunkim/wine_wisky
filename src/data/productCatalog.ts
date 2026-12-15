@@ -1,5 +1,6 @@
 import type { Bottle } from "../types";
 import { categories } from "./categories";
+import { extractLabelFields } from "../lib/labelFields";
 
 export interface CatalogProduct {
   id: string; name: string; brand: string; country: string; abv: number;
@@ -40,16 +41,15 @@ export function searchCatalog(query:string, category:string="all") {
   return productCatalog.filter(p => (category==="all"||(p.category??"whisky")===category)&&(!key||[p.name,p.brand,...(p.aliases??[])].some(v=>v.normalize("NFKC").toLowerCase().replace(/\s+/g,"").includes(key))||p.matches(query.normalize("NFKC").toLowerCase())));
 }
 export function makeScanDraft(text: string, photo?: string, product?: CatalogProduct): Bottle {
-  const abv = text.match(/(\d{1,2}(?:\.\d+)?)\s*%/);
-  const volume = text.match(/\b(\d{2,4})\s*(ml|cl)\b/i);
-  const volumeMl = volume ? Number(volume[1]) * (volume[2].toLowerCase() === "cl" ? 10 : 1) : 0;
-  const category=product?(product.category??"whisky"):"other";
-  const appearance=categories.find(c=>c.value===category)!;
+  const hints = extractLabelFields(text, product ? (product.category ?? "whisky") : undefined);
+  const category = hints.category ?? "other";
+  const appearance = categories.find(c => c.value === category)!;
   return {
-    id: "scan-draft", name: product?.name ?? text.split("\n").find(t => t.trim())?.trim().slice(0, 100) ?? "",
-    shortName: product?.name ?? text.split("\n").find(t => t.trim())?.trim().slice(0,100) ?? "", brand: product?.brand ?? "", category,
-    country: product?.country ?? "", abv: abv ? Number(abv[1]) : product?.abv ?? 0,
-    volumeMl: volumeMl > 0 && volumeMl <= 100000 ? volumeMl : 0,
+    id: "scan-draft", name: product?.name ?? hints.name ?? "",
+    shortName: product?.name ?? hints.name ?? "", brand: product?.brand ?? "", category,
+    country: product?.country ?? hints.country ?? "", region: hints.region,
+    abv: hints.abv ?? product?.abv ?? 0, volumeMl: hints.volumeMl ?? 0,
+    vintage: hints.vintage, ingredients: hints.ingredients, style: hints.style, ageYears: hints.ageYears,
     price: 0, priceIsUnknown: true, note: product?.note ?? "", pairings: [],
     shape: appearance.shape, tone: appearance.tone, status: "owned", entrySource: "manual", bottleImageUrl: photo,
     sourceLinks: product ? [{title: product.brand + " 공식 정보", url: product.source}] : undefined
