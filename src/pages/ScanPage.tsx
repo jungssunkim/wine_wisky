@@ -31,6 +31,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [nativeFallback, setNativeFallback] = useState<{source:"CAMERA"|"PHOTOS";side:"front"|"back"}>();
   const [seed, setSeed] = useState<Bottle>();
   const [confirmed, setConfirmed] = useState(false);
   const [localReference, setLocalReference] = useState(false);
@@ -63,7 +64,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   function pickPhoto(source:"CAMERA"|"PHOTOS") {
     // The HTML file input is supported by Android WebView without the optional
     // Capacitor Camera plugin. Keep this synchronous to preserve user activation.
-    setError("");
+    setError(""); setNativeFallback(undefined);
     (source==="CAMERA"?camera:album).current?.click();
   }
   async function tryNativePhoto(source:"CAMERA"|"PHOTOS", side:"front"|"back"="front") {
@@ -80,6 +81,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       return;
     }
     const token = ++generation.current;
+    setNativeFallback(undefined);
     setError(""); setBusy(true); setMessage("안드로이드 사진 모듈을 확인하고 있어요…");
     try {
       const file = await nativePhoto(source);
@@ -88,13 +90,16 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       else setMessage("사진 선택을 취소했어요.");
     } catch {
       if (token !== generation.current) return;
+      // An async native failure loses the original user gesture. Show a fresh
+      // tappable fallback instead of trying to open the picker after await.
+      setNativeFallback({source,side});
       setMessage(side === "back" ? (source === "CAMERA" ? "뒷면 촬영을 열지 못했어요. 뒷면 라벨 촬영 버튼으로 계속할 수 있어요." : "뒷면 앨범을 열지 못했어요. 뒷면 사진 선택 버튼으로 계속할 수 있어요.") : (source === "CAMERA" ? "네이티브 촬영을 열지 못했어요. 위 라벨 촬영 또는 사진 선택 버튼으로 계속할 수 있어요." : "네이티브 앨범을 열지 못했어요. 위 라벨 사진 선택 버튼으로 계속할 수 있어요."));
     } finally { if (token === generation.current) setBusy(false); }
   }
   async function selectPhoto(file?: File, side: "front" | "back" = "front") {
     if (!file) return;
     const token = ++generation.current;
-    task.current?.cancel(); setBusy(true); setError(""); setMessage("사진을 준비하고 있어요…");
+    task.current?.cancel(); setNativeFallback(undefined); setBusy(true); setError(""); setMessage("사진을 준비하고 있어요…");
     try {
       const prepared = await prepareLabelPhoto(file);
       if (token !== generation.current) return;
@@ -234,6 +239,12 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     {busy && <button className="secondary-button scan-read" onClick={cancel}>인식 취소</button>}
     <p className="backup-message" role="status">{message}</p>
     {error && <p className="form-error" role="alert">{error}</p>}
+    {nativeFallback && <button type="button" className="camera-button scan-read" disabled={busy} onClick={() => {
+      const {source,side} = nativeFallback;
+      setNativeFallback(undefined); setError("");
+      const input = side === "back" ? (source === "CAMERA" ? backCamera : backAlbum) : (source === "CAMERA" ? camera : album);
+      input.current?.click();
+    }}>{nativeFallback.side === "back" ? "뒷면 " : "앞면 "}{nativeFallback.source === "CAMERA" ? "기본 카메라로 촬영하기" : "기본 사진 선택기로 열기"}</button>}
     <form className="confirm-form scan-query" onSubmit={e => { e.preventDefault(); setQuery(text.trim()); setSearched(true); }}>
       <label>라벨 글자 확인·수정<textarea rows={4} maxLength={2000} value={text} disabled={busy} onChange={e => { setText(e.target.value); setSearched(false); }} placeholder="예: JOHNNIE WALKER BLACK LABEL 40% 700ml" /></label>
       <button className="secondary-button" disabled={busy || !text.trim()} type="submit">글자로 제품 후보 찾기</button>
