@@ -6,7 +6,16 @@ type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => vo
 type Packet = { jobId: string; status: "resolve" | "reject" | "progress"; data: unknown };
 
 export type OcrLanguage = "eng" | "kor" | "jpn" | "chi_sim";
-export function readLabel(photo: string, onProgress: (message: string) => void, language: OcrLanguage = "eng") {
+type OcrResult = { text: string; confidence?: number };
+function usefulCharacters(text: string): number {
+  return (text.match(/[\p{L}\p{N}]/gu) ?? []).length;
+}
+function resultScore(result: OcrResult): number {
+  const confidence = Number.isFinite(result.confidence) ? Math.max(0, Math.min(100, result.confidence!)) : 0;
+  // Avoid selecting a high-confidence one-word fragment over the full label.
+  return confidence * Math.min(1, usefulCharacters(result.text) / 35);
+}
+export function readLabel(photo: string, onProgress: (message: string) => void, language: OcrLanguage = "eng", retryPhoto?: string) {
   const langs = language === "eng" ? "eng" : language + "+eng";
   let stopped = false;
   let worker: Worker | undefined;
@@ -70,8 +79,25 @@ export function readLabel(photo: string, onProgress: (message: string) => void, 
         await run("loadLanguage", { langs, options: { langPath: "https://tessdata.projectnaptha.com/4.0.0", gzip: true, lstmOnly: true } });
         await run("initialize", { langs, oem: 1, config: {} });
         if (stopped) return;
-        const bytes = Uint8Array.from(atob(photo.slice(photo.indexOf(",") + 1)), char => char.charCodeAt(0));
-        const result = await run("recognize", { image: bytes, options: {}, output: { text: true } }) as { text: string };
+        const recognize = async (source: string, pageMode: string) => {
+          const bytes = Uint8Array.from(atob(source.slice(source.indexOf(",") + 1)), char => char.charCodeAt(0));
+          const data = await run("recognize", { image: bytes, options: { tessedit_pageseg_mode: pageMode, user_defined_dpi: "300" }, output: { text: true } }) as OcrResult;
+          if (typeof data?.text !== "string") throw new Error("Invalid OCR result");
+          return data;
+        };
+        // Labels often contain separated lines around logos/illustrations.
+        // Sparse text segmentation is more appropriate than a single block.
+        let result = await recognize(photo, "11");
+        if (!stopped && retryPhoto && ((result.confidence ?? 0) < 75 || usefulCharacters(result.text) < 25)) {
+          onProgress("글자 대비를 높여 다시 읽고 있어요…");
+          try {
+            const retry = await recognize(retryPhoto, "6");
+            if (resultScore(retry) > resultScore(result) || (!result.text.trim() && retry.text.trim())) result = retry;
+          } catch (error) {
+            // A failed optional pass must not discard a usable first result.
+            if (stopped || !result.text.trim()) throw error;
+          }
+        }
         if (!stopped) {
           stopped = true;
           cleanup(new Error("완료"));

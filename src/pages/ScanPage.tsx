@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Camera, ImagePlus } from "lucide-react";
 import type { Bottle } from "../types";
 import { isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
-import { prepareBottlePhoto } from "../lib/bottlePhoto";
+import { prepareLabelPhoto } from "../lib/bottlePhoto";
+import { prepareLabelImages } from "../lib/labelImage";
 import { readLabel, type OcrLanguage } from "../lib/labelOcr";
 import { makeScanDraft, matchProducts, productCatalog, type CatalogProduct } from "../data/productCatalog";
 import { BottleEditor } from "../components/BottleEditor";
@@ -12,6 +13,8 @@ import { BottleEditor } from "../components/BottleEditor";
 export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<boolean>; onBack: () => void}) {
   const [language,setLanguage]=useState<OcrLanguage>("eng");
   const [photo, setPhoto] = useState<string>();
+  const ocrSource = useRef<string>();
+  const [centerOnly, setCenterOnly] = useState(false);
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [searched, setSearched] = useState(false);
@@ -70,9 +73,10 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     const token = ++generation.current;
     task.current?.cancel(); setBusy(true); setError(""); setMessage("사진을 준비하고 있어요…");
     try {
-      const prepared = await prepareBottlePhoto(file);
+      const prepared = await prepareLabelPhoto(file);
       if (token !== generation.current) return;
-      setPhoto(prepared); setText(""); setQuery(""); setSearched(false); setMessage("사진을 확인한 뒤 라벨 읽기를 눌러 주세요.");
+      ocrSource.current = prepared.ocrSource; setCenterOnly(false);
+      setPhoto(prepared.photo); setText(""); setQuery(""); setSearched(false); setMessage("사진을 확인한 뒤 라벨 읽기를 눌러 주세요.");
     } catch(e) { if (token === generation.current) setError(e instanceof Error ? e.message : "사진을 읽지 못했어요."); }
     finally { if (token === generation.current) setBusy(false); }
   }
@@ -82,7 +86,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     setBusy(true); setError("");
     try {
       const source = new Image();
-      source.src = photo;
+      source.src = ocrSource.current ?? photo;
       await source.decode();
       const canvas = document.createElement("canvas");
       canvas.width = source.naturalHeight;
@@ -99,11 +103,12 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
       ctx.drawImage(source, 0, 0);
       // Reuse the same adaptive compressor as camera/gallery imports. A busy
       // label must not become impossible to save merely because it was rotated.
-      const rotatedBlob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
+      const rotatedBlob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.94));
       if (!rotatedBlob) throw new Error("회전한 사진을 저장할 수 없어요.");
-      const rotated = await prepareBottlePhoto(new File([rotatedBlob], "rotated-label.jpg", {type:"image/jpeg"}));
+      const rotated = await prepareLabelPhoto(new File([rotatedBlob], "rotated-label.jpg", {type:"image/jpeg"}));
       if (token !== generation.current) return;
-      setPhoto(rotated); setText(""); setQuery(""); setSearched(false);
+      ocrSource.current = rotated.ocrSource;
+      setPhoto(rotated.photo); setText(""); setQuery(""); setSearched(false);
       setMessage(direction === "clockwise" ? "사진을 시계 방향으로 90도 회전했어요." : "사진을 반시계 방향으로 90도 회전했어요.");
     } catch (e) {
       if (token === generation.current) setError(e instanceof Error ? e.message : "사진을 회전하지 못했어요.");
@@ -115,9 +120,12 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
     if (!photo || busy) return;
     const token = ++generation.current;
     setBusy(true); setError(""); setSearched(false);
-    const job = readLabel(photo, value => { if (generation.current === token) setMessage(value); },language);
-    task.current = job;
     try {
+      setMessage("고해상도 라벨을 준비하고 있어요…");
+      const inputs = await prepareLabelImages(ocrSource.current ?? photo, centerOnly);
+      if (generation.current !== token) return;
+      const job = readLabel(inputs.primary, value => { if (generation.current === token) setMessage(value); }, language, inputs.retry);
+      task.current = job;
       const result = await job.promise;
       if (generation.current !== token) return;
       setText(result); setQuery(result); setSearched(true);
@@ -146,10 +154,12 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
       {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS")}>안드로이드 앨범으로 다시 시도</button></>}
     </div>
-    {photo && <><img className="scan-photo" src={photo} alt="선택한 술 라벨" /><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); setText(""); setQuery(""); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
+    {photo && <><img className="scan-photo" src={photo} alt="선택한 술 라벨" /><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); ocrSource.current = undefined; setCenterOnly(false); setText(""); setQuery(""); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
     {photo && <p className="backup-help">라벨 읽기 없이 사진을 유지한 채 직접 등록할 수도 있어요.</p>}
     <label>라벨 언어<select aria-label="라벨 언어" disabled={busy} value={language} onChange={e=>setLanguage(e.target.value as OcrLanguage)}><option value="eng">영어</option><option value="kor">한국어 + 영어</option><option value="jpn">일본어 + 영어</option><option value="chi_sim">중국어 간체 + 영어</option></select></label>
+    {photo && <label className="restore-confirm"><input type="checkbox" checked={centerOnly} disabled={busy} onChange={e => { setCenterOnly(e.target.checked); setSearched(false); }} /><span>중앙 라벨만 집중 인식 (사진 가운데 60% 폭)</span></label>}
+    {photo && centerOnly && <p className="backup-help">병 주변 배경이 많을 때 선택하세요. 라벨이 화면 밖으로 잘리면 해제한 뒤 다시 읽어 주세요.</p>}
     <button className="camera-button scan-read" disabled={!photo || busy} onClick={() => void recognize()}>{language==="eng"?"영문 라벨 읽기":"선택 언어 라벨 읽기"}</button>
     {busy && <button className="secondary-button scan-read" onClick={cancel}>인식 취소</button>}
     <p className="backup-message" role="status">{message}</p>

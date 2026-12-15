@@ -34,7 +34,7 @@ export async function supportedPhotoFile(file: File): Promise<boolean> {
   return webp;
 }
 
-export async function prepareBottlePhoto(file: File): Promise<string> {
+export async function prepareBottlePhoto(file: File, captureOcrSource?: (source: string) => void): Promise<string> {
   if (!file.size || file.size > MAX_SOURCE_PHOTO_BYTES) throw new Error("20MB 이하의 사진을 선택해 주세요.");
   if (!await supportedPhotoFile(file)) {
     throw new Error("JPG, PNG, WebP 또는 HEIC 사진을 선택해 주세요.");
@@ -79,6 +79,20 @@ export async function prepareBottlePhoto(file: File): Promise<string> {
     if (!width || !height || width * height > 50000000) {
       throw new Error("사진 크기가 너무 커요. 해상도를 줄여 다시 선택해 주세요.");
     }
+    // The compact bottle photo is for storage, not recognition. Keep a larger
+    // transient image from the same decoded source, without persisting it.
+    if (captureOcrSource) {
+      const ocrCanvas = document.createElement("canvas");
+      const ocrRatio = Math.min(1, 2000 / Math.max(width, height));
+      ocrCanvas.width = Math.max(1, Math.round(width * ocrRatio));
+      ocrCanvas.height = Math.max(1, Math.round(height * ocrRatio));
+      const ocrContext = ocrCanvas.getContext("2d");
+      if (!ocrContext) throw new Error("라벨 사진을 준비하지 못했어요.");
+      ocrContext.fillStyle = "#ffffff";
+      ocrContext.fillRect(0, 0, ocrCanvas.width, ocrCanvas.height);
+      ocrContext.drawImage(image, 0, 0, ocrCanvas.width, ocrCanvas.height);
+      captureOcrSource(ocrCanvas.toDataURL("image/jpeg", 0.94));
+    }
     const canvas = document.createElement("canvas");
     const ratio = Math.min(1, 800 / Math.max(width, height));
     canvas.width = Math.max(1, Math.round(width * ratio));
@@ -112,4 +126,12 @@ export async function prepareBottlePhoto(file: File): Promise<string> {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** Only the compact photo is stored with the bottle; the OCR source lives in
+ * the scan screen and is discarded when the screen is closed or photo removed. */
+export async function prepareLabelPhoto(file: File): Promise<{ photo: string; ocrSource: string }> {
+  let ocrSource = "";
+  const photo = await prepareBottlePhoto(file, source => { ocrSource = source; });
+  return { photo, ocrSource: ocrSource || photo };
 }

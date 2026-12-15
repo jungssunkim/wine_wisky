@@ -62,6 +62,7 @@ jobs:
           node qa/photo-removal-undo-check.cjs
           node qa/android-back-check.cjs
           npm run test:ocr
+          node qa/label-accuracy-check.cjs
           npm run test:pairing
           npm run test:management
           node qa/review-fixes-check.cjs
