@@ -269,6 +269,34 @@ const assert = require('node:assert/strict');
    assert.equal(await page.getByRole('textbox',{name:'제품명 *',exact:true}).inputValue(),'미리보기 붙여넣기 병');
    await page.close();
   }
+
+  // Rear-label native failures must recover through rear (not front) system picker.
+  {
+   const page=await browser.newPage({viewport:{width:412,height:844}});
+   await page.addInitScript(()=>{window.Capacitor={getPlatform:()=> 'android',registerPlugin:()=>({getPhoto:async()=>{throw Error('Camera unavailable')}})};});
+   await page.goto('http://127.0.0.1:5173');
+   await page.getByRole('button',{name:'술 추가',exact:true}).click();
+   await page.getByRole('button',{name:'사진으로 술 찾기 · 영문 라벨',exact:true}).click();
+   const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=96;c.getContext('2d').fillRect(0,0,64,96);return c.toDataURL('image/png').split(',')[1]});
+   const frontPicker=page.waitForEvent('filechooser');
+   await page.getByRole('button',{name:'라벨 사진 선택',exact:true}).click();
+   await (await frontPicker).setFiles({name:'front.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+   await page.locator('.scan-photo').waitFor();
+   const front=await page.locator('.scan-photo').getAttribute('src');
+   await page.getByText('뒷면 라벨 추가 · 도수와 용량 보완').click();
+   await page.getByRole('button',{name:'안드로이드 뒷면 촬영 재시도'}).click();
+   await page.getByText('뒷면 촬영을 열지 못했어요. 뒷면 라벨 촬영 버튼으로 계속할 수 있어요.').waitFor();
+   await page.getByRole('button',{name:'안드로이드 뒷면 앨범 재시도'}).click();
+   await page.getByText('뒷면 앨범을 열지 못했어요. 뒷면 사진 선택 버튼으로 계속할 수 있어요.').waitFor();
+   const backPicker=page.waitForEvent('filechooser');
+   await page.getByRole('button',{name:'뒷면 사진 선택',exact:true}).click();
+   const chooser=await backPicker;
+   assert.equal(await chooser.element().getAttribute('aria-label'),'뒷면 라벨 사진 파일');
+   await chooser.setFiles({name:'back.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+   await page.locator('.scan-back-photo').waitFor();
+   assert.equal(await page.locator('.scan-photo').getAttribute('src'),front,'Rear photo must not replace front photo');
+   await page.close();
+  }
   console.log('Android bridge simulation: camera/gallery chooser, invalid-image recovery, rotation, photo registration and IndexedDB reload PASS');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
