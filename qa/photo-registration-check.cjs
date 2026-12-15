@@ -221,6 +221,28 @@ const assert = require('node:assert/strict');
    assert.equal(await page.locator('.form-error').count(),0);
    await page.close();
   }
+  // The bottle preview itself is an accessible gallery replacement target.
+  {
+   const page=await browser.newPage({viewport:{width:412,height:844}});
+   await page.goto('http://127.0.0.1:5173');
+   await page.getByRole('button',{name:'술 추가',exact:true}).click();
+   await page.getByRole('button',{name:'내 술 직접 등록 · 사진 첨부',exact:true}).click();
+   await page.getByRole('textbox',{name:'제품명 *',exact:true}).fill('미리보기 교체 병');
+   const preview=page.getByRole('button',{name:'술병 사진 미리보기 · 눌러서 사진 선택'});
+   const chooserPromise=page.waitForEvent('filechooser');
+   await preview.click();
+   const chooser=await chooserPromise;
+   assert.equal(await chooser.element().getAttribute('aria-label'),'술병 사진 파일');
+   const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=40;c.height=60;c.getContext('2d').fillRect(0,0,40,60);return c.toDataURL('image/png').split(',')[1]});
+   await chooser.setFiles({name:'preview.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+   await page.locator('.editor-preview img').waitFor();
+   assert.equal(await page.getByRole('textbox',{name:'제품명 *',exact:true}).inputValue(),'미리보기 교체 병');
+   await preview.focus();
+   const keyboardChooser=page.waitForEvent('filechooser');
+   await page.keyboard.press('Enter');
+   assert.equal(await (await keyboardChooser).element().getAttribute('aria-label'),'술병 사진 파일');
+   await page.close();
+  }
   console.log('Android bridge simulation: camera/gallery chooser, invalid-image recovery, rotation, photo registration and IndexedDB reload PASS');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
