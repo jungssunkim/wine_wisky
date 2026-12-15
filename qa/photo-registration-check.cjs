@@ -243,6 +243,32 @@ const assert = require('node:assert/strict');
    assert.equal(await (await keyboardChooser).element().getAttribute('aria-label'),'술병 사진 파일');
    await page.close();
   }
+  // Keyboard users can focus the preview and paste a copied image directly.
+  {
+   const page=await browser.newPage({viewport:{width:412,height:844}});
+   await page.goto('http://127.0.0.1:5173');
+   await page.getByRole('button',{name:'술 추가',exact:true}).click();
+   await page.getByRole('button',{name:'내 술 직접 등록 · 사진 첨부',exact:true}).click();
+   await page.getByRole('textbox',{name:'제품명 *',exact:true}).fill('미리보기 붙여넣기 병');
+   const preview=page.getByRole('button',{name:'술병 사진 미리보기 · 눌러서 사진 선택'});
+   await preview.focus();
+   const result=await preview.evaluate(el=>{
+    const canvas=document.createElement('canvas');canvas.width=36;canvas.height=48;
+    canvas.getContext('2d').fillRect(0,0,36,48);
+    const raw=atob(canvas.toDataURL('image/png').split(',')[1]);
+    const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+    const image=new File([bytes],'copied.png',{type:'image/png'});
+    const text=new File(['notes'],'notes.txt',{type:'text/plain'});
+    const event=new Event('paste',{bubbles:true,cancelable:true});
+    Object.defineProperty(event,'clipboardData',{value:{files:[text,image]}});
+    el.dispatchEvent(event);
+    return event.defaultPrevented;
+   });
+   assert.equal(result,true,'Pasting an image on the preview must consume the paste event');
+   await page.locator('.editor-preview img').waitFor();
+   assert.equal(await page.getByRole('textbox',{name:'제품명 *',exact:true}).inputValue(),'미리보기 붙여넣기 병');
+   await page.close();
+  }
   console.log('Android bridge simulation: camera/gallery chooser, invalid-image recovery, rotation, photo registration and IndexedDB reload PASS');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
