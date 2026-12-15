@@ -41,20 +41,42 @@ export async function prepareBottlePhoto(file: File): Promise<string> {
   }
   const url = URL.createObjectURL(file);
   try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image();
-      const timer = window.setTimeout(() => { img.src = ""; reject(new Error("사진을 읽는 데 시간이 오래 걸려요. 다른 사진으로 시도해 주세요.")); }, 15000);
-      img.onload = () => { clearTimeout(timer); resolve(img); };
-      img.onerror = () => { clearTimeout(timer); reject(new Error("사진을 읽을 수 없어요. HEIC 사진이라면 갤러리에서 JPG로 변환해 다시 선택해 주세요.")); };
-      img.src = url;
-    });
-    if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 50000000) {
+    // Some Android WebViews can decode HEIC via ImageBitmap even when the
+    // HTMLImageElement decoder rejects the same gallery file.
+    let image: CanvasImageSource;
+    let width: number;
+    let height: number;
+    let bitmap: ImageBitmap | undefined;
+    try {
+      const loaded = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        const timer = window.setTimeout(() => { img.onload = null; img.onerror = null; img.src = ""; reject(new Error("사진을 읽는 데 시간이 오래 걸려요. 다른 사진으로 시도해 주세요.")); }, 15000);
+        img.onload = () => { clearTimeout(timer); resolve(img); };
+        img.onerror = () => { clearTimeout(timer); reject(new Error("사진을 읽을 수 없어요.")); };
+        img.src = url;
+      });
+      image = loaded;
+      width = loaded.naturalWidth;
+      height = loaded.naturalHeight;
+    } catch (error) {
+      if (file.type !== "image/heic" && file.type !== "image/heif" || typeof createImageBitmap !== "function") throw error;
+      try {
+        bitmap = await createImageBitmap(file);
+      } catch {
+        throw new Error("HEIC 사진을 읽을 수 없어요. 갤러리에서 JPG로 변환해 다시 선택해 주세요.");
+      }
+      image = bitmap;
+      width = bitmap.width;
+      height = bitmap.height;
+    }
+    try {
+    if (!width || !height || width * height > 50000000) {
       throw new Error("사진 크기가 너무 커요. 해상도를 줄여 다시 선택해 주세요.");
     }
     const canvas = document.createElement("canvas");
-    const ratio = Math.min(1, 800 / Math.max(image.naturalWidth, image.naturalHeight));
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+    const ratio = Math.min(1, 800 / Math.max(width, height));
+    canvas.width = Math.max(1, Math.round(width * ratio));
+    canvas.height = Math.max(1, Math.round(height * ratio));
     const context = canvas.getContext("2d");
     if (!context) throw new Error("이 브라우저에서 사진을 처리할 수 없어요.");
     context.fillStyle = "#211811";
@@ -80,6 +102,7 @@ export async function prepareBottlePhoto(file: File): Promise<string> {
       }
     }
     throw new Error("사진 용량을 충분히 줄이지 못했어요. 더 작은 사진을 선택해 주세요.");
+    } finally { bitmap?.close(); }
   } finally {
     URL.revokeObjectURL(url);
   }
