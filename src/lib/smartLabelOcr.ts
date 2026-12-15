@@ -35,7 +35,7 @@ export function readSmartLabel(primary:string,retry:string,onProgress:(message:s
     const cap=bridge()!;
     const args={image:primary,language};
     const native=cap.nativePromise?cap.nativePromise("LabelText","recognize",args):cap.Plugins!.LabelText!.recognize(args);
-    const response=await Promise.race([native,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error("native OCR timeout")),15000)})]) as {text?:unknown};
+    const response=await Promise.race([native,cancelSignal,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error("native OCR timeout")),15000)})]) as {text?:unknown};
     check();
     if(typeof response?.text==="string")nativeText=response.text.slice(0,2000).trim();
     if(adequate(nativeText))return nativeText;

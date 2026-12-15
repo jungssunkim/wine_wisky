@@ -40,15 +40,23 @@ export function searchCatalog(query:string, category:string="all") {
   const key=query.normalize("NFKC").toLowerCase().replace(/\s+/g,"");
   return productCatalog.filter(p => (category==="all"||(p.category??"whisky")===category)&&(!key||[p.name,p.brand,...(p.aliases??[])].some(v=>v.normalize("NFKC").toLowerCase().replace(/\s+/g,"").includes(key))||p.matches(query.normalize("NFKC").toLowerCase())));
 }
-export function makeScanDraft(text: string, photo?: string, product?: CatalogProduct): Bottle {
-  const hints = extractLabelFields(text, product ? (product.category ?? "whisky") : undefined);
+export function makeScanDraft(text: string, photo?: string, product?: CatalogProduct, backText = ""): Bottle {
+  const knownCategory = product ? (product.category ?? "whisky") : undefined;
+  const front = extractLabelFields(text, knownCategory);
+  // Preserve the front label's identity. Supplement only label-backed fields.
+  // Parse the combined numeric evidence so conflicts stay unknown.
+  const back = backText.trim() ? extractLabelFields(backText, front.category ?? knownCategory) : undefined;
+  const both = back ? extractLabelFields(text + "\n" + backText, knownCategory ?? front.category) : front;
+  const hints = back ? { ...both, name: front.name, brand: front.brand } : front;
+  const conflictingAbv = back && front.abv !== undefined && back.abv !== undefined && front.abv !== back.abv;
+  const conflictingVolume = back && front.volumeMl !== undefined && back.volumeMl !== undefined && front.volumeMl !== back.volumeMl;
   const category = hints.category ?? "other";
   const appearance = categories.find(c => c.value === category)!;
   return {
     id: "scan-draft", name: product?.name ?? hints.name ?? "",
     shortName: product?.name ?? hints.name ?? "", brand: product?.brand ?? hints.brand ?? "", category,
     country: product?.country ?? hints.country ?? "", region: hints.region,
-    abv: hints.abv ?? product?.abv ?? 0, volumeMl: hints.volumeMl ?? 0,
+    abv: conflictingAbv ? 0 : hints.abv ?? (back ? 0 : product?.abv ?? 0), volumeMl: conflictingVolume ? 0 : hints.volumeMl ?? 0,
     vintage: hints.vintage, ingredients: hints.ingredients, style: hints.style, ageYears: hints.ageYears,
     price: 0, priceIsUnknown: true, note: product?.note ?? "", pairings: [],
     shape: appearance.shape, tone: appearance.tone, status: "owned", entrySource: "manual", bottleImageUrl: photo,

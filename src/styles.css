@@ -306,3 +306,8 @@ button:disabled { opacity: .55; cursor: wait; }
 .scan-extracted p { font-size: 13px; line-height: 1.6; color: #cbb8a5; }
 .scan-extracted button { width: 100%; }
 .scan-page select { color: #f4eee7; background: #1b1511; border: 1px solid #715238; padding: 10px; border-radius: 10px; min-height: 44px; font: inherit; }
+
+.scan-back-label { margin: 14px 0; padding: 12px; border: 1px solid #715238; border-radius: 12px; }
+.scan-back-label summary { cursor: pointer; min-height: 36px; line-height: 1.5; font-weight: 600; }
+.scan-back-label .scan-query { display: grid; gap: 8px; margin: 12px 0; }
+.scan-back-photo { display: block; max-width: 100%; max-height: 200px; object-fit: contain; margin: 12px auto; border-radius: 10px; }

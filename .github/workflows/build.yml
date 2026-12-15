@@ -65,6 +65,7 @@ jobs:
           node qa/label-accuracy-check.cjs
           node qa/label-fields-check.cjs
           node qa/smart-label-ocr-check.cjs
+          node qa/label-front-back-check.cjs
           npm run test:pairing
           npm run test:management
           node qa/review-fixes-check.cjs

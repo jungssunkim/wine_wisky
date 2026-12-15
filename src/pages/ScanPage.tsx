@@ -17,6 +17,12 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
   const [photo, setPhoto] = useState<string>();
   const ocrSource = useRef<string>();
   const [centerOnly, setCenterOnly] = useState(false);
+  const [backPhoto, setBackPhoto] = useState<string>();
+  const backOcrSource = useRef<string>();
+  const [backText, setBackText] = useState("");
+  const [backOpen, setBackOpen] = useState(false);
+  const backCamera = useRef<HTMLInputElement>(null);
+  const backAlbum = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [searched, setSearched] = useState(false);
@@ -31,7 +37,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
   const task = useRef<ReturnType<typeof readSmartLabel>>();
   const leave = useConfirmLeave();
   // The scan draft is guarded by the parent while the editor handles its own changes.
-  useUnsavedChanges(!!photo || !!text || busy);
+  useUnsavedChanges(!!photo || !!text || !!backPhoto || !!backText || busy);
   useEffect(() => () => { generation.current++; task.current?.cancel(); }, []);
   function cancel() { generation.current++; task.current?.cancel(); task.current = undefined; setBusy(false); setMessage("인식을 취소했어요. 글자를 직접 입력할 수도 있어요."); }
   function handleBack() {
@@ -70,15 +76,24 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
       setMessage(source === "CAMERA" ? "네이티브 촬영을 열지 못했어요. 위 라벨 촬영 또는 사진 선택 버튼으로 계속할 수 있어요." : "네이티브 앨범을 열지 못했어요. 위 라벨 사진 선택 버튼으로 계속할 수 있어요.");
     } finally { if (token === generation.current) setBusy(false); }
   }
-  async function selectPhoto(file?: File) {
+  async function selectPhoto(file?: File, side: "front" | "back" = "front") {
     if (!file) return;
     const token = ++generation.current;
     task.current?.cancel(); setBusy(true); setError(""); setMessage("사진을 준비하고 있어요…");
     try {
       const prepared = await prepareLabelPhoto(file);
       if (token !== generation.current) return;
-      ocrSource.current = prepared.ocrSource; setCenterOnly(false);
-      setPhoto(prepared.photo); setText(""); setQuery(""); setSearched(false); setMessage("사진을 확인한 뒤 라벨 읽기를 눌러 주세요.");
+      if (side === "back") {
+        backOcrSource.current = prepared.ocrSource;
+        setBackPhoto(prepared.photo); setBackText(""); setBackOpen(true);
+        setSearched(!!text.trim()); setMessage("뒷면 사진을 준비했어요. 뒷면 라벨 읽기를 눌러 주세요.");
+      } else {
+        ocrSource.current = prepared.ocrSource; setCenterOnly(false);
+        setPhoto(prepared.photo); setText(""); setQuery(""); setSearched(false);
+        // A newly selected front may be another bottle. Never mix old rear data.
+        setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false);
+        setMessage("사진을 확인한 뒤 라벨 읽기를 눌러 주세요.");
+      }
     } catch(e) { if (token === generation.current) setError(e instanceof Error ? e.message : "사진을 읽지 못했어요."); }
     finally { if (token === generation.current) setBusy(false); }
   }
@@ -118,35 +133,44 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
       if (token === generation.current) setBusy(false);
     }
   }
-  async function recognize(preferNative = true) {
-    if (!photo || busy) return;
+  async function recognize(preferNative = true, side: "front" | "back" = "front") {
+    const chosen = side === "front" ? photo : backPhoto;
+    if (!chosen || busy) return;
     const token = ++generation.current;
     setBusy(true); setError(""); setSearched(false);
     try {
       setMessage("고해상도 라벨을 준비하고 있어요…");
-      const inputs = await prepareLabelImages(ocrSource.current ?? photo, centerOnly);
+      const source = side === "front" ? ocrSource.current : backOcrSource.current;
+      const inputs = await prepareLabelImages(source ?? chosen, side === "front" && centerOnly);
       if (generation.current !== token) return;
       const job = readSmartLabel(inputs.primary, inputs.retry, value => { if (generation.current === token) setMessage(value); }, language, preferNative);
       task.current = job;
       const result = await job.promise;
       if (generation.current !== token) return;
-      setText(result); setQuery(result); setSearched(true);
-      setMessage(result ? "읽은 글자를 확인해 주세요. 제품 후보는 확정 결과가 아닙니다." : "읽을 수 있는 글자를 찾지 못했어요. 글자를 입력하거나 다시 촬영해 주세요.");
+      if (result.trim()) {
+        if (side === "back") { setBackText(result); setQuery(text.trim()); }
+        else { setText(result); setQuery(result); }
+        setSearched(true);
+      } else {
+        // A failed retry must not erase an already useful recognition result.
+        setSearched(!!(text.trim() || backText.trim()));
+      }
+      setMessage(result.trim() ? (side === "back" ? "뒷면 정보를 앞면 라벨과 함께 검토해 주세요." : "읽은 글자를 확인해 주세요. 제품 후보는 확정 결과가 아닙니다.") : "읽을 수 있는 글자를 찾지 못했어요. 기존 글자는 유지했습니다.");
     } catch(e) { if (generation.current === token) setError(e instanceof Error ? e.message : "인식에 실패했어요."); }
     finally { if (generation.current === token) { setBusy(false); task.current = undefined; } }
   }
   function choose(product?: CatalogProduct) {
-    setSeed(makeScanDraft(text, photo, product)); setConfirmed(!product); setError("");
+    setSeed(makeScanDraft(text, photo, product, backText)); setConfirmed(!product); setError("");
   }
   if (seed) return <main className="page scan-page">
     <header className="topbar"><div><span className="eyebrow">CONFIRM YOUR BOTTLE</span><h1>제품 확인</h1></div><button className="icon-button" aria-label="인식 결과로 돌아가기" onClick={handleBack}><ChevronLeft /></button></header>
-    <p className="intro-copy">제품명·연산을 확인하고 실제 병에 적힌 도수와 용량을 검토해 주세요. 가격과 페어링은 추정해서 채우지 않습니다.</p>
+    <p className="intro-copy">제품명·연산을 확인하고 실제 병에 적힌 도수와 용량을 검토해 주세요. 앞면과 뒷면에서 추출한 정보는 초안이며 가격과 페어링은 추정하지 않습니다.</p>
     {seed.sourceLinks?.map(link => <a className="source-link" href={link.url} key={link.url} target="_blank" rel="noopener noreferrer">{link.title} 열기 ↗</a>)}
     {!!seed.sourceLinks?.length && <label className="restore-confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>라벨과 비교했고 이 제품이 맞습니다</span></label>}
     <BottleEditor seed={seed} saveDisabled={!confirmed} onSave={onSave} onCancel={() => setSeed(undefined)} />
   </main>;
   const matches = matchProducts(query);
-  const extracted = makeScanDraft(text, photo);
+  const extracted = makeScanDraft(text, photo, undefined, backText);
   const hasExtracted = !!(extracted.name || extracted.country || extracted.region || extracted.ingredients || extracted.vintage || extracted.abv || extracted.volumeMl);
   return <main className="page scan-page">
     <header className="topbar"><div><span className="eyebrow">READ THE LABEL</span><h1>사진으로 술 찾기</h1></div><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={handleBack}><ChevronLeft /></button></header>
@@ -158,7 +182,7 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
       {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS")}>안드로이드 앨범으로 다시 시도</button></>}
     </div>
-    {photo && <><img className="scan-photo" src={photo} alt="선택한 술 라벨" /><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); ocrSource.current = undefined; setCenterOnly(false); setText(""); setQuery(""); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
+    {photo && <><img className="scan-photo" src={photo} alt="선택한 술 라벨" /><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); ocrSource.current = undefined; setCenterOnly(false); setText(""); setQuery(""); setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
     {photo && <p className="backup-help">라벨 읽기 없이 사진을 유지한 채 직접 등록할 수도 있어요.</p>}
     <label>라벨 언어<select aria-label="라벨 언어" disabled={busy} value={language} onChange={e=>setLanguage(e.target.value as OcrLanguage)}><option value="eng">영어</option><option value="kor">한국어 + 영어</option><option value="jpn">일본어 + 영어</option><option value="chi_sim">중국어 간체 + 영어</option><option value="spa">스페인어 + 영어</option><option value="fra">프랑스어 + 영어</option><option value="ita">이탈리아어 + 영어</option><option value="deu">독일어 + 영어</option><option value="por">포르투갈어 + 영어</option></select></label>
@@ -173,6 +197,22 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
       <label>라벨 글자 확인·수정<textarea rows={4} maxLength={2000} value={text} disabled={busy} onChange={e => { setText(e.target.value); setSearched(false); }} placeholder="예: JOHNNIE WALKER BLACK LABEL 40% 700ml" /></label>
       <button className="secondary-button" disabled={busy || !text.trim()} type="submit">글자로 제품 후보 찾기</button>
     </form>
+    <details className="scan-back-label" open={backOpen} onToggle={e => setBackOpen(e.currentTarget.open)}>
+      <summary>뒷면 라벨 추가 · 도수와 용량 보완</summary>
+      <p className="backup-help">앞면 사진은 술장에 그대로 저장됩니다. 같은 병의 뒷면만 추가해 주세요. 앞·뒷면에 서로 다른 수치가 있으면 직접 확인하도록 비워 둡니다.</p>
+      <input hidden ref={backCamera} type="file" aria-label="뒷면 라벨 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0], "back"); e.target.value = ""; }} />
+      <input hidden ref={backAlbum} type="file" aria-label="뒷면 라벨 사진 파일" accept="image/*" onChange={e => { void selectPhoto(e.target.files?.[0], "back"); e.target.value = ""; }} />
+      <div className="photo-actions">
+        <button className="secondary-button" disabled={busy} onClick={() => backCamera.current?.click()}>뒷면 라벨 촬영</button>
+        <button className="secondary-button" disabled={busy} onClick={() => backAlbum.current?.click()}>뒷면 사진 선택</button>
+      </div>
+      {backPhoto && <>
+        <img className="scan-back-photo" src={backPhoto} alt="선택한 뒷면 라벨" />
+        <button className="camera-button scan-read" disabled={busy} onClick={() => void recognize(true, "back")}>뒷면 라벨 읽기</button>
+      </>}
+      <label className="scan-query">뒷면 라벨 글자<textarea rows={3} maxLength={2000} value={backText} disabled={busy} onChange={e => { setBackText(e.target.value); setSearched(!!(text.trim() || e.target.value.trim())); setQuery(text.trim()); }} placeholder="예: 13,5% vol · 750 ml" /></label>
+      {(backPhoto || backText) && <button className="secondary-button scan-read" disabled={busy} onClick={() => { setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setSearched(!!text.trim()); }}>뒷면 정보 제거</button>}
+    </details>
     <p className="backup-help">앱 내 공식 출처 확인 제품 {productCatalog.length}종과 글자를 대조합니다. 전체 웹 검색이나 제품 인증 결과가 아닙니다.</p>
     <details className="supported-products"><summary>현재 지원 제품 보기</summary><ul>{productCatalog.map(p => <li key={p.id}>{p.name}</li>)}</ul></details>
     {searched && <section className="scan-results"><h2>확인할 제품 후보</h2>
@@ -201,6 +241,6 @@ export function ScanPage({onSave, onBack}: {onSave: (bottle: Bottle) => Promise<
       </div>)}
       {!!text.trim() && <a className="source-link" href={"https://www.google.com/search?q=" + encodeURIComponent(text.trim().slice(0, 250))} target="_blank" rel="noopener noreferrer">이 글자로 웹에서 검색하기 ↗</a>}
     </section>}
-    {(photo || searched) && <button className="secondary-button scan-read" disabled={busy} onClick={() => choose()}>직접 입력으로 진행</button>}
+    {(photo || searched || backText.trim()) && <button className="secondary-button scan-read" disabled={busy} onClick={() => choose()}>직접 입력으로 진행</button>}
   </main>;
 }
