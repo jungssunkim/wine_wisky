@@ -39,10 +39,12 @@ const assert = require('node:assert/strict');
      photo:(await prepareBottlePhoto(unknown)).startsWith('data:image/jpeg;base64,'),
      generic:await supportedPhotoFile(new File([bytes],'from-provider',{type:'application/octet-stream'})),
      invalid:await supportedPhotoFile(new File(['fake image'],'fake.jpg',{type:''})),
-     wrongMime:await supportedPhotoFile(new File([bytes],'bad.txt',{type:'text/plain'}))
+     wrongMime:await supportedPhotoFile(new File([bytes],'bad.txt',{type:'text/plain'})),
+     staleImageMime:await supportedPhotoFile(new File([bytes],'galaxy.jpg',{type:'image/jpeg'})),
+     staleImageDecodes:(await prepareBottlePhoto(new File([bytes],'galaxy.jpg',{type:'image/jpeg'}))).startsWith('data:image/jpeg;base64,')
     };
    },png);
-   assert.deepEqual(mimeChecks,{photo:true,generic:true,invalid:false,wrongMime:false});
+   assert.deepEqual(mimeChecks,{photo:true,generic:true,invalid:false,wrongMime:false,staleImageMime:true,staleImageDecodes:true});
    const retryPromise=page.waitForEvent('filechooser');
    await page.getByRole('button',{name:button,exact:true}).click();
    await (await retryPromise).setFiles({name:'label.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
