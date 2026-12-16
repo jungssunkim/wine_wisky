@@ -23,3 +23,7 @@ assert.match(source, /onPaste=\{event => pasteLabelPhoto\(event, "front"\)\} tab
 assert.match(source, /onPaste=\{event => pasteLabelPhoto\(event, "back"\)\}/, "rear label must accept pasted photos");
 assert.match(source, /onPaste=\{event => pasteLabelPhoto\(event, "back"\)\} tabIndex=\{0\}/, "rear label paste target must be keyboard focusable");
 console.log("scan clipboard image registration checks passed");
+
+// Android WebView can supply a non-image placeholder in files and the actual
+// image in items; neither source may mask the other.
+assert.match(source, /new Set\(\[\.\.\.files, \.\.\.itemFiles\]\)/, "clipboard files and items must be combined and deduplicated");
