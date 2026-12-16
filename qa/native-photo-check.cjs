@@ -147,8 +147,9 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     const nativeHeif = await nativePhoto("PHOTOS");
     const heifAccepted = nativeHeif?.type === "image/heic";
     payload = jpegBytes; responseType = "image/heic"; photoFormat = "heic";
+    // Providers may mislabel actual bytes; only the verified signature sets the output MIME.
     let forgedHeicRejected = false;
-    try { await nativePhoto("PHOTOS"); } catch (e) { forgedHeicRejected = /일치하지|손상/.test(String(e)); }
+    try { const file = await nativePhoto("PHOTOS"); forgedHeicRejected = file?.type === "image/jpeg" && file?.size === jpegBytes.length; } catch (e) { forgedHeicRejected = false; }
     photoFormat = "jpeg";
     responseType = "text/html";
     let htmlRejected = false;
@@ -173,7 +174,7 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     declared = null;
     responseType = "image/png";
     let mismatchRejected = false;
-    try { await nativePhoto("PHOTOS"); } catch (e) { mismatchRejected = /일치하지/.test(String(e)); }
+    try { const file = await nativePhoto("PHOTOS"); mismatchRejected = file?.type === "image/jpeg" && file?.size === jpegBytes.length; } catch (e) { mismatchRejected = false; }
     responseType = "image/jpeg";
     payload = new Uint8Array(20 * 1024 * 1024 + 1);
     let actualRejected = false;
@@ -192,12 +193,12 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     const genericMimeAccepted = genericMimePhoto?.type === "image/webp" && genericMimePhoto?.size === webpBytes.length;
     photoFormat = "jpeg"; // A provider claiming JPEG must not relabel WebP bytes.
     let genericMismatchRejected = false;
-    try { await nativePhoto("PHOTOS"); } catch (e) { genericMismatchRejected = /일치하지/.test(String(e)); }
+    try { const file = await nativePhoto("PHOTOS"); genericMismatchRejected = file?.type === "image/webp" && file?.size === webpBytes.length; } catch (e) { genericMismatchRejected = false; }
     photoFormat = undefined;
     responseType = null;
     payload = new Uint8Array([1,2,3,4,5,6,7,8,9,10,11,12]);
     let unknownRejected = false;
-    try { await nativePhoto("PHOTOS"); } catch (e) { unknownRejected = /형식을 확인/.test(String(e)); }
+    try { await nativePhoto("PHOTOS"); } catch (e) { unknownRejected = /손상되었거나 지원하지 않는 형식/.test(String(e)); }
     payload = jpegBytes;
     photoFormat = "jpeg"; responseType = "image/jpeg";
     const small = await nativePhoto("PHOTOS");
