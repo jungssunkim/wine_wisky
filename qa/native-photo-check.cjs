@@ -138,8 +138,9 @@ assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
     const remoteNotFetched = fetchCount === beforeRemote;
     photoPath = "/mock-photo";
     photoFormat = "gif";
+    // A stale format label must not reject valid JPEG bytes from a gallery provider.
     let unsupportedRejected = false;
-    try { await nativePhoto("PHOTOS"); } catch (e) { unsupportedRejected = /지원하지 않는 사진 형식/.test(String(e)); }
+    try { const file = await nativePhoto("PHOTOS"); unsupportedRejected = file?.type === "image/jpeg" && file?.size === jpegBytes.length; } catch (e) { unsupportedRejected = false; }
     photoFormat = "heic"; payload = heicBytes; responseType = "image/heic";
     const nativeHeic = await nativePhoto("PHOTOS");
     const heicAccepted = nativeHeic?.type === "image/heic" && nativeHeic?.size === heicBytes.length;
