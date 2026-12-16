@@ -1,0 +1,15 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const source = fs.readFileSync("src/pages/ScanPage.tsx", "utf8");
+const start = source.indexOf("function pasteLabelPhoto(");
+const end = source.indexOf("function pickPhoto(", start);
+assert.ok(start >= 0 && end > start, "clipboard handler must exist");
+const handler = source.slice(start, end);
+assert.match(handler, /if \(busy\) return;/, "paste must not interrupt processing");
+assert.match(handler, /clipboardData\.files/, "paste must read clipboard files");
+assert.match(handler, /file\.type\.startsWith\("image\/"\)/, "paste must ignore non-image files");
+assert.match(handler, /if \(!image\) return;/, "text paste must remain unmodified");
+assert.match(handler, /event\.preventDefault\(\)/, "image paste must not insert file text");
+assert.match(handler, /selectPhoto\(image, side\)/, "pasted image must use validated registration pipeline");
+assert.match(source, /onPaste=\{event => pasteLabelPhoto\(event, "front"\)\}/, "front label drop zone must accept pasted photos");
+console.log("scan clipboard image registration checks passed");
