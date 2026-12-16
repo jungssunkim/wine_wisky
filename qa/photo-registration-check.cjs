@@ -241,14 +241,24 @@ const assert = require('node:assert/strict');
    await chooser.setFiles({name:'preview.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
    await page.locator('.editor-preview img').waitFor();
    assert.equal(await page.getByRole('textbox',{name:'제품명 *',exact:true}).inputValue(),'미리보기 교체 병');
+   // The preview image can render before asynchronous compression finishes.
+   // A disabled button cannot receive keyboard focus, so wait for the picker to re-enable.
+   await preview.waitFor({state:'visible'});
+   await page.waitForFunction(() => { const el=document.querySelector('.editor-preview'); return el instanceof HTMLButtonElement && !el.disabled; });
    await preview.focus();
+   assert.equal(await preview.evaluate(el=>document.activeElement===el),true,'Preview must be focusable after photo processing');
    const keyboardChooser=page.waitForEvent('filechooser');
    await page.keyboard.press('Enter');
-   assert.equal(await (await keyboardChooser).element().getAttribute('aria-label'),'술병 사진 파일');
+   const enterChooser=await keyboardChooser;
+   assert.equal(await enterChooser.element().getAttribute('aria-label'),'술병 사진 파일');
+   await enterChooser.setFiles({name:'preview.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+   await page.waitForFunction(() => { const el=document.querySelector('.editor-preview'); return el instanceof HTMLButtonElement && !el.disabled; });
    await preview.focus();
    const spaceChooser=page.waitForEvent('filechooser');
    await page.keyboard.press('Space');
-   assert.equal(await (await spaceChooser).element().getAttribute('aria-label'),'술병 사진 파일');
+   const selectedBySpace=await spaceChooser;
+   assert.equal(await selectedBySpace.element().getAttribute('aria-label'),'술병 사진 파일');
+   await selectedBySpace.setFiles({name:'preview.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
    await page.close();
   }
   // Keyboard users can focus the preview and paste a copied image directly.
