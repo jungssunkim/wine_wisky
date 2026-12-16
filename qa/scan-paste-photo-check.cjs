@@ -12,6 +12,9 @@ assert.match(handler, /getAsFile\(\)/, "clipboard item must be converted to File
 assert.match(handler, /images\.length !== 1/, "multiple pasted photos must be rejected");
 assert.match(handler, /file\.type\.startsWith\("image\/"\)/, "paste must accept image MIME files");
 assert.ok(handler.includes("!file.type") && handler.includes("heic|heif"), "Android clipboard photos with missing MIME must be accepted by extension");
+assert.match(handler, /!file\.name/, "anonymous Android clipboard images without MIME or filename must be imported");
+assert.match(handler, /!file\.type/, "anonymous clipboard fallback must only apply to missing MIME");
+assert.match(handler, /prepareLabelPhoto|byte-signature validation/, "anonymous clipboard payloads must still be verified downstream");
 assert.match(handler, /selectPhoto\(images\[0\], side\)/, "signature validation pipeline must receive candidate");
 assert.match(handler, /if \(!images\.length\) return;/, "text paste must remain unmodified");
 assert.match(handler, /event\.preventDefault\(\)/, "image paste must not insert file text");
