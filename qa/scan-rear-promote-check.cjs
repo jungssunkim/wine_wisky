@@ -1,0 +1,18 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const source = fs.readFileSync("src/pages/ScanPage.tsx", "utf8");
+const handler = source.match(/  function useRearAsFront\(\) \{[\s\S]*?\n  \}\n  async function recognize/)?.[0];
+assert.ok(handler, "rear-only photo promotion handler must exist");
+assert.match(handler, /if \(photo \|\| !backPhoto \|\| busy\) return/, "never overwrite an existing front photo or race an import");
+assert.match(handler, /setPhoto\(backPhoto\)/, "rear image becomes the saved front photo");
+assert.match(handler, /ocrSource\.current = backOcrSource\.current/, "move original OCR source");
+assert.match(handler, /setText\(backText\)/, "move recognized label text");
+assert.match(handler, /setQuery\(backText\.trim\(\)\)/, "keep search input consistent");
+assert.match(handler, /setBackPhoto\(undefined\)/, "remove only the now-promoted rear reference");
+assert.match(handler, /backOcrSource\.current = undefined/, "clear old rear OCR source");
+assert.match(handler, /setRemovedBack\(undefined\)/, "discard stale undo state");
+assert.match(handler, /setRemovedFront\(undefined\)/, "discard stale front undo state");
+assert.match(handler, /setSearched\(false\)/, "recalculate product matches after promotion");
+assert.match(source, /!photo && backPhoto && <button[^>]+onClick=\{useRearAsFront\}>뒷면 사진을 대표 사진으로 사용<\/button>/);
+assert.match(source, /makeScanDraft\(text, photo, undefined, backText\)/, "promoted photo remains on the existing registration path");
+console.log("rear-only label promotion and registration path PASS");
