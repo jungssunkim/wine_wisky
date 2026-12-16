@@ -22,6 +22,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   const [backPhoto, setBackPhoto] = useState<string>();
   const [removedFront, setRemovedFront] = useState<{photo:string;ocr?:string;text:string;query:string;backPhoto?:string;backOcr?:string;backText:string;backOpen:boolean;crop:LabelCrop;searched:boolean}>();
   const backOcrSource = useRef<string>();
+  const [removedBack, setRemovedBack] = useState<{photo?:string;ocr?:string;text:string;searched:boolean}>();
   const [backText, setBackText] = useState("");
   const [backOpen, setBackOpen] = useState(false);
   const backCamera = useRef<HTMLInputElement>(null);
@@ -111,6 +112,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       const prepared = await prepareLabelPhoto(file);
       if (token !== generation.current) return;
       if (side === "back") {
+        setRemovedBack(undefined);
         backOcrSource.current = prepared.ocrSource;
         setBackPhoto(prepared.photo); setBackText(""); setBackOpen(true);
         setSearched(!!text.trim()); setMessage("뒷면 사진을 준비했어요. 뒷면 라벨 읽기를 눌러 주세요.");
@@ -119,7 +121,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         ocrSource.current = prepared.ocrSource; setCrop({...fullLabelCrop});
         setPhoto(prepared.photo); setText(""); setQuery(""); setSearched(false);
         // A newly selected front may be another bottle. Never mix old rear data.
-        setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false);
+        setBackPhoto(undefined); setRemovedBack(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false);
         setMessage("사진을 확인한 뒤 라벨 읽기를 눌러 주세요.");
       }
     } catch(e) { if (token === generation.current) setError(e instanceof Error ? e.message : "사진을 읽지 못했어요."); }
@@ -222,7 +224,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
       {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS")}>안드로이드 앨범으로 다시 시도</button></>}
     </div>
-    {photo && <><button type="button" className="scan-photo-replace" aria-label="앞면 라벨 사진 교체" disabled={busy} onClick={() => openFilePicker(album.current)}><img className="scan-photo" src={photo} alt="선택한 술 라벨" /></button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setRemovedFront({photo,ocr:ocrSource.current,text,query,backPhoto,backOcr:backOcrSource.current,backText,backOpen,crop:{...crop},searched}); setPhoto(undefined); ocrSource.current = undefined; setCrop({...fullLabelCrop}); setText(""); setQuery(""); setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false); setSearched(false); setError(""); setMessage("사진을 제거했어요. 필요하면 바로 되돌릴 수 있어요."); }}>선택한 사진 제거</button></>}
+    {photo && <><button type="button" className="scan-photo-replace" aria-label="앞면 라벨 사진 교체" disabled={busy} onClick={() => openFilePicker(album.current)}><img className="scan-photo" src={photo} alt="선택한 술 라벨" /></button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setRemovedFront({photo,ocr:ocrSource.current,text,query,backPhoto,backOcr:backOcrSource.current,backText,backOpen,crop:{...crop},searched}); setPhoto(undefined); ocrSource.current = undefined; setCrop({...fullLabelCrop}); setText(""); setQuery(""); setBackPhoto(undefined); setRemovedBack(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false); setSearched(false); setError(""); setMessage("사진을 제거했어요. 필요하면 바로 되돌릴 수 있어요."); }}>선택한 사진 제거</button></>}
     {!photo && removedFront && <button type="button" className="secondary-button" disabled={busy} onClick={() => { setPhoto(removedFront.photo); ocrSource.current=removedFront.ocr; setText(removedFront.text); setQuery(removedFront.query); setBackPhoto(removedFront.backPhoto); backOcrSource.current=removedFront.backOcr; setBackText(removedFront.backText); setBackOpen(removedFront.backOpen); setCrop(removedFront.crop); setSearched(removedFront.searched); setRemovedFront(undefined); setMessage("앞면·뒷면 라벨과 인식 내용을 복원했어요."); }}>사진 제거 취소 · 라벨 정보 복원</button>}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
     {photo && <p className="backup-help">라벨 읽기 없이 사진을 유지한 채 직접 등록할 수도 있어요.</p>}
@@ -275,7 +277,8 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         <button className="camera-button scan-read" disabled={busy} onClick={() => void recognize(true, "back")}>뒷면 라벨 읽기</button>
       </>}
       <label className="scan-query">뒷면 라벨 글자<textarea rows={3} maxLength={2000} value={backText} disabled={busy} onChange={e => { setBackText(e.target.value); setSearched(!!(text.trim() || e.target.value.trim())); setQuery(text.trim()); }} placeholder="예: 13,5% vol · 750 ml" /></label>
-      {(backPhoto || backText) && <button className="secondary-button scan-read" disabled={busy} onClick={() => { setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setSearched(!!text.trim()); }}>뒷면 정보 제거</button>}
+      {(backPhoto || backText) && <button className="secondary-button scan-read" disabled={busy} onClick={() => { setRemovedBack({photo:backPhoto,ocr:backOcrSource.current,text:backText,searched}); setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setSearched(!!text.trim()); setMessage("뒷면 정보를 제거했어요. 필요하면 되돌릴 수 있어요."); }}>뒷면 정보 제거</button>}
+      {!backPhoto && !backText && removedBack && <button type="button" className="secondary-button scan-read" disabled={busy} onClick={() => { setBackPhoto(removedBack.photo); backOcrSource.current = removedBack.ocr; setBackText(removedBack.text); setSearched(removedBack.searched); setRemovedBack(undefined); setMessage("뒷면 사진과 라벨 글자를 복원했어요."); }}>뒷면 정보 제거 취소 · 사진과 글자 복원</button>}
     </details>
     <p className="backup-help">앱 내 공식 출처 확인 제품 {productCatalog.length}종과 글자를 대조합니다. 전체 웹 검색이나 제품 인증 결과가 아닙니다.</p>
     <details className="supported-products"><summary>현재 지원 제품 보기</summary><ul>{productCatalog.map(p => <li key={p.id}>{p.name}</li>)}</ul></details>
