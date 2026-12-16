@@ -20,6 +20,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   const [crop, setCrop] = useState<LabelCrop>({...fullLabelCrop});
   const cropped = Object.values(crop).some(v=>v!==0);
   const [backPhoto, setBackPhoto] = useState<string>();
+  const [removedFront, setRemovedFront] = useState<{photo:string;ocr?:string;text:string;query:string;backPhoto?:string;backOcr?:string;backText:string;backOpen:boolean;crop:LabelCrop;searched:boolean}>();
   const backOcrSource = useRef<string>();
   const [backText, setBackText] = useState("");
   const [backOpen, setBackOpen] = useState(false);
@@ -114,6 +115,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         setBackPhoto(prepared.photo); setBackText(""); setBackOpen(true);
         setSearched(!!text.trim()); setMessage("뒷면 사진을 준비했어요. 뒷면 라벨 읽기를 눌러 주세요.");
       } else {
+        setRemovedFront(undefined);
         ocrSource.current = prepared.ocrSource; setCrop({...fullLabelCrop});
         setPhoto(prepared.photo); setText(""); setQuery(""); setSearched(false);
         // A newly selected front may be another bottle. Never mix old rear data.
@@ -220,7 +222,8 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
       {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS")}>안드로이드 앨범으로 다시 시도</button></>}
     </div>
-    {photo && <><button type="button" className="scan-photo-replace" aria-label="앞면 라벨 사진 교체" disabled={busy} onClick={() => openFilePicker(album.current)}><img className="scan-photo" src={photo} alt="선택한 술 라벨" /></button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setPhoto(undefined); ocrSource.current = undefined; setCrop({...fullLabelCrop}); setText(""); setQuery(""); setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false); setSearched(false); setError(""); setMessage("사진을 제거했어요."); }}>선택한 사진 제거</button></>}
+    {photo && <><button type="button" className="scan-photo-replace" aria-label="앞면 라벨 사진 교체" disabled={busy} onClick={() => openFilePicker(album.current)}><img className="scan-photo" src={photo} alt="선택한 술 라벨" /></button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setRemovedFront({photo,ocr:ocrSource.current,text,query,backPhoto,backOcr:backOcrSource.current,backText,backOpen,crop:{...crop},searched}); setPhoto(undefined); ocrSource.current = undefined; setCrop({...fullLabelCrop}); setText(""); setQuery(""); setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false); setSearched(false); setError(""); setMessage("사진을 제거했어요. 필요하면 바로 되돌릴 수 있어요."); }}>선택한 사진 제거</button></>}
+    {!photo && removedFront && <button type="button" className="secondary-button" disabled={busy} onClick={() => { setPhoto(removedFront.photo); ocrSource.current=removedFront.ocr; setText(removedFront.text); setQuery(removedFront.query); setBackPhoto(removedFront.backPhoto); backOcrSource.current=removedFront.backOcr; setBackText(removedFront.backText); setBackOpen(removedFront.backOpen); setCrop(removedFront.crop); setSearched(removedFront.searched); setRemovedFront(undefined); setMessage("앞면·뒷면 라벨과 인식 내용을 복원했어요."); }}>사진 제거 취소 · 라벨 정보 복원</button>}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
     {photo && <p className="backup-help">라벨 읽기 없이 사진을 유지한 채 직접 등록할 수도 있어요.</p>}
     <label>라벨 언어<select aria-label="라벨 언어" disabled={busy} value={language} onChange={e=>setLanguage(e.target.value as OcrLanguage)}><option value="eng">영어</option><option value="kor">한국어 + 영어</option><option value="jpn">일본어 + 영어</option><option value="chi_sim">중국어 간체 + 영어</option><option value="spa">스페인어 + 영어</option><option value="fra">프랑스어 + 영어</option><option value="ita">이탈리아어 + 영어</option><option value="deu">독일어 + 영어</option><option value="por">포르투갈어 + 영어</option></select></label>
