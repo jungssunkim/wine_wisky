@@ -25,13 +25,10 @@ export async function supportedPhotoFile(file: File): Promise<boolean> {
   const brand = bytes.length >= 12 ? String.fromCharCode(...bytes.slice(8, 12)) : "";
   const heic = bytes.length >= 12 && String.fromCharCode(...bytes.slice(4, 8)) === "ftyp" &&
     ["heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(brand);
-  // File inputs can report an incorrect MIME (including HTML disguised as JPEG).
-  // Match both the actual bytes and any declared image format before decoding.
-  if (!type || type === "application/octet-stream") return jpeg || png || webp || heic;
-  if (["image/jpeg", "image/jpg", "image/pjpeg"].includes(type)) return jpeg;
-  if (type === "image/png") return png;
-  if (type === "image/heic" || type === "image/heif") return heic;
-  return webp;
+  // Samsung/Android gallery providers sometimes label JPEG bytes as PNG or
+  // HEIC (and vice versa). A verified signature is authoritative for any
+  // supported image MIME; non-image MIME and forged image bytes stay rejected.
+  return jpeg || png || webp || heic;
 }
 
 export async function prepareBottlePhoto(file: File, captureOcrSource?: (source: string) => void): Promise<string> {
