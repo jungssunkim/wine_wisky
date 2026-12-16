@@ -93,14 +93,23 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   // Ignore text-only clipboard contents so OCR text fields keep normal paste behavior.
   function pasteLabelPhoto(event: React.ClipboardEvent<HTMLElement>, side: "front" | "back") {
     if (busy) return;
+    // Android WebView and some clipboard providers expose image data only
+    // through DataTransferItem, leaving clipboardData.files empty.
     const files = Array.from(event.clipboardData.files);
-    // Clipboard images from Android can have an empty MIME type. A file with
-    // image/* or an image extension is a candidate, not proof of a valid photo:
-    // prepareLabelPhoto performs the actual byte-level validation.
-    const image = files.find(file => file.type.startsWith("image/") || (!file.type && /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name)));
-    if (!image) return;
+    const itemFiles = Array.from(event.clipboardData.items)
+      .filter(item => item.kind === "file")
+      .map(item => item.getAsFile())
+      .filter((file): file is File => file !== null);
+    const candidates = files.length ? files : itemFiles;
+    // Treat MIME/extension as hints only; prepareLabelPhoto validates bytes.
+    const images = candidates.filter(file => file.type.startsWith("image/") || (!file.type && /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name)));
+    if (!images.length) return;
     event.preventDefault();
-    void selectPhoto(image, side);
+    if (images.length !== 1) {
+      setError("사진은 한 번에 한 장씩 붙여넣어 주세요.");
+      return;
+    }
+    void selectPhoto(images[0], side);
   }
   function pickPhoto(source:"CAMERA"|"PHOTOS") {
     // Keep the file picker synchronous with the user's tap on Android WebView.
