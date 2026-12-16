@@ -229,6 +229,8 @@ const assert = require('node:assert/strict');
    await page.getByRole('button',{name:'내 술 직접 등록 · 사진 첨부',exact:true}).click();
    await page.getByRole('textbox',{name:'제품명 *',exact:true}).fill('미리보기 교체 병');
    const preview=page.getByRole('button',{name:'술병 사진 미리보기 · 눌러서 사진 선택'});
+   assert.equal(await preview.evaluate(el=>el.tagName),'BUTTON','Photo picker must use native keyboard/button semantics');
+   assert.equal(await preview.getAttribute('type'),'button','Photo picker must not submit the bottle form');
    const chooserPromise=page.waitForEvent('filechooser');
    await preview.click();
    const chooser=await chooserPromise;
@@ -241,6 +243,10 @@ const assert = require('node:assert/strict');
    const keyboardChooser=page.waitForEvent('filechooser');
    await page.keyboard.press('Enter');
    assert.equal(await (await keyboardChooser).element().getAttribute('aria-label'),'술병 사진 파일');
+   await preview.focus();
+   const spaceChooser=page.waitForEvent('filechooser');
+   await page.keyboard.press('Space');
+   assert.equal(await (await spaceChooser).element().getAttribute('aria-label'),'술병 사진 파일');
    await page.close();
   }
   // Keyboard users can focus the preview and paste a copied image directly.
