@@ -9,10 +9,10 @@ assert.match(handler, /if \(busy\) return;/, "paste must not interrupt processin
 assert.match(handler, /clipboardData\.files/, "paste must read clipboard files");
 assert.match(handler, /file\.type\.startsWith\("image\/"\)/, "paste must accept image MIME files");
 assert.ok(handler.includes("!file.type") && handler.includes("heic|heif"), "Android clipboard photos with missing MIME must be accepted by extension");
-assert.match(handler, /selectPhoto\(image, side\)/, "signature validation pipeline must receive candidate");
+assert.match(handler, /selectPhoto\(images\[0\], side\)/, "signature validation pipeline must receive candidate");
 assert.match(handler, /if \(!image\) return;/, "text paste must remain unmodified");
 assert.match(handler, /event\.preventDefault\(\)/, "image paste must not insert file text");
-assert.match(handler, /selectPhoto\(image, side\)/, "pasted image must use validated registration pipeline");
+assert.match(handler, /selectPhoto\(images\[0\], side\)/, "pasted image must use validated registration pipeline");
 assert.match(source, /onPaste=\{event => pasteLabelPhoto\(event, "front"\)\} tabIndex=\{0\} role="group"/, "front paste target must be keyboard focusable and accessible");
 assert.match(source, /onPaste=\{event => pasteLabelPhoto\(event, "back"\)\}/, "rear label must accept pasted photos");
 assert.match(source, /onPaste=\{event => pasteLabelPhoto\(event, "back"\)\} tabIndex=\{0\}/, "rear label paste target must be keyboard focusable");
