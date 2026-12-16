@@ -70,6 +70,22 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     input.value = "";
     input.click();
   }
+  // A dropped image uses the same validation and registration path as camera/gallery.
+  // Do not intercept non-file drops (such as a link or selected text).
+  function dropLabelPhoto(event: React.DragEvent<HTMLElement>, side: "front" | "back") {
+    if (!event.dataTransfer.files.length) return;
+    event.preventDefault();
+    if (busy) return;
+    const files = Array.from(event.dataTransfer.files);
+    if (files.length !== 1 || !files[0].type.startsWith("image/")) {
+      setError("사진 파일 한 장만 놓아 주세요.");
+      return;
+    }
+    void selectPhoto(files[0], side);
+  }
+  function allowLabelDrop(event: React.DragEvent<HTMLElement>) {
+    if (Array.from(event.dataTransfer.types).includes("Files")) event.preventDefault();
+  }
   function pickPhoto(source:"CAMERA"|"PHOTOS") {
     // Keep the file picker synchronous with the user's tap on Android WebView.
     setError(""); setNativeFallback(undefined);
@@ -240,7 +256,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     <p className="intro-copy">다국어 라벨 읽기 · 사진은 기기 안에서 처리합니다. Android 내장 인식은 오프라인으로 사용할 수 있고, 보조 인식 엔진은 최초 다운로드에 인터넷이 필요해요.</p>
     <input hidden ref={camera} type="file" aria-label="라벨 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
     <input hidden ref={album} type="file" aria-label="라벨 사진 파일" accept="image/*" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
-    <div className="photo-actions">
+    <div className="photo-actions" onDragOver={allowLabelDrop} onDrop={event => dropLabelPhoto(event, "front")} aria-label="앞면 사진 파일 놓기">
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
       {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS")}>안드로이드 앨범으로 다시 시도</button></>}
@@ -286,7 +302,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       <p className="backup-help">앞면 사진은 술장에 그대로 저장됩니다. 같은 병의 뒷면만 추가해 주세요. 앞·뒷면에 서로 다른 수치가 있으면 직접 확인하도록 비워 둡니다.</p>
       <input hidden ref={backCamera} type="file" aria-label="뒷면 라벨 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0], "back"); e.target.value = ""; }} />
       <input hidden ref={backAlbum} type="file" aria-label="뒷면 라벨 사진 파일" accept="image/*" onChange={e => { void selectPhoto(e.target.files?.[0], "back"); e.target.value = ""; }} />
-      <div className="photo-actions">
+      <div className="photo-actions" onDragOver={allowLabelDrop} onDrop={event => dropLabelPhoto(event, "back")} aria-label="뒷면 사진 파일 놓기">
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backCamera.current)}>뒷면 라벨 촬영</button>
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backAlbum.current)}>뒷면 사진 선택</button>
         {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA", "back")}>안드로이드 뒷면 촬영 재시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS", "back")}>안드로이드 뒷면 앨범 재시도</button></>}
