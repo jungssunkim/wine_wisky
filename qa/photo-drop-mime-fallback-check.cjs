@@ -22,10 +22,10 @@ assert.match(editor, /const result = await prepareBottlePhoto\(file\)/);
 assert.match(photo, /await supportedPhotoFile\(file\)/, "All photo input sources must validate actual bytes");
 // Provider MIME may disagree with verified bytes. A supported MIME must not
 // veto a genuine JPEG/PNG/WebP/HEIC; unsupported document MIME still fails.
-assert.match(photo, /if \(type && type !== "application\\/octet-stream" && !supported.includes\(type\)\) return false/);
-assert.match(photo, /return jpeg \\|\\| png \\|\\| webp \\|\\| heic/);
+assert.match(photo, /if \(type && type !== "application\/octet-stream" && !supported.includes\(type\)\) return false/);
+assert.match(photo, /return jpeg \|\| png \|\| webp \|\| heic/);
 assert.match(photo, /const heic = bytes.length >= 12/);
-assert.match(photo, /await supportedPhotoFile\\(file\\)/);
+assert.match(photo, /await supportedPhotoFile\(file\)/);
 const pickerAccept = "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif";
 assert.ok(editor.includes(`accept="image/*,${pickerAccept}" capture="environment"`), "Camera picker must accept broad image MIME and Galaxy HEIC/HEIF alongside JPEG/PNG/WebP");
 assert.ok(editor.includes(`aria-label="술병 사진 파일" accept="image/*,${pickerAccept}"`), "Gallery picker must accept generic image providers alongside validated formats");
