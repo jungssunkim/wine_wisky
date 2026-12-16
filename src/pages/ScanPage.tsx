@@ -206,6 +206,25 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     setError("");
     setMessage("앞면과 뒷면 사진·인식 글자를 서로 바꿨어요. 제품 후보를 다시 확인해 주세요.");
   }
+  function useRearAsFront() {
+    // A rear-only capture should still be registrable as the bottle's main photo.
+    // Move the OCR source and text together; do not discard the selected image.
+    if (photo || !backPhoto || busy) return;
+    setPhoto(backPhoto);
+    ocrSource.current = backOcrSource.current;
+    setText(backText);
+    setQuery(backText.trim());
+    setBackPhoto(undefined);
+    backOcrSource.current = undefined;
+    setBackText("");
+    setBackOpen(false);
+    setCrop({...fullLabelCrop});
+    setSearched(false);
+    setRemovedBack(undefined);
+    setRemovedFront(undefined);
+    setError("");
+    setMessage("뒷면 사진을 대표 사진으로 옮겼어요. 제품 정보를 확인하고 등록해 주세요.");
+  }
   async function recognize(preferNative = true, side: "front" | "back" = "front") {
     const chosen = side === "front" ? photo : backPhoto;
     if (!chosen || busy) return;
@@ -307,6 +326,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backAlbum.current)}>뒷면 사진 선택</button>
         {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA", "back")}>안드로이드 뒷면 촬영 재시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS", "back")}>안드로이드 뒷면 앨범 재시도</button></>}
       </div>
+      {!photo && backPhoto && <button type="button" className="camera-button scan-read" disabled={busy} onClick={useRearAsFront}>뒷면 사진을 대표 사진으로 사용</button>}
       {photo && backPhoto && <button type="button" className="secondary-button scan-read" disabled={busy} onClick={swapLabelSides}>앞면·뒷면 사진과 글자 바꾸기</button>}
       {backPhoto && <>
         <button type="button" className="scan-photo-replace" aria-label="뒷면 라벨 사진 교체" disabled={busy} onClick={() => openFilePicker(backAlbum.current)}><img className="scan-back-photo" src={backPhoto} alt="선택한 뒷면 라벨" /></button>
