@@ -12,6 +12,6 @@ assert.match(handler, /if \(!image\) return;/, "text paste must remain unmodifie
 assert.match(handler, /event\.preventDefault\(\)/, "image paste must not insert file text");
 assert.match(handler, /selectPhoto\(image, side\)/, "pasted image must use validated registration pipeline");
 assert.match(source, /onPaste=\{event => pasteLabelPhoto\(event, "front"\)\}/, "front label drop zone must accept pasted photos");
-assert.match(source, /onPaste=\\{event => pasteLabelPhoto\\(event, "back"\\)\\}/, "rear label must accept pasted photos");
-assert.match(source, /onPaste=\\{event => pasteLabelPhoto\\(event, "back"\\)\\} tabIndex=\\{0\\}/, "rear label paste target must be keyboard focusable");
+assert.match(source, /onPaste=\{event => pasteLabelPhoto\(event, "back"\)\}/, "rear label must accept pasted photos");
+assert.match(source, /onPaste=\{event => pasteLabelPhoto\(event, "back"\)\} tabIndex=\{0\}/, "rear label paste target must be keyboard focusable");
 console.log("scan clipboard image registration checks passed");
