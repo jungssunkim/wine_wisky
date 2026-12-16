@@ -107,7 +107,9 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     // Treat MIME/extension as hints only; prepareLabelPhoto validates bytes.
     // Some Android clipboard providers omit both filename and MIME. Pass those
     // anonymous files through byte-signature validation rather than losing photos.
-    const images = candidates.filter(file => file.type.startsWith("image/") || (!file.type && (!file.name || /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name))));
+    // Android document providers may also label an actual image as octet-stream.
+    // The shared prepareLabelPhoto signature check rejects non-image bytes.
+    const images = candidates.filter(file => file.type.startsWith("image/") || file.type === "application/octet-stream" || (!file.type && (!file.name || /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name))));
     if (!images.length) return;
     event.preventDefault();
     if (images.length !== 1) {
