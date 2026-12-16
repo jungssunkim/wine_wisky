@@ -60,6 +60,7 @@ jobs:
           node qa/scan-label-swap-check.cjs
           node qa/scan-rear-promote-check.cjs
           node qa/scan-drop-photo-check.cjs
+          node qa/scan-photo-pair-drop-check.cjs
           node qa/scan-paste-photo-check.cjs
           node qa/scan-native-error-fallback-check.cjs
           node qa/photo-input-multisource-check.cjs
