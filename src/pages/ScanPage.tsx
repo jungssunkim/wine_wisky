@@ -112,8 +112,12 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       if (token !== generation.current) return;
       if (file) await selectPhoto(file, side);
       else setMessage("사진 선택을 취소했어요.");
-    } catch {
+    } catch (e) {
       if (token !== generation.current) return;
+      // Preserve the actionable native error instead of hiding it behind a generic retry message.
+      // A fresh tap on the fallback button is required by Android WebView user-activation rules.
+      const detail = e instanceof Error ? e.message.trim() : "";
+      setError(detail || "안드로이드 사진 모듈에서 오류가 발생했어요.");
       // An async native failure loses the original user gesture. Show a fresh
       // tappable fallback instead of trying to open the picker after await.
       setNativeFallback({source,side});
