@@ -334,7 +334,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       <p className="backup-help">앞면 사진은 술장에 그대로 저장됩니다. 같은 병의 뒷면만 추가해 주세요. 앞·뒷면에 서로 다른 수치가 있으면 직접 확인하도록 비워 둡니다.</p>
       <input hidden ref={backCamera} type="file" aria-label="뒷면 라벨 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0], "back"); e.target.value = ""; }} />
       <input hidden ref={backAlbum} type="file" aria-label="뒷면 라벨 사진 파일" accept="image/*" onChange={e => { void selectPhoto(e.target.files?.[0], "back"); e.target.value = ""; }} />
-      <div className="photo-actions" onDragOver={allowLabelDrop} onDrop={event => dropLabelPhoto(event, "back")} aria-label="뒷면 사진 파일 놓기">
+      <div className="photo-actions" onDragOver={allowLabelDrop} onDrop={event => dropLabelPhoto(event, "back")} onPaste={event => pasteLabelPhoto(event, "back")} tabIndex={0} aria-label="뒷면 사진 파일 놓기 또는 이미지 붙여넣기">
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backCamera.current)}>뒷면 라벨 촬영</button>
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backAlbum.current)}>뒷면 사진 선택</button>
         {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA", "back")}>안드로이드 뒷면 촬영 재시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS", "back")}>안드로이드 뒷면 앨범 재시도</button></>}
