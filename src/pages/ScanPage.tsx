@@ -100,7 +100,10 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       .filter(item => item.kind === "file")
       .map(item => item.getAsFile())
       .filter((file): file is File => file !== null);
-    const candidates = files.length ? files : itemFiles;
+    // Android WebView can expose a placeholder in files while the real image
+    // is only available from items. Inspect both, but deduplicate identical File
+    // objects so one pasted photo is not mistaken for multiple attachments.
+    const candidates = [...new Set([...files, ...itemFiles])];
     // Treat MIME/extension as hints only; prepareLabelPhoto validates bytes.
     // Some Android clipboard providers omit both filename and MIME. Pass those
     // anonymous files through byte-signature validation rather than losing photos.
