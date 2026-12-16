@@ -169,6 +169,27 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       if (token === generation.current) setBusy(false);
     }
   }
+  function swapLabelSides() {
+    if (!photo || !backPhoto || busy) return;
+    // A mislabeled front/back pair must retain its OCR source and extracted
+    // text with the correct image; otherwise registration can mix two labels.
+    const previousFront = photo;
+    const previousFrontOcr = ocrSource.current;
+    const previousText = text;
+    setPhoto(backPhoto);
+    ocrSource.current = backOcrSource.current;
+    setText(backText);
+    setQuery(backText.trim());
+    setBackPhoto(previousFront);
+    backOcrSource.current = previousFrontOcr;
+    setBackText(previousText);
+    setCrop({...fullLabelCrop});
+    setSearched(false);
+    setRemovedFront(undefined);
+    setRemovedBack(undefined);
+    setError("");
+    setMessage("앞면과 뒷면 사진·인식 글자를 서로 바꿨어요. 제품 후보를 다시 확인해 주세요.");
+  }
   async function recognize(preferNative = true, side: "front" | "back" = "front") {
     const chosen = side === "front" ? photo : backPhoto;
     if (!chosen || busy) return;
@@ -270,6 +291,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backAlbum.current)}>뒷면 사진 선택</button>
         {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA", "back")}>안드로이드 뒷면 촬영 재시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS", "back")}>안드로이드 뒷면 앨범 재시도</button></>}
       </div>
+      {photo && backPhoto && <button type="button" className="secondary-button scan-read" disabled={busy} onClick={swapLabelSides}>앞면·뒷면 사진과 글자 바꾸기</button>}
       {backPhoto && <>
         <button type="button" className="scan-photo-replace" aria-label="뒷면 라벨 사진 교체" disabled={busy} onClick={() => openFilePicker(backAlbum.current)}><img className="scan-back-photo" src={backPhoto} alt="선택한 뒷면 라벨" /></button>
         <button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise", "back")}>뒷면 사진 왼쪽 90도 회전</button>
