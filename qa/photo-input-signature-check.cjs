@@ -20,15 +20,15 @@ const assert = require("node:assert/strict");
     [file(heic,""),true],
     [file(heic,"application/octet-stream"),true],
     [file(spoofedHeic,"image/heic"),false],
-    [file(png,"image/heic"),false],
-    [file(heic,"image/jpeg"),false],
+    [file(png,"image/heic"),true],
+    [file(heic,"image/jpeg"),true],
     [file(png,"image/png"),true],
     [file(png,""),true],
     [file(png,"application/octet-stream"),true],
     [file(jpeg,"image/jpeg"),true],
     [file(html,"image/jpeg"),false],
-    [file(png,"image/jpeg"),false],
-    [file(jpeg,"image/png"),false],
+    [file(png,"image/jpeg"),true],
+    [file(jpeg,"image/png"),true],
     [file(html,""),false],
     [file(png,"text/html"),false]
    ];
@@ -48,7 +48,7 @@ const assert = require("node:assert/strict");
    catch(e) { invalidHeicRejected = /HEIC/.test(String(e)); }
    return {verdicts,invalidRejected,invalidHeicRejected,largeAccepted,oversizedRejected};
   });
-  assert.ok(result.verdicts.every(Boolean),"camera/gallery MIME must match image signature");
+  assert.ok(result.verdicts.every(Boolean),"camera/gallery must trust valid image signatures despite stale image MIME");
   assert.equal(result.largeAccepted,true,"12MB Galaxy JPEG should reach on-device compression");
   assert.equal(result.oversizedRejected,true,"over 20MB source must be rejected before decode");
   assert.equal(result.invalidHeicRejected,true,"invalid HEIC must be rejected before decode");
