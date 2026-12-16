@@ -139,16 +139,20 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  // A truncated camera response must never be accepted as a complete photo.
  if(reportedSize!==undefined&&blob.size!==reportedSize)throw new Error("사진 데이터가 일부만 전송되었습니다.");
  const format=photo.format?.toLowerCase();
- // Some Android gallery providers omit both the format and Content-Type. Infer
- // the image type from validated magic bytes so those photos remain importable.
+ // Android document providers sometimes report the requested output format
+ // instead of the actual encoded image. Verified bytes are authoritative.
+ // Accept a supported image when the provider's metadata is stale, but never
+ // relabel its bytes as a different format.
  const signatureMime=jpeg?"image/jpeg":png?"image/png":webp?"image/webp":heic?"image/heic":undefined;
- const mime=format==="png"?"image/png":format==="webp"?"image/webp":format==="heic"||format==="heif"?"image/heic":format==="jpeg"||format==="jpg"?"image/jpeg":(genericType?signatureMime:responseType??signatureMime);
- // HEIF and HEIC share a validated HEIF container; normalize MIME before decoding.
- const normalizedMime=mime==="image/heif"?"image/heic":mime;
- if(!normalizedMime||!["image/jpeg","image/png","image/webp","image/heic"].includes(normalizedMime))throw new Error("사진 파일 형식을 확인하지 못했어요.");
- // Never label a response as a different image format than the bytes served.
- if(responseType&&!genericType&&responseType!==mime&&!(responseType==="image/heif"&&normalizedMime==="image/heic"))throw new Error("사진 파일 형식이 일치하지 않습니다.");
- if(!(normalizedMime==="image/jpeg"?jpeg:normalizedMime==="image/png"?png:normalizedMime==="image/heic"?heic:webp))throw new Error("사진 데이터가 손상되었거나 파일 형식이 일치하지 않습니다.");
+ if(!signatureMime)throw new Error("사진 데이터가 손상되었거나 지원하지 않는 형식입니다.");
+ const declaredMime=format==="png"?"image/png":format==="webp"?"image/webp":format==="heic"||format==="heif"?"image/heic":format==="jpeg"||format==="jpg"?"image/jpeg":undefined;
+ // Prefer the actual signature even when Camera.getPhoto.format or the
+ // response Content-Type is inaccurate (common with gallery content URIs).
+ // The earlier response MIME allowlist still rejects HTML and other payloads.
+ const normalizedMime=signatureMime;
+ if((declaredMime&&declaredMime!==signatureMime)||(responseType&&!genericType&&responseType!=="image/heif"&&responseType!==signatureMime)){
+  // Metadata disagrees; the magic bytes determine the safe file extension.
+ }
  return new File([blob],"bottle."+ (normalizedMime==="image/jpeg"?"jpg":normalizedMime.split("/")[1]),{type:normalizedMime});
  }catch(e){if(e instanceof Error&&/cancel|cancelled|canceled/i.test(e.message))return undefined;throw e;}
 }
