@@ -295,7 +295,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     <p className="intro-copy">다국어 라벨 읽기 · 사진은 기기 안에서 처리합니다. Android 내장 인식은 오프라인으로 사용할 수 있고, 보조 인식 엔진은 최초 다운로드에 인터넷이 필요해요.</p>
     <input hidden ref={camera} type="file" aria-label="라벨 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
     <input hidden ref={album} type="file" aria-label="라벨 사진 파일" accept="image/*" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
-    <div className="photo-actions" onDragOver={allowLabelDrop} onDrop={event => dropLabelPhoto(event, "front")} onPaste={event => pasteLabelPhoto(event, "front")} aria-label="앞면 사진 파일 놓기">
+    <div className="photo-actions" onDragOver={allowLabelDrop} onDrop={event => dropLabelPhoto(event, "front")} onPaste={event => pasteLabelPhoto(event, "front")} tabIndex={0} role="group" aria-label="앞면 사진 붙여넣기 또는 파일 놓기">
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
       {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS")}>안드로이드 앨범으로 다시 시도</button></>}
