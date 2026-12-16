@@ -77,10 +77,13 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     event.preventDefault();
     if (busy) return;
     const files = Array.from(event.dataTransfer.files);
-    if (files.length !== 1 || !files[0].type.startsWith("image/")) {
+    if (files.length !== 1) {
       setError("사진 파일 한 장만 놓아 주세요.");
       return;
     }
+    // Android file managers may omit the MIME type for HEIC and other photos.
+    // Let prepareLabelPhoto validate the actual image signature, just as for
+    // camera/gallery imports; never trust the file extension alone.
     void selectPhoto(files[0], side);
   }
   function allowLabelDrop(event: React.DragEvent<HTMLElement>) {
@@ -90,7 +93,11 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   // Ignore text-only clipboard contents so OCR text fields keep normal paste behavior.
   function pasteLabelPhoto(event: React.ClipboardEvent<HTMLElement>, side: "front" | "back") {
     if (busy) return;
-    const image = Array.from(event.clipboardData.files).find(file => file.type.startsWith("image/"));
+    const files = Array.from(event.clipboardData.files);
+    // Clipboard images from Android can have an empty MIME type. A file with
+    // image/* or an image extension is a candidate, not proof of a valid photo:
+    // prepareLabelPhoto performs the actual byte-level validation.
+    const image = files.find(file => file.type.startsWith("image/") || (!file.type && /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name)));
     if (!image) return;
     event.preventDefault();
     void selectPhoto(image, side);
