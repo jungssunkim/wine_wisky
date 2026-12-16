@@ -102,7 +102,9 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       .filter((file): file is File => file !== null);
     const candidates = files.length ? files : itemFiles;
     // Treat MIME/extension as hints only; prepareLabelPhoto validates bytes.
-    const images = candidates.filter(file => file.type.startsWith("image/") || (!file.type && /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name)));
+    // Some Android clipboard providers omit both filename and MIME. Pass those
+    // anonymous files through byte-signature validation rather than losing photos.
+    const images = candidates.filter(file => file.type.startsWith("image/") || (!file.type && (!file.name || /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name))));
     if (!images.length) return;
     event.preventDefault();
     if (images.length !== 1) {
