@@ -77,13 +77,17 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     event.preventDefault();
     if (busy) return;
     const files = Array.from(event.dataTransfer.files);
-    if (files.length !== 1) {
-      setError("사진 파일 한 장만 놓아 주세요.");
+    if (files.length === 2 && side === "front") {
+      // A two-photo drop is an explicit front/back pair. Prepare both before
+      // changing either label, so a bad second image never loses the first.
+      void selectPhotoPair(files[0], files[1]);
       return;
     }
-    // Android file managers may omit the MIME type for HEIC and other photos.
-    // Let prepareLabelPhoto validate the actual image signature, just as for
-    // camera/gallery imports; never trust the file extension alone.
+    if (files.length !== 1) {
+      setError("앞면 한 장 또는 앞면·뒷면 두 장을 놓아 주세요.");
+      return;
+    }
+    // MIME and filename are hints only; shared validation checks image bytes.
     void selectPhoto(files[0], side);
   }
   function allowLabelDrop(event: React.DragEvent<HTMLElement>) {
@@ -155,6 +159,26 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       setNativeFallback({source,side});
       setMessage(side === "back" ? (source === "CAMERA" ? "뒷면 촬영을 열지 못했어요. 뒷면 라벨 촬영 버튼으로 계속할 수 있어요." : "뒷면 앨범을 열지 못했어요. 뒷면 사진 선택 버튼으로 계속할 수 있어요.") : (source === "CAMERA" ? "네이티브 촬영을 열지 못했어요. 위 라벨 촬영 또는 사진 선택 버튼으로 계속할 수 있어요." : "네이티브 앨범을 열지 못했어요. 위 라벨 사진 선택 버튼으로 계속할 수 있어요."));
     } finally { if (token === generation.current) setBusy(false); }
+  }
+  async function selectPhotoPair(front: File, rear: File) {
+    const token = ++generation.current;
+    task.current?.cancel();
+    setBusy(true); setError(""); setMessage("앞면과 뒷면 사진을 함께 확인하고 있어요…");
+    try {
+      // Validate both before committing either image; preserve existing labels on failure.
+      const [first, second] = await Promise.all([prepareLabelPhoto(front), prepareLabelPhoto(rear)]);
+      if (token !== generation.current) return;
+      setRemovedFront(undefined); setRemovedBack(undefined);
+      ocrSource.current = first.ocrSource; backOcrSource.current = second.ocrSource;
+      setPhoto(first.photo); setBackPhoto(second.photo); setBackOpen(true);
+      setText(""); setBackText(""); setQuery(""); setSearched(false);
+      setCrop({...fullLabelCrop});
+      setMessage("앞면·뒷면 사진 두 장을 준비했어요. 라벨을 확인하고 읽어 주세요.");
+    } catch (e) {
+      if (token === generation.current) setError(e instanceof Error ? e.message : "사진 두 장을 읽지 못했어요.");
+    } finally {
+      if (token === generation.current) setBusy(false);
+    }
   }
   async function selectPhoto(file?: File, side: "front" | "back" = "front") {
     if (!file) return;
