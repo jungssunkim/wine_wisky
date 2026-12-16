@@ -27,3 +27,7 @@ console.log("scan clipboard image registration checks passed");
 // Android WebView can supply a non-image placeholder in files and the actual
 // image in items; neither source may mask the other.
 assert.match(source, /new Set\(\[\.\.\.files, \.\.\.itemFiles\]\)/, "clipboard files and items must be combined and deduplicated");
+
+// Generic binary MIME from Android providers must reach byte-signature validation.
+assert.match(handler, /file\.type === "application\/octet-stream"/, "generic Android clipboard photos must be considered");
+assert.match(handler, /selectPhoto\(images\[0\], side\)/, "generic binary data must still use the validated photo pipeline");
