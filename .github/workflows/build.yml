@@ -58,6 +58,7 @@ jobs:
           node qa/scan-photo-undo-check.cjs
           node qa/scan-rear-undo-check.cjs
           node qa/scan-label-swap-check.cjs
+          node qa/scan-rear-promote-check.cjs
           node qa/scan-drop-photo-check.cjs
           node qa/photo-input-multisource-check.cjs
           node qa/photo-input-signature-check.cjs
