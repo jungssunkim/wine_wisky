@@ -27,12 +27,23 @@ export function formatLabelOcrReport(report:LabelOcrReport):string {
  else if(report.nativeStatus==="error")details.push("내장 인식 오류");
  return details.join(" · ");
 }
+/** OCR passes can repeat the same recognized line. Keep the first occurrence
+ * so duplicated grape/vintage text does not pollute the editable label. */
+function uniqueEvidenceLines(value:string):string {
+ const seen=new Set<string>();
+ return value.split(/\r?\n/).filter(line=>{
+  const key=line.trim().replace(/\s+/g," ").toLocaleUpperCase();
+  if(!key)return false;
+  if(seen.has(key))return false;
+  seen.add(key);return true;
+ }).join("\n");
+}
 export function readSmartLabel(primary:string,retry:string,onProgress:(message:string)=>void,language:OcrLanguage,preferNative=true,side:LabelSide="front") {
  const started=performance.now();
  let report:LabelOcrReport={engine:"none",nativeAttempts:0,nativeStatus:"not-attempted",webAttempted:false,elapsedMs:0};
  const finish=(text:string,engine:LabelOcrReport["engine"])=>{
   report={...report,engine:text.trim()?engine:"none",elapsedMs:Math.max(0,Math.round(performance.now()-started))};
-  return text;
+  return uniqueEvidenceLines(text);
  };
  let canceled=false;
  let child:ReturnType<typeof readLabel>|undefined;
