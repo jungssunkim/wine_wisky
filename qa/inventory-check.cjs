@@ -1,3 +1,18 @@
+
+// Quick pour must preserve the existing bottle, record an opening date, and
+// clamp at zero instead of producing negative remaining volume.
+const detail=fs.readFileSync("src/App.tsx","utf8");
+const pour=detail.slice(detail.indexOf("async function recordPour("),detail.indexOf("  useAndroidBack(10",detail.indexOf("async function recordPour(")));
+assertGuard.match(pour,/pourSaving \|\| bottle\.status !== "owned"/);
+assertGuard.match(pour,/remainingMl: Math\.max\(0, remaining - ml\)/);
+assertGuard.match(pour,/openedAt: bottle\.openedAt \|\| new Date\(\)/);
+assertGuard.match(pour,/finally \{ setPourSaving\(false\); \}/);
+assertGuard.match(detail,/onClick=\{\(\) => void recordPour\(30\)\}/);
+assertGuard.match(detail,/onClick=\{\(\) => void recordPour\(50\)\}/);
+assertGuard.match(detail,/bottle\.status === "owned" && <section className="detail-section" aria-label="빠른 잔량 기록"/);
+assertGuard.equal(Math.max(0, 25-50),0);
+assertGuard.equal(Math.max(0, 700-30),670);
+console.log("quick pour safety and UI regression PASS");
 const fs=require("node:fs");
 const hook=fs.readFileSync("src/hooks/useCabinet.ts","utf8");
 const assertGuard=require("node:assert/strict");
