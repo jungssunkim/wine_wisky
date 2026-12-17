@@ -49,7 +49,8 @@ const assert = require('node:assert/strict');
     const chooserPromise=page.waitForEvent('filechooser');
     await page.getByRole('button',{name:buttonName,exact:true}).click();
     const chooser=await chooserPromise;
-    assert(chooser.isMultiple()===false);
+    // Capture takes one photo; the gallery now accepts an atomic front/rear pair.
+    assert.equal(chooser.isMultiple(), buttonName === '라벨 사진 선택', 'Chooser selection mode must match capture/gallery behavior');
     assert.equal(await page.locator('.form-error').count(),0);
    }
    assert.equal(await page.evaluate(()=>window.__cameraNativeCalls),0,'System chooser must bypass broken native Camera proxy');
