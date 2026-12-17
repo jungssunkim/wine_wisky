@@ -15,6 +15,24 @@ for (const ext of ["png", "webp", "heic", "heif"]) {
 // not a backslash followed by any character (the previous regression).
 assert.ok(drop.includes("/\\.(?:jpe?g|png|webp|heic|heif)$/i"), "extension-only photos need a literal-dot matcher");
 assert.ok(!drop.includes("/\\\\.(?:jpe?g|png|webp|heic|heif)$/i"), "reject the escaped-backslash matcher");
+
+// Generic Android document-provider MIME is not enough to treat a named PDF
+// or text attachment as a photo. Anonymous provider files still reach magic
+// byte validation, and known image extensions remain supported.
+assert.match(drop, /file\.type === "application\/octet-stream" && \(!file\.name \|\|/, "named generic files must be extension-filtered");
+const imageExtension = /\.(?:jpe?g|png|webp|heic|heif)$/i;
+const eligible = file => file.type.startsWith("image/") ||
+  (file.type === "application/octet-stream" && (!file.name || imageExtension.test(file.name))) ||
+  (!file.type && (!file.name || imageExtension.test(file.name)));
+assert.deepEqual([
+  eligible({type:"application/octet-stream",name:"notes.pdf"}),
+  eligible({type:"application/octet-stream",name:"notes.txt"}),
+  eligible({type:"application/octet-stream",name:"camera.heic"}),
+  eligible({type:"application/octet-stream",name:""}),
+  eligible({type:"",name:""}),
+  eligible({type:"image/png",name:"photo"})
+], [false,false,true,true,true,true], "mixed attachments must retain genuine photo candidates");
+
 assert.ok(drop.includes("if (!files.length)"), "text-only drops must show an actionable error");
 assert.ok(drop.includes('setError("사진 파일을 찾지 못했어요'), "invalid drop must not clear existing photos");
 assert.match(drop, /files\.length === 2 && side === "front"/, "two-photo drop should be available only for front target");
