@@ -28,17 +28,19 @@ assert.match(gallery, /e\.target\.value = ""/, "reselecting the same image must 
 console.log("front/rear gallery and drop atomic checks passed");
 
 
-// On a packaged Android APK the primary camera/gallery buttons must invoke
-// the native plugin. A missing plugin must retain a synchronous file chooser,
-// while an asynchronous native failure offers a fresh-tap fallback.
+// Primary Android camera/gallery buttons must synchronously open the system
+// picker, even if a packaged native plugin is present but fails at runtime.
+// Native capture remains available as an explicit retry, with fallback.
 const bridge = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
 const picker = source.slice(source.indexOf("function pickPhoto("), source.indexOf("async function tryNativePhoto("));
 const nativePicker = source.slice(source.indexOf("async function tryNativePhoto("), source.indexOf("async function selectPhotoPair("));
 assert.match(bridge, /export function hasInstalledNativeCamera\(\)/, "native availability must have a dedicated check");
 assert.match(bridge, /isPluginAvailable\?\.\("Camera"\)===true/, "a JS proxy must not be mistaken for a packaged Camera plugin");
-assert.match(picker, /if \(hasInstalledNativeCamera\(\)\)/, "primary actions should prefer installed native Camera");
-assert.match(picker, /tryNativePhoto\(source\)/, "native camera and gallery must share the validated import path");
-assert.match(picker, /openFilePicker\(\(source===\"CAMERA\"\?camera:album\)\.current\)/, "missing native plugin must synchronously open the system chooser");
+assert.doesNotMatch(picker, /tryNativePhoto\(source\)/, "primary tap must not depend on an asynchronous native bridge");
+assert.doesNotMatch(picker, /hasInstalledNativeCamera/, "primary tap must not depend on native plugin availability");
+assert.match(picker, /openFilePicker\(\(source===\"CAMERA\"\?camera:album\)\.current\)/, "primary actions must synchronously open the system chooser");
 assert.match(nativePicker, /setNativeFallback\(\{source,side\}\)/, "native failures must offer a new-tap fallback");
 assert.match(nativePicker, /if \(file\) await selectPhoto\(file, side\)/, "native photos must reach the existing registration pipeline");
-console.log("Android native-first capture/gallery with safe system-picker fallback checks passed");
+assert.match(source, /onClick=\{\(\) => void tryNativePhoto\("CAMERA"\)\}/, "explicit native camera retry must remain available");
+assert.match(source, /onClick=\{\(\) => void tryNativePhoto\("PHOTOS"\)\}/, "explicit native gallery retry must remain available");
+console.log("Android system-first capture/gallery and optional native retry checks passed");
