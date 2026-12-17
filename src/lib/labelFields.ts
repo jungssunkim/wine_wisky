@@ -106,7 +106,10 @@ const classes: [RegExp,Bottle["category"]][]=[
 function one<T>(values:T[]):T|undefined {const set=[...new Set(values)];return set.length===1?set[0]:undefined;}
 function title(s:string){return s===s.toUpperCase() && /[A-Z]/.test(s)?s.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()):s;}
 const descriptive=/^(?:limited edition|oak aged|gran reserva|grand reserve|grande reserve|reserva|reserve|riserva|estate bottled|bottled|produced|product of|imported|contains|government warning|alcohol|alc\.?|net contents|d\.?\s*o\.?|aoc|docg?|appellation|vintage|since|est\.?)\b/i;
-const noise=(s:string)=>s.length<3||!/\p{L}{3}/u.test(s)||/^[\d\s.,%]+$/.test(s)||descriptive.test(key(s));
+// Numeric label lines are never product identities, including the known
+// doubled mL OCR suffix, and localized volume/degree notation.
+const numericLabelLine=(s:string)=>/^(?:\d+(?:[.,]\d+)?\s*%|\d+(?:[.,]\d+)?\s*(?:ml{1,2}|cl|litres?|liters?|l|㎖|밀리리터|도|度)(?![\p{L}\p{N}])|(?:19|20)\d{2}(?!\d)|\d{1,3}\s*years?\s+old\b)/iu.test(s);
+const noise=(s:string)=>s.length<3||!/\p{L}{3}/u.test(s)||/^[\d\s.,%]+$/.test(s)||descriptive.test(key(s))||numericLabelLine(s);
 /** Extract only label-backed hints. No external catalog, invented brand,
  * default bottle volume, price, or assumed alcohol content. */
 export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]):LabelFields {
@@ -142,7 +145,7 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
  const standaloneYears=lines.filter(l=>/^(?:(?:vintage|cosecha|millesime|annata)\s*[:.]?\s*)?(?:19|20)\d{2}$/i.test(key(l))).map(l=>Number(l.match(/\d{4}/)![0])).filter(v=>v<=new Date().getFullYear()+1);
  const age=category==="whisky"||category==="brandy"||category==="rum"?one([...flat.matchAll(/\b(\d{1,3})\s*(?:years?\s+old|year old|yo|years? aged)\b/g)].map(m=>Number(m[1])).filter(v=>v<=200)):undefined;
  const fields:LabelFields={category,country,region:foundRegions.length===1?region:undefined,abv:one(abvs),volumeMl:one(volumes),ageYears:age};
- const fallback=lines.find(l=>!noise(l)&&!/^(?:\d+(?:[.,]\d+)?\s*(?:%|ml|cl|l)|\d{4})\b/i.test(l));
+ const fallback=lines.find(l=>!noise(l));
  if(category==="wine"){
   const style=/\b(?:champagne|prosecco|cava|sparkling|espumoso)\b/i.test(flat)?"스파클링":/\b(?:rose|rosado)\b/i.test(flat)?"로제":/\b(?:red wine|vino tinto|vin rouge)\b/i.test(flat)?"레드":/\b(?:white wine|vino blanco|vin blanc)\b/i.test(flat)?"화이트":one(grapes.map(([, ,s])=>s));
   const variety=grapes.map(([,v])=>v).join(", ");
@@ -151,7 +154,7 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
   const isDescriptor=(line:string)=>descriptive.test(key(line))||/\boak\s+ag(?:e|ed|ing)\b|\b(?:limited|umited)\s+edition\b/i.test(key(line));
   const viable=(line:string)=>line.length>=4&&!noise(line)&&!isDescriptor(line)&&!grapesIn(line).length
     &&!regions.some(([p])=>p.test(key(line)))&&!countries.some(([p])=>p.test(key(line)))
-    &&!/\d+\s*(?:%|ml\b|cl\b|l\b)/i.test(line)&&!/\b(?:wine|vino|whisky|whiskey|sake|beer)\b/i.test(line)
+    &&!/\d+\s*(?:%|ml{1,2}\b|cl\b|l\b)/i.test(line)&&!/\b(?:wine|vino|whisky|whiskey|sake|beer)\b/i.test(line)
     &&!/^(?:de|del|du|des|di|da)\s+/i.test(line);
   // The brand usually precedes tier, illustration captions and varietal.
   // If it was unreadable, do not invent a name from footer/illustration noise.

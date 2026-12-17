@@ -24,6 +24,8 @@ const assert=require('node:assert/strict');
    wineBack:extractLabelFields('CABERNET SAUVIGNON\n13,5% vol\n75 cl'),
    duplicateUnit:extractLabelFields('ALCOHOL 13.5% VOL\n750 MLL'),
    invalidUnit:extractLabelFields('750 MLLX'),
+   numericOnly:extractLabelFields('750 MLL'),
+   numericAbvOnly:extractLabelFields('40% vol'),
    conflictingUnit:extractLabelFields('750 MLL\n375 ml'),
    sake:extractLabelFields('Junmai Daiginjo\nRice polishing ratio 45%\nAlcohol 16% vol\n720 ml'),
    conflict:extractLabelFields('Wine\n2019\n2020\n13% vol\n14% vol\n750 ml\n375 ml'),
@@ -60,6 +62,7 @@ const assert=require('node:assert/strict');
  assert.equal(result.wineBack.abv,13.5);assert.equal(result.wineBack.volumeMl,750);
  assert.equal(result.duplicateUnit.volumeMl,750);assert.equal(result.duplicateUnit.abv,13.5);
  assert.equal(result.invalidUnit.volumeMl,undefined);assert.equal(result.conflictingUnit.volumeMl,undefined);
+ assert.equal(result.numericOnly.name,undefined);assert.equal(result.numericOnly.volumeMl,750);assert.equal(result.numericAbvOnly.name,undefined);assert.equal(result.numericAbvOnly.abv,40);
  assert.equal(result.sake.abv,16);assert.equal(result.sake.category,'sake');assert.equal(result.sake.volumeMl,720);
  assert.equal(result.conflict.vintage,undefined);assert.equal(result.conflict.abv,undefined);assert.equal(result.conflict.volumeMl,undefined);
  assert.equal(result.yearNotVintage.vintage,undefined);
