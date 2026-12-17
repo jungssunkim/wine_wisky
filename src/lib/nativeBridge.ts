@@ -1,7 +1,7 @@
 import { parseBackup } from "./cabinetData";
 type Plugin = {writeFile:(args:Record<string,unknown>)=>Promise<{uri:string}>;share:(args:Record<string,unknown>)=>Promise<unknown>};
-type CameraPlugin = {getPhoto:(args:Record<string,unknown>)=>Promise<{webPath?:string;format?:string}>};
-type Native = {isPluginAvailable?:(name:string)=>boolean;getPlatform?:()=>string;registerPlugin?:<T>(name:string)=>T;nativePromise?:(plugin:string,method:string,options:Record<string,unknown>)=>Promise<unknown>;Plugins?:{Filesystem?:Plugin;Share?:Plugin;Camera?:CameraPlugin}};
+type CameraPlugin = {getPhoto:(args:Record<string,unknown>)=>Promise<{webPath?:string;path?:string;format?:string}>};
+type Native = {isPluginAvailable?:(name:string)=>boolean;getPlatform?:()=>string;convertFileSrc?:(path:string)=>string;registerPlugin?:<T>(name:string)=>T;nativePromise?:(plugin:string,method:string,options:Record<string,unknown>)=>Promise<unknown>;Plugins?:{Filesystem?:Plugin;Share?:Plugin;Camera?:CameraPlugin}};
 function nativePlugin<T>(name:"Camera"|"Filesystem"|"Share"):T|undefined {
  const bridge=cap();
  // Capacitor 7 does not populate Plugins until a JavaScript proxy is registered.
@@ -73,9 +73,12 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  if(!camera)throw new Error("카메라 모듈을 사용할 수 없어요.");
  try {
  const photo=await camera.getPhoto({source,resultType:"uri",quality:85,width:1600,height:1600,correctOrientation:true,saveToGallery:false});
- if(!photo?.webPath)throw new Error("카메라에서 사진 경로를 전달하지 않았어요. 기본 사진 선택 버튼을 이용해 주세요.");
+ // Some Capacitor Android Camera providers return only a native file path.
+ // Convert it through Capacitor's local file server; never fetch a raw file:// URI.
+ const photoPath=photo?.webPath || (photo?.path && cap()?.convertFileSrc?.(photo.path));
+ if(!photoPath)throw new Error("카메라에서 사진 경로를 전달하지 않았어요. 기본 사진 선택 버튼을 이용해 주세요.");
  // Camera paths must be local to the app; never fetch an arbitrary remote URL.
- const photoUrl=new URL(photo.webPath,window.location.href);
+ const photoUrl=new URL(photoPath,window.location.href);
  const sameOrigin=photoUrl.origin===window.location.origin;
  const capacitorLocal=photoUrl.protocol==="capacitor:"&&photoUrl.hostname==="localhost";
  if((!sameOrigin&&!capacitorLocal)||photoUrl.username||photoUrl.password)throw new Error("카메라 사진 경로가 올바르지 않습니다.");
@@ -83,7 +86,7 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  // JPEG/PNG/WebP/HEIC payload. Do not trust provider metadata: verify the
  // downloaded bytes below before choosing a filename or rejecting the photo.
  // Refuse redirects before following them: a local photo URL must never fetch a remote destination.
- const response=await fetch(photo.webPath,{redirect:"error"});
+ const response=await fetch(photoPath,{redirect:"error"});
  if(!response.ok)throw new Error("사진을 읽지 못했어요.");
  // fetch follows redirects by default; reject a redirected remote destination.
  if(response.redirected)throw new Error("카메라 사진의 리디렉션 경로를 확인하지 못했어요.");
