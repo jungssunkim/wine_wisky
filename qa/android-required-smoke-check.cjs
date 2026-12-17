@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const workflow=fs.readFileSync('.github/workflows/android.yml','utf8');
+const job=workflow.slice(workflow.indexOf('\n  native-smoke:'));
+assert.match(job,/^\n  native-smoke:\n    needs: debug-apk\n    runs-on:/,'Every successful APK build must run the native smoke job');
+assert.doesNotMatch(job,/^    if:/m,'No conditional native smoke skip');
+assert.match(job,/name: cabinet-android-debug/);
+assert.match(job,/run: bash qa\/android-emulator-smoke.sh/);
+assert.doesNotMatch(workflow,/native-changes|native_smoke/);
+console.log('Required Android emulator gate PASS');

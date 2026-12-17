@@ -1,4 +1,5 @@
-
+const fs=require("node:fs");
+const assertGuard=require("node:assert/strict");
 // Quick pour must preserve the existing bottle, record an opening date, and
 // clamp at zero instead of producing negative remaining volume.
 const detail=fs.readFileSync("src/App.tsx","utf8");
@@ -13,9 +14,7 @@ assertGuard.match(detail,/bottle\.status === "owned" && <section className="deta
 assertGuard.equal(Math.max(0, 25-50),0);
 assertGuard.equal(Math.max(0, 700-30),670);
 console.log("quick pour safety and UI regression PASS");
-const fs=require("node:fs");
 const hook=fs.readFileSync("src/hooks/useCabinet.ts","utf8");
-const assertGuard=require("node:assert/strict");
 assertGuard.match(hook,/addBottle:.*snapshot\.bottles\.some\(b => b\.id === bottle\.id\).*Promise\.resolve\(false\)/);
 assertGuard.match(hook,/updateBottle:.*snapshot\.bottles\.some\(b => b\.id === bottle\.id\).*Promise\.resolve\(false\)/);
 const {chromium}=require('@playwright/test');const assert=require('node:assert/strict');

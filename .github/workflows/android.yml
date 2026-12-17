@@ -12,29 +12,12 @@ jobs:
   debug-apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    outputs:
-      native_smoke: ${{ steps.native-changes.outputs.enabled }}
     env:
       CABINET_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Detect changes requiring Android emulator smoke
-        id: native-changes
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            echo enabled=true >> "$GITHUB_OUTPUT"
-          else
-            git diff --name-only "$BEFORE" "$GITHUB_SHA" > /tmp/cabinet-changed.txt
-            if grep -Eq '^(.github/workflows/android\.yml|scripts/(android/|build-android\.sh|prepare-android\.cjs|sign-android\.sh)|qa/(android-emulator-smoke|ocr-fixtures|ocr-benchmark-check|label-accuracy-check|label-fields-check|smart-label-ocr-check|label-front-back-check|saved-label-match-check|photo-registration-check\.cjs)|src/(data/productCatalog\.ts|App\.tsx|hooks/useAndroidBack\.tsx|pages/(ScanPage|BarcodePage|AddPage)\.tsx|components/BottleEditor\.tsx|lib/(bottlePhoto|nativeBridge|nativeStore|nativePhotoStore|labelFields|labelOcr|labelImage|smartLabelOcr|labelQuality)\.ts))' /tmp/cabinet-changed.txt; then
-              echo enabled=true >> "$GITHUB_OUTPUT"
-            else
-              echo enabled=false >> "$GITHUB_OUTPUT"
-            fi
-          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -50,12 +33,13 @@ jobs:
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Verify Android build retry policy and signing disclosure
+      - name: Verify Android build retry policy, signing disclosure and emulator gate
         run: |
           node qa/android-build-retry-check.cjs
           node qa/android-signing-check.cjs
           node qa/android-upgrade-check.cjs
           node qa/android-native-config-check.cjs
+          node qa/android-required-smoke-check.cjs
           bash -n qa/android-emulator-smoke.sh
           node --check qa/android-emulator-smoke.cjs
       - name: Check optional stable signing configuration
@@ -115,7 +99,6 @@ jobs:
 
   native-smoke:
     needs: debug-apk
-    if: needs.debug-apk.outputs.native_smoke == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
