@@ -86,6 +86,7 @@ jobs:
           node qa/inventory-check.cjs
           node qa/my-check.cjs
           node qa/backup-restore-guard-check.cjs
+          node qa/backup-result-preview-check.cjs
           node qa/native-photo-check.cjs
           node qa/native-photo-mime-mismatch-check.cjs
           node qa/native-bridge-priority-check.cjs
