@@ -123,8 +123,15 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     void selectPhoto(images[0], side);
   }
   function pickPhoto(source:"CAMERA"|"PHOTOS") {
-    // Keep the file picker synchronous with the user's tap on Android WebView.
     setError(""); setNativeFallback(undefined);
+    // Prefer the installed native Camera plugin on a real Android shell.
+    // A JavaScript proxy alone is not proof that the native plugin was packaged:
+    // those devices must open the system file picker synchronously instead.
+    if (isNativeAndroid() && hasNativeCameraBridge()) {
+      void tryNativePhoto(source);
+      return;
+    }
+    // No native plugin: keep this in the original tap's user activation.
     openFilePicker((source==="CAMERA"?camera:album).current);
   }
   async function tryNativePhoto(source:"CAMERA"|"PHOTOS", side:"front"|"back"="front") {
