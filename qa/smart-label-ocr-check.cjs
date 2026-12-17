@@ -55,6 +55,8 @@ const assert=require('node:assert/strict');
  assert.equal(result.failReport.engine,'Tesseract');assert.equal(result.failReport.nativeStatus,'error');assert.equal(result.failReport.webAttempted,true);assert(result.failReport.elapsedMs>=0);
  assert(result.nativeOnly);assert(result.rearNativeOnly);assert.equal(result.rear,"13.5% vol\n750 ml");assert.equal(result.partial,result.good);assert.equal(result.partialCalls,2);assert.equal(result.splitCalls,2);assert.equal(result.splitFields.name,'Alma De Chile Gran Reserva Cabernet Sauvignon');assert.equal(result.splitFields.vintage,2024);assert.equal(result.splitFields.region,'Maule Valley');assert.equal(result.good,result.weak);assert.equal(result.good,result.failed);
  assert.equal(result.enhanced,result.good);assert.equal(result.retryCalls,2);
+ assert(!/CABERNET SAUVIGNON\\nCABERNET SAUVIGNON/.test(result.partial),'Repeated OCR evidence must be deduplicated');
+ assert(!/2024\\n2024/.test(result.partial),'Repeated vintage evidence must be deduplicated');
  assert.deepEqual(result.calls,[['LabelText','recognize','spa']]);assert.equal(result.workers,2);assert(result.cancelOk);
  console.log('Smart label native preference, weak-result fallback, native failure and cancellation PASS');
  }finally{await browser.close()}
