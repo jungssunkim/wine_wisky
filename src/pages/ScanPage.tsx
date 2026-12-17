@@ -77,7 +77,18 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     if (!event.dataTransfer.files.length) return;
     event.preventDefault();
     if (busy) return;
-    const files = Array.from(event.dataTransfer.files);
+    // Shared desktop drops often include notes/PDFs beside label photos.
+    // Ignore unrelated attachments, but keep byte-level image validation in
+    // prepareLabelPhoto so a misleading filename cannot bypass checks.
+    const files = Array.from(event.dataTransfer.files).filter(file =>
+      file.type.startsWith("image/") ||
+      file.type === "application/octet-stream" ||
+      (!file.type && /\\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name))
+    );
+    if (!files.length) {
+      setError("사진 파일을 찾지 못했어요. JPG, PNG 또는 HEIC 사진을 놓아 주세요.");
+      return;
+    }
     if (files.length === 2 && side === "front") {
       // A two-photo drop is an explicit front/back pair. Prepare both before
       // changing either label, so a bad second image never loses the first.
