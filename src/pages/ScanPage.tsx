@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Camera, ImagePlus } from "lucide-react";
 import type { Bottle } from "../types";
 import { categories } from "../data/categories";
-import { hasNativeCameraBridge, isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
+import { hasNativeCameraBridge, hasInstalledNativeCamera, isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { prepareLabelPhoto } from "../lib/bottlePhoto";
 import { prepareLabelImages, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, type LabelCrop } from "../lib/labelImage";
 import { type OcrLanguage } from "../lib/labelOcr";
@@ -373,8 +373,9 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     <div className="photo-actions" onDragOver={allowLabelDrop} onDrop={event => dropLabelPhoto(event, "front")} onPaste={event => pasteLabelPhoto(event, "front")} tabIndex={0} role="group" aria-label="앞면 사진 붙여넣기 또는 파일 놓기">
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
-      {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS")}>안드로이드 앨범으로 다시 시도</button></>}
+      {hasInstalledNativeCamera() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS")}>안드로이드 앨범으로 다시 시도</button></>}
     </div>
+    {isNativeAndroid() && !hasInstalledNativeCamera() && <p className="backup-help" role="status">이 APK에서 네이티브 카메라를 확인할 수 없어 기본 촬영·사진 선택기를 사용합니다. 위 버튼으로 사진을 등록할 수 있어요.</p>}
     {photo && <><button type="button" className="scan-photo-replace" aria-label="앞면 라벨 사진 교체" disabled={busy} onClick={() => openFilePicker(album.current)}><img className="scan-photo" src={photo} alt="선택한 술 라벨" /></button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setRemovedFront({photo,ocr:ocrSource.current,text,query,backPhoto,backOcr:backOcrSource.current,backText,backOpen,crop:{...crop},searched}); setPhoto(undefined); ocrSource.current = undefined; setCrop({...fullLabelCrop}); setText(""); setQuery(""); setBackPhoto(undefined); setRemovedBack(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false); setSearched(false); setError(""); setMessage("사진을 제거했어요. 필요하면 바로 되돌릴 수 있어요."); }}>선택한 사진 제거</button></>}
     {!photo && removedFront && <button type="button" className="secondary-button" disabled={busy} onClick={() => { setPhoto(removedFront.photo); ocrSource.current=removedFront.ocr; setText(removedFront.text); setQuery(removedFront.query); setBackPhoto(removedFront.backPhoto); backOcrSource.current=removedFront.backOcr; setBackText(removedFront.backText); setBackOpen(removedFront.backOpen); setCrop(removedFront.crop); setSearched(removedFront.searched); setRemovedFront(undefined); setMessage("앞면·뒷면 라벨과 인식 내용을 복원했어요."); }}>사진 제거 취소 · 라벨 정보 복원</button>}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
@@ -426,7 +427,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       <div className="photo-actions" onDragOver={allowLabelDrop} onDrop={event => dropLabelPhoto(event, "back")} onPaste={event => pasteLabelPhoto(event, "back")} tabIndex={0} aria-label="뒷면 사진 파일 놓기 또는 이미지 붙여넣기">
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backCamera.current)}>뒷면 라벨 촬영</button>
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backAlbum.current)}>뒷면 사진 선택</button>
-        {isNativeAndroid() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA", "back")}>안드로이드 뒷면 촬영 재시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS", "back")}>안드로이드 뒷면 앨범 재시도</button></>}
+        {hasInstalledNativeCamera() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA", "back")}>안드로이드 뒷면 촬영 재시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS", "back")}>안드로이드 뒷면 앨범 재시도</button></>}
       </div>
       {!photo && backPhoto && <button type="button" className="camera-button scan-read" disabled={busy} onClick={useRearAsFront}>뒷면 사진을 대표 사진으로 사용</button>}
       {photo && backPhoto && <button type="button" className="secondary-button scan-read" disabled={busy} onClick={swapLabelSides}>앞면·뒷면 사진과 글자 바꾸기</button>}
