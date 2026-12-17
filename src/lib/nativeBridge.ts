@@ -27,6 +27,9 @@ function nativePlugin<T>(name:"Camera"|"Filesystem"|"Share"):T|undefined {
 }
 function cap():Native|undefined {return (window as unknown as {Capacitor?:Native}).Capacitor;}
 export function isNativeAndroid(){return cap()?.getPlatform?.()==="android";}
+// Only the native registry can confirm that Camera is packaged in the APK.
+// A JS registerPlugin proxy can exist even when Android lacks the plugin.
+export function hasInstalledNativeCamera(){return isNativeAndroid() && cap()?.isPluginAvailable?.("Camera")===true;}
 // Used before an async boundary: Android file inputs require a direct user gesture.
 export function hasNativeCameraBridge(){const bridge=cap();if(!bridge)return false;
  // Capacitor can expose a JS proxy even when the Android Camera plugin was not packaged.
