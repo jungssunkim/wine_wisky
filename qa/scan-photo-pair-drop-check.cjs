@@ -44,3 +44,13 @@ assert.match(nativePicker, /if \(file\) await selectPhoto\(file, side\)/, "nativ
 assert.match(source, /onClick=\{\(\) => void tryNativePhoto\("CAMERA"\)\}/, "explicit native camera retry must remain available");
 assert.match(source, /onClick=\{\(\) => void tryNativePhoto\("PHOTOS"\)\}/, "explicit native gallery retry must remain available");
 console.log("Android system-first capture/gallery and optional native retry checks passed");
+
+// Clipboard paste supports the same atomic front/rear pair import as gallery
+// and drag/drop; rear-only paste stays single-photo to avoid ambiguity.
+const paste = source.slice(source.indexOf("function pasteLabelPhoto("), source.indexOf("function pickPhoto("));
+assert.match(paste, /images\.length === 2 && side === "front"/, "two-image paste must target front/rear");
+assert.match(paste, /selectPhotoPair\(images\[0\], images\[1\]\)/, "pasted pair must use atomic validation");
+assert.match(paste, /images\.length !== 1/, "invalid paste counts must be rejected");
+assert.match(paste, /selectPhoto\(images\[0\], side\)/, "single-image paste must remain available");
+assert.match(paste, /event\.preventDefault\(\)/, "image paste must not insert binary into text");
+console.log("front/rear clipboard paste checks passed");
