@@ -11,6 +11,10 @@ assert.ok(drop.includes('application/octet-stream'), "generic Android document i
 for (const ext of ["png", "webp", "heic", "heif"]) {
   assert.ok(drop.includes(ext), ext + " images must be recognized by the drop filter");
 }
+// Extension-only files from Android document providers must match a literal dot,
+// not a backslash followed by any character (the previous regression).
+assert.ok(drop.includes("/\\.(?:jpe?g|png|webp|heic|heif)$/i"), "extension-only photos need a literal-dot matcher");
+assert.ok(!drop.includes("/\\\\.(?:jpe?g|png|webp|heic|heif)$/i"), "reject the escaped-backslash matcher");
 assert.ok(drop.includes("if (!files.length)"), "text-only drops must show an actionable error");
 assert.ok(drop.includes('setError("사진 파일을 찾지 못했어요'), "invalid drop must not clear existing photos");
 assert.match(drop, /files\.length === 2 && side === "front"/, "two-photo drop should be available only for front target");
