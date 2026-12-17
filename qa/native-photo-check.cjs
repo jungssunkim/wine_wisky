@@ -58,7 +58,11 @@ assert.match(source, /if\(reportedSize===undefined \|\| reportedSize===0\)throw 
 assert.match(source, /blob=await response\.blob\(\)/);
 assert.match(source, /if\(blob\.size!==reportedSize\)throw new Error\("사진 데이터가 일부만 전송되었습니다\."\)/);
 
-assert.match(source, /if\(!photo\?\.webPath\)throw new Error\("카메라에서 사진 경로를 전달하지 않았어요/);
+// Camera providers may return only a native path. Convert it before validating/fetching.
+assert.match(source, /photo\?\.webPath \|\| \(photo\?\.path && cap\(\)\?\.convertFileSrc\?\.\(photo\.path\)\)/);
+assert.match(source, /if\(!photoPath\)throw new Error\("카메라에서 사진 경로를 전달하지 않았어요/);
+assert.match(source, /fetch\(photoPath,\{redirect:"error"\}\)/);
+assert.doesNotMatch(source, /fetch\(photo\.path/);
 // Native Capacitor 7 plugins need a JS proxy; the bridge alone is not sufficient.
 assert.match(source, /registerPlugin\?:/);
 assert.match(source, /nativePlugin<CameraPlugin>\("Camera"\)/);
