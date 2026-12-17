@@ -124,7 +124,20 @@ function HistoryPage({ onBottle, bottles,view,onView }: { onBottle: (bottle: Bot
 
 function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; onBack: () => void; onUpdate: (bottle: Bottle) => Promise<boolean>; onDelete: () => Promise<boolean> }) {
   const [editing, setEditing] = useState(false);
+  const [pourSaving, setPourSaving] = useState(false);
   const leave=useConfirmLeave();
+  async function recordPour(ml: 30 | 50) {
+    if (pourSaving || bottle.status !== "owned") return;
+    const remaining = bottle.remainingMl ?? bottle.volumeMl;
+    if (!Number.isFinite(remaining) || remaining <= 0) return;
+    setPourSaving(true);
+    try {
+      // A pour never marks a bottle finished automatically; the user decides
+      // when to close the bottle and keep its tasting history.
+      await onUpdate({...bottle, openedAt: bottle.openedAt || new Date().toISOString().slice(0,10),
+        remainingMl: Math.max(0, remaining - ml)});
+    } finally { setPourSaving(false); }
+  }
   useAndroidBack(10, () => {
     if (!editing) return false;
     leave(() => setEditing(false));
@@ -181,6 +194,16 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
         </dl>
       </section>}
       {(bottle.openedAt || bottle.remainingMl !== undefined) && <section className="detail-section"><span className="eyebrow">개봉 및 잔량</span><dl className="purchase-details"><div><dt>개봉일</dt><dd>{bottle.openedAt ?? "미입력"}</dd></div><div><dt>남은 용량</dt><dd>{bottle.remainingMl === undefined ? "미입력" : bottle.remainingMl + " ml / " + bottle.volumeMl + " ml"}</dd></div></dl></section>}
+      {bottle.status === "owned" && <section className="detail-section" aria-label="빠른 잔량 기록">
+        <span className="eyebrow">QUICK POUR</span>
+        <h2>한 잔 기록</h2>
+        <p>현재 잔량: {bottle.remainingMl ?? bottle.volumeMl} ml / {bottle.volumeMl} ml</p>
+        <div className="chip-row">
+          <button className="secondary-button" disabled={pourSaving || (bottle.remainingMl ?? bottle.volumeMl) <= 0} onClick={() => void recordPour(30)}>30 ml 마심</button>
+          <button className="secondary-button" disabled={pourSaving || (bottle.remainingMl ?? bottle.volumeMl) <= 0} onClick={() => void recordPour(50)}>50 ml 마심</button>
+        </div>
+        <p className="intro-copy">남은 양이 부족하면 0 ml로 기록합니다. 완병 처리는 별도로 진행하세요.</p>
+      </section>}
       <button className="secondary-button" onClick={()=>onUpdate({...bottle,favorite:!bottle.favorite})}>{bottle.favorite?"즐겨찾기 해제":"즐겨찾기 추가"}</button>
       {bottle.status==="wishlist" && <p className="intro-copy">구매 예정 항목입니다. 도수·용량은 등록용 기본값일 수 있으니 구매 시 실제 라벨을 확인하세요.</p>}
       {bottle.barcode&&<section className="detail-section"><h2>제품 바코드</h2><p>{bottle.barcode}</p></section>}
