@@ -54,3 +54,10 @@ assert.match(paste, /images\.length !== 1/, "invalid paste counts must be reject
 assert.match(paste, /selectPhoto\(images\[0\], side\)/, "single-image paste must remain available");
 assert.match(paste, /event\.preventDefault\(\)/, "image paste must not insert binary into text");
 console.log("front/rear clipboard paste checks passed");
+
+// Native capture hands the photo to asynchronous validation. The outer native
+// request must not hide the busy state before prepareLabelPhoto completes.
+assert.match(nativePicker, /let handedOff = false;/, "native capture must track photo handoff");
+assert.match(nativePicker, /handedOff = true;\\s*await selectPhoto\\(file, side\\)/, "native photo must be handed to the existing validator");
+assert.match(nativePicker, /if \\(!handedOff && token === generation\\.current\\) setBusy\\(false\\)/, "native cleanup must not clear an active photo import");
+console.log("native photo handoff busy-state regression checks passed");
