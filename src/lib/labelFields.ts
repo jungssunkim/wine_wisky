@@ -47,6 +47,10 @@ function grapesIn(value:string){
  const words=normalized.match(/[a-z]+/g)??[];
  return varieties.filter(([pattern,name])=>{
   if(pattern.test(normalized))return true;
+  // A curved bottle can hide the last two letters of SAUVIGNON. Accept
+  // this specific, long prefix only next to the intact word CABERNET.
+  // Do not extrapolate a brand, year, or an unrelated truncated variety.
+  if(name==="Cabernet Sauvignon" && /\bcabernet[ \t]+sauvign\b/i.test(normalized))return true;
   return (multiwordVarieties[name]??[]).some(phrase=>{
    const [first,second]=phrase.split(" ");
    // One word must be exact, and the corrected word must have >= 5 letters.

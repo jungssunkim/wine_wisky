@@ -29,6 +29,10 @@ const assert=require('node:assert/strict');
    accent:extractLabelFields('CARMÉNÈRE\nMaule Valley\n2023'),
    noisy:extractLabelFields('Age\nDE CHILE\nUMITED Son OAK AGE\nGRAN RESERVA\nCABERNET SAUVIGNO\n20124\nDo, ones'),
    combinedName:extractLabelFields('ALMA DE CHILE GRAN RESERVA CABERNET SAUVIGNON\n2024\nMAULE VALLEY'),
+   curvedLabel:extractLabelFields('LMA\nDE CHILE\nUMITED EDITION OAK AGE\nGRAN RESERVA\nCABERNET SAUVIGN\n2024\nDO, Maule\nValley'),
+   shorterPrefix:extractLabelFields('CABERNET SAUV'),
+   alonePrefix:extractLabelFields('SAUVIGN'),
+   otherPrefix:extractLabelFields('CABERNET SAUVIGNIFICENT'),
    whisky:extractLabelFields('Single Malt Scotch Whisky\n12 Years Old\n43% vol\n700 ml'),
    matched:makeScanDraft('JOHNNIE WALKER BLACK LABEL 40% 700ml',undefined,matchProducts('JOHNNIE WALKER BLACK LABEL')[0])
   };
@@ -56,6 +60,10 @@ const assert=require('node:assert/strict');
  assert.equal(result.noisy.ingredients,'Cabernet Sauvignon');assert.equal(result.noisy.category,'wine');
  assert.equal(result.noisy.name,undefined);assert.equal(result.noisy.brand,undefined);assert.equal(result.noisy.vintage,undefined);
  assert.equal(result.combinedName.name,'Alma De Chile Gran Reserva Cabernet Sauvignon');
+ assert.equal(result.curvedLabel.ingredients,'Cabernet Sauvignon');assert.equal(result.curvedLabel.category,'wine');
+ assert.equal(result.curvedLabel.vintage,2024);assert.equal(result.curvedLabel.country,'Chile');assert.equal(result.curvedLabel.region,'Maule Valley');
+ assert.equal(result.curvedLabel.name,undefined);assert.equal(result.curvedLabel.brand,undefined);
+ assert.equal(result.shorterPrefix.ingredients,undefined);assert.equal(result.alonePrefix.ingredients,undefined);assert.equal(result.otherPrefix.ingredients,undefined);
  assert.equal(result.whisky.ageYears,12);assert.equal(result.whisky.country,'Scotland');
  assert.equal(result.matched.name,'Johnnie Walker Black Label');assert.equal(result.matched.abv,40);assert.equal(result.matched.volumeMl,700);
  await page.getByRole('button',{name:'술 추가',exact:true}).click();

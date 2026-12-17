@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs');
-const {cases,renderLabel}=require('./ocr-fixtures.cjs');
+const {cases,stressCases,renderLabel}=require('./ocr-fixtures.cjs');
 const PKG='com.jungssunkim.whiskycabinet';
 const APK='artifacts/cabinet-debug.apk';
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -81,16 +81,22 @@ async function openCdp(){
   assert.match(labelText,/CABERNET/i);assert.match(labelText,/SAUVIGNON/i);assert.match(labelText,/2024/);
   console.log('Bundled on-device ML Kit wine label recognition PASS');
   const nativeResults=[];
-  for(const fixture of cases){
+  for(const fixture of [...cases,...stressCases]){
    const expression='(async()=>{const source=('+renderLabel.toString()+')('+JSON.stringify(fixture)+');const started=performance.now();const result=await window.Capacitor.nativePromise("LabelText","recognize",{image:source,language:"eng"});return {text:result.text,elapsedMs:Math.round(performance.now()-started)};})()';
    const result=await cdp.evaluate(expression,90000);
-   nativeResults.push({id:fixture.id,engine:'ML Kit',...result});
+   // Native raw text is checked separately from the web field extractor.
+   // Ignore only whitespace and spacing before the percent symbol.
+   const normalized=value=>value.normalize('NFKC').toUpperCase().replace(/\s+/g,' ').replace(/\s+%/g,'%').trim();
+   const checks=(fixture.mustRead??[]).map(expected=>({expected,pass:normalized(result.text).includes(normalized(expected))}));
+   nativeResults.push({id:fixture.id,degradation:fixture.degradation??'baseline',engine:'ML Kit',...result,checks});
    console.log('Native OCR benchmark '+fixture.id+': '+result.text.replace(/\s+/g,' ')+' ('+result.elapsedMs+'ms)');
   }
   fs.writeFileSync('android-smoke-report/native-ocr-benchmark.json',JSON.stringify({synthetic:true,cases:nativeResults},null,2));
   assert.match(nativeResults[0].text,/CABERNET\s+SAUVIGNON/i);assert.match(nativeResults[0].text,/2024/);assert.match(nativeResults[0].text,/MAULE\s+VALLEY/i);
   assert.match(nativeResults[1].text,/13[.,]5\s*%/);assert.match(nativeResults[1].text,/750\s*ML/i);
   assert.match(nativeResults[2].text,/12\s+YEARS/i);assert.match(nativeResults[2].text,/43\s*%/);
+  for(const row of nativeResults.slice(cases.length))assert(row.checks.every(check=>check.pass),'Native degraded fixture failed: '+JSON.stringify(row));
+  console.log('Native OCR degraded synthetic label checks PASS');
   await cdp.tap('술 추가');await cdp.heading('새로운 한 병');
   await cdp.tap('사진으로 술 찾기 · 영문 라벨');await cdp.heading('사진으로 술 찾기');
   const cameraIntent=adb('shell','cmd','package','resolve-activity','--brief','-a','android.media.action.IMAGE_CAPTURE');
