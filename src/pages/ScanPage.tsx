@@ -121,7 +121,10 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     // Android WebView can expose a placeholder in files while the real image
     // is only available from items. Inspect both, but deduplicate identical File
     // objects so one pasted photo is not mistaken for multiple attachments.
-    const candidates = [...new Set([...files, ...itemFiles])];
+    // Android can wrap the same clipboard attachment in two distinct File objects.
+    // Prefer files when available and use items only as a fallback: otherwise a
+    // single copied label is mistaken for a front/back pair and registered twice.
+    const candidates = files.length ? files : itemFiles;
     // Treat MIME/extension as hints only; prepareLabelPhoto validates bytes.
     // Some Android clipboard providers omit both filename and MIME. Pass those
     // anonymous files through byte-signature validation rather than losing photos.
