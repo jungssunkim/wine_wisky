@@ -14,4 +14,15 @@ for (const setter of ["setPhoto(first.photo)", "setBackPhoto(second.photo)", "se
 assert.match(pair, /if \(token !== generation\.current\) return;/, "ignore stale results");
 assert.match(pair, /if \(token === generation\.current\) setError/, "report invalid pair without discarding previous photos");
 assert.match(pair, /setBackOpen\(true\)/, "reveal newly added rear photo");
-console.log("front/rear two-photo atomic drop checks passed");
+
+// Android's system gallery can return one or two files; a pair must share the
+// same atomic validation path as drag/drop, not overwrite the first image.
+const gallery = source.match(/<input hidden ref=\{album\}[^\n]+/)?.[0] ?? "";
+assert.match(gallery, /multiple/, "gallery must allow two-photo selection");
+assert.match(gallery, /files\.length === 2/, "two selected photos must be recognized");
+assert.match(gallery, /selectPhotoPair\(files\[0\], files\[1\]\)/, "gallery must preserve front/rear order");
+assert.match(gallery, /files\.length === 1/, "single gallery selection must remain supported");
+assert.match(gallery, /selectPhoto\(files\[0\]\)/, "single selection must use the original import path");
+assert.match(gallery, /files\.length > 2/, "more than two images must be rejected");
+assert.match(gallery, /e\.target\.value = ""/, "reselecting the same image must work");
+console.log("front/rear gallery and drop atomic checks passed");
