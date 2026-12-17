@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Camera, ImagePlus } from "lucide-react";
 import type { Bottle } from "../types";
 import { categories } from "../data/categories";
-import { hasNativeCameraBridge, hasInstalledNativeCamera, isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
+import { hasNativeCameraBridge, isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { prepareLabelPhoto } from "../lib/bottlePhoto";
 import { prepareLabelImages, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, type LabelCrop } from "../lib/labelImage";
 import { type OcrLanguage } from "../lib/labelOcr";
@@ -124,14 +124,10 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   }
   function pickPhoto(source:"CAMERA"|"PHOTOS") {
     setError(""); setNativeFallback(undefined);
-    // Prefer the installed native Camera plugin on a real Android shell.
-    // A JavaScript proxy alone is not proof that the native plugin was packaged:
-    // those devices must open the system file picker synchronously instead.
-    if (hasInstalledNativeCamera()) {
-      void tryNativePhoto(source);
-      return;
-    }
-    // No native plugin: keep this in the original tap's user activation.
+    // Open the Android system picker directly in the original tap. Unlike an
+    // asynchronous Camera plugin request, this remains usable on devices where
+    // the packaged plugin throws or the WebView bridge is unavailable.
+    // The explicit native retry buttons below still support native capture.
     openFilePicker((source==="CAMERA"?camera:album).current);
   }
   async function tryNativePhoto(source:"CAMERA"|"PHOTOS", side:"front"|"back"="front") {
