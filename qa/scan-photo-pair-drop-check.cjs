@@ -40,7 +40,7 @@ assert.doesNotMatch(picker, /tryNativePhoto\(source\)/, "primary tap must not de
 assert.doesNotMatch(picker, /hasInstalledNativeCamera/, "primary tap must not depend on native plugin availability");
 assert.match(picker, /openFilePicker\(\(source===\"CAMERA\"\?camera:album\)\.current\)/, "primary actions must synchronously open the system chooser");
 assert.match(nativePicker, /setNativeFallback\(\{source,side\}\)/, "native failures must offer a new-tap fallback");
-assert.match(nativePicker, /if \(file\) await selectPhoto\(file, side\)/, "native photos must reach the existing registration pipeline");
+assert.match(nativePicker, /if \(file\)\s*\{[\s\S]*?handedOff = true;\s*await selectPhoto\(file, side\)/, "native photos must reach the existing registration pipeline while preserving busy state");
 assert.match(source, /onClick=\{\(\) => void tryNativePhoto\("CAMERA"\)\}/, "explicit native camera retry must remain available");
 assert.match(source, /onClick=\{\(\) => void tryNativePhoto\("PHOTOS"\)\}/, "explicit native gallery retry must remain available");
 console.log("Android system-first capture/gallery and optional native retry checks passed");
