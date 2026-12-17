@@ -82,8 +82,8 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     // prepareLabelPhoto so a misleading filename cannot bypass checks.
     const files = Array.from(event.dataTransfer.files).filter(file =>
       file.type.startsWith("image/") ||
-      file.type === "application/octet-stream" ||
-      (!file.type && /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name))
+      (file.type === "application/octet-stream" && (!file.name || /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name))) ||
+      (!file.type && (!file.name || /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name)))
     );
     if (!files.length) {
       setError("사진 파일을 찾지 못했어요. JPG, PNG 또는 HEIC 사진을 놓아 주세요.");
