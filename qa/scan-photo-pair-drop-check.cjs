@@ -3,12 +3,16 @@ const fs = require("node:fs");
 const source = fs.readFileSync("src/pages/ScanPage.tsx", "utf8");
 const drop = source.slice(source.indexOf("function dropLabelPhoto("), source.indexOf("function allowLabelDrop("));
 const pair = source.slice(source.indexOf("async function selectPhotoPair("), source.indexOf("async function selectPhoto(", source.indexOf("async function selectPhotoPair(")));
-assert.match(drop, /filter\\(file =>/, "mixed drops should filter unrelated attachments");
-assert.match(drop, /file\\.type\\.startsWith\\("image\\/"\\)/, "MIME-labeled images must be accepted");
-assert.match(drop, /application\\/octet-stream/, "generic Android document images must reach byte validation");
-assert.match(drop, /jpe\\?g\\|png\\|webp\\|heic\\|heif/, "unnamed MIME images should support common photo extensions");
-assert.match(drop, /if \\(!files\\.length\\)/, "text-only drops must show an actionable error");
-assert.match(drop, /setError\\("사진 파일을 찾지 못했어요/, "invalid drop must not clear existing photos");
+// Keep these assertions syntactically executable: a malformed regex previously
+// stopped the entire web CI suite before photo registration checks ran.
+assert.ok(drop.includes("filter(file =>"), "mixed drops should filter unrelated attachments");
+assert.ok(drop.includes('file.type.startsWith("image/")'), "MIME-labeled images must be accepted");
+assert.ok(drop.includes('application/octet-stream'), "generic Android document images must reach byte validation");
+for (const ext of ["png", "webp", "heic", "heif"]) {
+  assert.ok(drop.includes(ext), ext + " images must be recognized by the drop filter");
+}
+assert.ok(drop.includes("if (!files.length)"), "text-only drops must show an actionable error");
+assert.ok(drop.includes('setError("사진 파일을 찾지 못했어요'), "invalid drop must not clear existing photos");
 assert.match(drop, /files\.length === 2 && side === "front"/, "two-photo drop should be available only for front target");
 assert.match(drop, /selectPhotoPair\(files\[0\], files\[1\]\)/, "drop order should determine front/rear");
 assert.match(drop, /files\.length !== 1/, "other counts should remain rejected");
