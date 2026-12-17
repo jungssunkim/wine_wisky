@@ -9,9 +9,18 @@ const assert=require('node:assert/strict');
  const result=await page.evaluate(async sample=>{
   const {makeScanDraft,matchProducts}=await import('/src/data/productCatalog.ts');
   const {extractLabelFields}=await import('/src/lib/labelFields.ts');
+  const {supplementLabelEvidence}=await import('/src/lib/labelQuality.ts');
+  const partialFront='ALMA\nDE CHILE\nGRAN RESERVA\nCABERNET SAUVIGNO';
+  const alternateFront='LMA\nDE CHILE\nGRAN RESERVA\nCABERNET SAUVIGN\n2024\nDO, Maule\nValley';
+  const complemented=supplementLabelEvidence(partialFront,alternateFront,'front');
   const draft=makeScanDraft(sample);
   return {
-   draft, unknown:makeScanDraft('UNKNOWN BOTTLE'),
+   draft, complemented:extractLabelFields(complemented), complementedText:complemented, partialFront,
+   conflictSupplement:supplementLabelEvidence(partialFront+'\n2023',alternateFront,'front'),
+   unrelatedSupplement:supplementLabelEvidence(partialFront,'OTHER WINE\nMERLOT\n2024','front'),
+   rearSupplement:extractLabelFields(supplementLabelEvidence('ALCOHOL 13.5% VOL','750 MLL','back')),
+   rearConflict:supplementLabelEvidence('ALCOHOL 13.5% VOL','14% VOL\n750 ML','back'),
+   unknown:makeScanDraft('UNKNOWN BOTTLE'),
    wineBack:extractLabelFields('CABERNET SAUVIGNON\n13,5% vol\n75 cl'),
    duplicateUnit:extractLabelFields('ALCOHOL 13.5% VOL\n750 MLL'),
    invalidUnit:extractLabelFields('750 MLLX'),
@@ -38,6 +47,10 @@ const assert=require('node:assert/strict');
   };
  },sample);
  const d=result.draft;
+ assert.equal(result.complemented.name,d.name);assert.equal(result.complemented.vintage,2024);assert.equal(result.complemented.region,'Maule Valley');
+ assert(result.complementedText.startsWith(result.partialFront+'\n'));assert(!result.complementedText.includes('LMA\nDE CHILE\nGRAN RESERVA\nCABERNET SAUVIGN\n2024'));
+ assert.equal(result.conflictSupplement,result.partialFront+'\n2023');assert.equal(result.unrelatedSupplement,result.partialFront);
+ assert.equal(result.rearSupplement.abv,13.5);assert.equal(result.rearSupplement.volumeMl,750);assert.equal(result.rearConflict,'ALCOHOL 13.5% VOL');
  assert.equal(d.name,'Alma De Chile Gran Reserva Cabernet Sauvignon');
  assert.equal(d.brand,'Alma De Chile');assert.equal(d.category,'wine');assert.equal(d.ingredients,'Cabernet Sauvignon');assert.equal(d.vintage,2024);
  assert.equal(d.country,'Chile');assert.equal(d.region,'Maule Valley');assert.equal(d.style,'레드');

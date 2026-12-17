@@ -1,4 +1,4 @@
-import { labelQuality, labelIsAdequate, type LabelSide } from "./labelQuality";
+import { labelQuality, labelIsAdequate, supplementLabelEvidence, type LabelSide } from "./labelQuality";
 // Small adapter for the pinned Tesseract.js 6.0.1 worker protocol.
 // Keep the native Worker handle BEFORE any network/model initialization, so
 // cancellation and failures always terminate it, including loadLanguage errors.
@@ -93,7 +93,9 @@ export function readLabel(photo: string, onProgress: (message: string) => void, 
           onProgress("글자 대비를 높여 다시 읽고 있어요…");
           try {
             const retry = await recognize(retryPhoto, "6");
+            const previous=result;
             if (resultScore(retry,side) > resultScore(result,side) || (!result.text.trim() && retry.text.trim())) result = retry;
+            result={...result,text:supplementLabelEvidence(result.text,result===retry?previous.text:retry.text,side)};
           } catch (error) {
             // A failed optional pass must not discard a usable first result.
             if (stopped || !result.text.trim()) throw error;

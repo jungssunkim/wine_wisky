@@ -321,7 +321,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         // Re-reading can produce different or worse text. Never silently
         // overwrite a useful result or the user's manually corrected text.
         setRetryCandidate({token,side,before:previous,result,report});
-        setSearched(true);
+        setQuery(text.trim()); setSearched(true);
         setMessage("다시 읽은 결과가 달라요. 기존 글자를 유지했어요. "+report);
         return;
       }

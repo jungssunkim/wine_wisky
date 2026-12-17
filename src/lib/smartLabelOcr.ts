@@ -1,5 +1,5 @@
 import { readLabel, type OcrLanguage } from "./labelOcr";
-import { labelQuality, labelIsAdequate, type LabelSide } from "./labelQuality";
+import { labelQuality, labelIsAdequate, supplementLabelEvidence, type LabelSide } from "./labelQuality";
 
 type NativeOcr = { getPlatform?:()=>string; isPluginAvailable?:(name:string)=>boolean;
   nativePromise?:(plugin:string,method:string,options:Record<string,unknown>)=>Promise<unknown>;
@@ -11,7 +11,7 @@ export function hasNativeLabelOcr():boolean {
    !!(cap.Plugins?.LabelText?.recognize || (cap.isPluginAvailable?.("LabelText") && cap.nativePromise));
 }
 export type LabelOcrReport = {
- engine: "ML Kit" | "Tesseract" | "none";
+ engine: "ML Kit" | "Tesseract" | "ML Kit + Tesseract" | "none";
  nativeAttempts: number;
  nativeStatus: "not-attempted" | "ok" | "weak" | "error" | "timeout";
  webAttempted: boolean;
@@ -19,7 +19,7 @@ export type LabelOcrReport = {
 };
 export function formatLabelOcrReport(report:LabelOcrReport):string {
  const elapsed=(report.elapsedMs/1000).toFixed(1)+"초";
- const engine=report.engine==="ML Kit"?"기기 내장 OCR (ML Kit)":report.engine==="Tesseract"?"보조 OCR (Tesseract)":"인식 결과 없음";
+ const engine=report.engine==="ML Kit"?"기기 내장 OCR (ML Kit)":report.engine==="Tesseract"?"보조 OCR (Tesseract)":report.engine==="ML Kit + Tesseract"?"내장 + 보조 OCR 보완":"인식 결과 없음";
  const details=[engine,elapsed];
  if(report.nativeAttempts>1)details.push("내장 재인식 "+report.nativeAttempts+"회");
  if(report.webAttempted&&report.nativeAttempts)details.push("보조 엔진 비교");
@@ -62,7 +62,9 @@ export function readSmartLabel(primary:string,retry:string,onProgress:(message:s
     if(retry!==primary){
      onProgress("기기에서 라벨 대비를 높여 다시 읽고 있어요…");
      const enhanced=await nativePass(retry);
+     const previous=nativeText;
      if(labelQuality(enhanced,side)>labelQuality(nativeText,side))nativeText=enhanced;
+     nativeText=supplementLabelEvidence(nativeText,nativeText===enhanced?previous:enhanced,side);
      if(labelIsAdequate(nativeText,side)){
       report.nativeStatus="ok";return finish(nativeText,"ML Kit");
      }
@@ -80,7 +82,10 @@ export function readSmartLabel(primary:string,retry:string,onProgress:(message:s
   try{
    const webText=await child.promise;
    check();
-   return nativeText&&labelQuality(nativeText,side)>=labelQuality(webText,side)?finish(nativeText,"ML Kit"):finish(webText,"Tesseract");
+   const useNative=!!nativeText&&labelQuality(nativeText,side)>=labelQuality(webText,side);
+   const best=useNative?nativeText:webText;
+   const combined=supplementLabelEvidence(best,useNative?webText:nativeText,side);
+   return finish(combined,combined!==best?"ML Kit + Tesseract":useNative?"ML Kit":"Tesseract");
   }catch(error){
    check();
    if(nativeText)return finish(nativeText,"ML Kit");
