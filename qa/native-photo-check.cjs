@@ -52,6 +52,12 @@ assert.match(editor, /import \{ isNativeAndroid, hasNativeCameraBridge, nativePh
 assert.match(source, /export function hasNativeCameraBridge\(\)/);
 assert.match(editor, /async function selectPhoto\(file\?: File\)/);
 assert.match(source, /const chunks:ArrayBuffer\[\]=\[\]/);
+// Older Galaxy WebViews may return a local photo without ReadableStream.
+// Only a declared bounded payload may use the Blob fallback; reject mismatched bytes.
+assert.match(source, /if\(reportedSize===undefined \|\| reportedSize===0\)throw new Error/);
+assert.match(source, /blob=await response\.blob\(\)/);
+assert.match(source, /if\(blob\.size!==reportedSize\)throw new Error\("사진 데이터가 일부만 전송되었습니다\."\)/);
+
 assert.match(source, /if\(!photo\?\.webPath\)throw new Error\("카메라에서 사진 경로를 전달하지 않았어요/);
 // Native Capacitor 7 plugins need a JS proxy; the bridge alone is not sufficient.
 assert.match(source, /registerPlugin\?:/);
