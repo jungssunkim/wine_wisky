@@ -32,6 +32,11 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
   const additions = pending?.bottles.filter(b => !existingIds.has(b.id)).length ?? 0;
   const duplicates = (pending?.bottles.length ?? 0) - additions;
   const tooMany = mode === "merge" && bottles.length + additions > MAX_BACKUP_BOTTLES;
+  const newBottles = pending?.bottles.filter(b => !existingIds.has(b.id)) ?? [];
+  const afterRestore = mode === "merge" ? [...bottles, ...newBottles] : pending?.bottles ?? [];
+  const afterOwned = afterRestore.filter(b => b.status === "owned").length;
+  const afterWishlist = afterRestore.filter(b => b.status === "wishlist").length;
+  const afterFinished = afterRestore.filter(b => b.status === "finished").length;
   // Count every preserved image, including rear/original photos, in the import preview.
   const pendingPhotos = pending?.bottles.reduce((count, bottle) => count + Number(!!bottle.bottleImageUrl) + Number(!!bottle.originalBottleImageUrl), 0) ?? 0;
   const pendingStatuses = pending?.bottles.reduce((counts, bottle) => { counts[bottle.status] = (counts[bottle.status] ?? 0) + 1; return counts; }, {} as Record<string, number>) ?? {};
@@ -99,6 +104,7 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
           <label><input type="radio" name="restore-mode" value="replace" checked={mode === "replace"} onChange={() => { setMode("replace"); setConfirmed(false); }} /><span>백업 내용으로 교체</span></label>
         </fieldset>
         {mode === "merge" ? <p>새로 추가 {additions}병 · 같은 ID {duplicates}병은 현재 기록을 유지합니다.</p> : <p>{blocked ? "읽지 못한 기존 데이터의 원본을 이 브라우저에 별도 보관한 뒤 교체합니다." : "현재 술장 전체를 파일 속 " + pending.bottles.length + "병으로 교체합니다. 파일에 없는 병은 없어집니다."}</p>}
+        <p role="status">복원 후 예상: 전체 {afterRestore.length}병 · 보유 {afterOwned}병 · 위시리스트 {afterWishlist}병 · 완병 {afterFinished}병</p>
         {mode === "replace" && <label className="restore-confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>현재 데이터가 교체되는 것을 확인했습니다</span></label>}
         {tooMany && <p className="form-error">추가하면 1,000병을 초과합니다. 더 작은 백업 파일을 선택해 주세요.</p>}
         <button className="camera-button" disabled={busy || tooMany || (mode === "replace" && !confirmed) || (mode === "merge" && additions === 0)} onClick={async () => {
