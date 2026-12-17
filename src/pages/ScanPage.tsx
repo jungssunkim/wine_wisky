@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Camera, ImagePlus } from "lucide-react";
 import type { Bottle } from "../types";
 import { categories } from "../data/categories";
-import { hasNativeCameraBridge, isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
+import { hasNativeCameraBridge, hasInstalledNativeCamera, isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { prepareLabelPhoto } from "../lib/bottlePhoto";
 import { prepareLabelImages, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, type LabelCrop } from "../lib/labelImage";
 import { type OcrLanguage } from "../lib/labelOcr";
@@ -127,7 +127,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     // Prefer the installed native Camera plugin on a real Android shell.
     // A JavaScript proxy alone is not proof that the native plugin was packaged:
     // those devices must open the system file picker synchronously instead.
-    if (isNativeAndroid() && hasNativeCameraBridge()) {
+    if (hasInstalledNativeCamera()) {
       void tryNativePhoto(source);
       return;
     }
