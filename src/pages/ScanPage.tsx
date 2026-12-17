@@ -151,11 +151,16 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     const token = ++generation.current;
     setNativeFallback(undefined);
     setError(""); setBusy(true); setMessage("안드로이드 사진 모듈을 확인하고 있어요…");
+    let handedOff = false;
     try {
       const file = await nativePhoto(source);
       if (token !== generation.current) return;
-      if (file) await selectPhoto(file, side);
-      else setMessage("사진 선택을 취소했어요.");
+      if (file) {
+        // selectPhoto owns the decode/save lifecycle and its own generation.
+        // Do not clear its busy indicator while image preparation is pending.
+        handedOff = true;
+        await selectPhoto(file, side);
+      } else setMessage("사진 선택을 취소했어요.");
     } catch (e) {
       if (token !== generation.current) return;
       // Preserve the actionable native error instead of hiding it behind a generic retry message.
@@ -166,7 +171,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       // tappable fallback instead of trying to open the picker after await.
       setNativeFallback({source,side});
       setMessage(side === "back" ? (source === "CAMERA" ? "뒷면 촬영을 열지 못했어요. 뒷면 라벨 촬영 버튼으로 계속할 수 있어요." : "뒷면 앨범을 열지 못했어요. 뒷면 사진 선택 버튼으로 계속할 수 있어요.") : (source === "CAMERA" ? "네이티브 촬영을 열지 못했어요. 위 라벨 촬영 또는 사진 선택 버튼으로 계속할 수 있어요." : "네이티브 앨범을 열지 못했어요. 위 라벨 사진 선택 버튼으로 계속할 수 있어요."));
-    } finally { if (token === generation.current) setBusy(false); }
+    } finally { if (!handedOff && token === generation.current) setBusy(false); }
   }
   async function selectPhotoPair(front: File, rear: File) {
     const token = ++generation.current;
