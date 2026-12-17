@@ -8,7 +8,7 @@ import { hasNativeCameraBridge, isNativeAndroid, nativePhoto } from "../lib/nati
 import { prepareLabelPhoto } from "../lib/bottlePhoto";
 import { prepareLabelImages, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, type LabelCrop } from "../lib/labelImage";
 import { type OcrLanguage } from "../lib/labelOcr";
-import { readSmartLabel, hasNativeLabelOcr } from "../lib/smartLabelOcr";
+import { readSmartLabel, hasNativeLabelOcr, formatLabelOcrReport } from "../lib/smartLabelOcr";
 import { makeScanDraft, matchProducts, productCatalog, type CatalogProduct } from "../data/productCatalog";
 import { BottleEditor } from "../components/BottleEditor";
 import { matchSavedLabels, makeSavedLabelDraft } from "../lib/savedLabelMatch";
@@ -32,6 +32,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   const [searched, setSearched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [retryCandidate,setRetryCandidate]=useState<{token:number;side:"front"|"back";before:string;result:string;report:string}>();
   const [error, setError] = useState("");
   const [nativeFallback, setNativeFallback] = useState<{source:"CAMERA"|"PHOTOS";side:"front"|"back"}>();
   const [seed, setSeed] = useState<Bottle>();
@@ -45,7 +46,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   // The scan draft is guarded by the parent while the editor handles its own changes.
   useUnsavedChanges(!!photo || !!text || !!backPhoto || !!backText || busy);
   useEffect(() => () => { generation.current++; task.current?.cancel(); }, []);
-  function cancel() { generation.current++; task.current?.cancel(); task.current = undefined; setBusy(false); setMessage("인식을 취소했어요. 글자를 직접 입력할 수도 있어요."); }
+  function cancel() { generation.current++; task.current?.cancel(); task.current = undefined; setRetryCandidate(undefined); setBusy(false); setMessage("인식을 취소했어요. 글자를 직접 입력할 수도 있어요."); }
   function handleBack() {
     if (busy) cancel();
     else if (seed) leave(() => setSeed(undefined));
@@ -259,6 +260,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     }
   }
   function swapLabelSides() {
+    setRetryCandidate(undefined);
     if (!photo || !backPhoto || busy) return;
     // A mislabeled front/back pair must retain its OCR source and extracted
     // text with the correct image; otherwise registration can mix two labels.
@@ -280,6 +282,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     setMessage("앞면과 뒷면 사진·인식 글자를 서로 바꿨어요. 제품 후보를 다시 확인해 주세요.");
   }
   function useRearAsFront() {
+    setRetryCandidate(undefined);
     // A rear-only capture should still be registrable as the bottle's main photo.
     // Move the OCR source and text together; do not discard the selected image.
     if (photo || !backPhoto || busy) return;
@@ -302,7 +305,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     const chosen = side === "front" ? photo : backPhoto;
     if (!chosen || busy) return;
     const token = ++generation.current;
-    setBusy(true); setError(""); setSearched(false);
+    setBusy(true); setError(""); setSearched(false); setRetryCandidate(undefined);
     try {
       setMessage("고해상도 라벨을 준비하고 있어요…");
       const source = side === "front" ? ocrSource.current : backOcrSource.current;
@@ -312,6 +315,16 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       task.current = job;
       const result = await job.promise;
       if (generation.current !== token) return;
+      const report=formatLabelOcrReport(job.getReport());
+      const previous=side==="front"?text:backText;
+      if (result.trim() && previous.trim() && result.trim()!==previous.trim()) {
+        // Re-reading can produce different or worse text. Never silently
+        // overwrite a useful result or the user's manually corrected text.
+        setRetryCandidate({token,side,before:previous,result,report});
+        setSearched(true);
+        setMessage("다시 읽은 결과가 달라요. 기존 글자를 유지했어요. "+report);
+        return;
+      }
       if (result.trim()) {
         if (side === "back") { setBackText(result); setQuery(text.trim()); }
         else { setText(result); setQuery(result); }
@@ -321,8 +334,17 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         setSearched(!!(text.trim() || backText.trim()));
       }
       setMessage(result.trim() ? (side === "back" ? "뒷면 정보를 앞면 라벨과 함께 검토해 주세요." : "읽은 글자를 확인해 주세요. 제품 후보는 확정 결과가 아닙니다.") : "읽을 수 있는 글자를 찾지 못했어요. 기존 글자는 유지했습니다.");
+      setMessage(old=>old+" · "+report);
     } catch(e) { if (generation.current === token) setError(e instanceof Error ? e.message : "인식에 실패했어요."); }
     finally { if (generation.current === token) { setBusy(false); task.current = undefined; } }
+  }
+  function applyRetryResult() {
+    if(!retryCandidate||retryCandidate.token!==generation.current||busy)return;
+    const current=retryCandidate.side==="front"?text:backText;
+    if(current!==retryCandidate.before){setRetryCandidate(undefined);return;}
+    if(retryCandidate.side==="front"){setText(retryCandidate.result);setQuery(retryCandidate.result);}
+    else{setBackText(retryCandidate.result);setQuery(text.trim());}
+    setSearched(true);setMessage("다시 읽은 글자를 적용했어요. · "+retryCandidate.report);setRetryCandidate(undefined);
   }
   function choose(product?: CatalogProduct) {
     setLocalReference(false); setSeed(makeScanDraft(text, photo, product, backText)); setConfirmed(!product); setError("");
@@ -377,6 +399,13 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     <button className="camera-button scan-read" disabled={!photo || busy} onClick={() => void recognize()}>{language==="eng"?"영문 라벨 읽기":"선택 언어 라벨 읽기"}</button>
     {photo && hasNativeLabelOcr() && !busy && !!text && <button className="secondary-button scan-read" onClick={() => void recognize(false)}>다른 인식 엔진으로 다시 읽기</button>}
     {busy && <button className="secondary-button scan-read" onClick={cancel}>인식 취소</button>}
+    {!busy && retryCandidate && retryCandidate.token===generation.current && (retryCandidate.side==="front"?text:backText)===retryCandidate.before && <section className="scan-retry-result" aria-label="다시 읽은 라벨 비교">
+      <h3>{retryCandidate.side==="front"?"앞면":"뒷면"} 라벨의 다른 인식 결과</h3>
+      <p className="backup-help">{retryCandidate.report}. 기존 글자는 유지 중입니다. 실제 라벨과 비교해 선택해 주세요.</p>
+      <pre>{retryCandidate.result}</pre>
+      <button type="button" className="camera-button scan-read" onClick={applyRetryResult}>다시 읽은 글자 적용</button>
+      <button type="button" className="secondary-button scan-read" onClick={()=>{setRetryCandidate(undefined);setMessage("기존 라벨 글자를 유지했어요.");}}>기존 글자 유지</button>
+    </section>}
     <p className="backup-message" role="status">{message}</p>
     {error && <p className="form-error" role="alert">{error}</p>}
     {nativeFallback && <button type="button" className="camera-button scan-read" disabled={busy} onClick={() => {
@@ -386,7 +415,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       openFilePicker(input.current);
     }}>{nativeFallback.side === "back" ? "뒷면 " : "앞면 "}{nativeFallback.source === "CAMERA" ? "기본 카메라로 촬영하기" : "기본 사진 선택기로 열기"}</button>}
     <form className="confirm-form scan-query" onSubmit={e => { e.preventDefault(); setQuery(text.trim()); setSearched(true); }}>
-      <label>라벨 글자 확인·수정<textarea rows={4} maxLength={2000} value={text} disabled={busy} onChange={e => { setText(e.target.value); setSearched(false); }} placeholder="예: JOHNNIE WALKER BLACK LABEL 40% 700ml" /></label>
+      <label>라벨 글자 확인·수정<textarea rows={4} maxLength={2000} value={text} disabled={busy} onChange={e => { setText(e.target.value); setRetryCandidate(undefined); setSearched(false); }} placeholder="예: JOHNNIE WALKER BLACK LABEL 40% 700ml" /></label>
       <button className="secondary-button" disabled={busy || !text.trim()} type="submit">글자로 제품 후보 찾기</button>
     </form>
     <details className="scan-back-label" open={backOpen} onToggle={e => setBackOpen(e.currentTarget.open)}>
@@ -406,8 +435,9 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         <button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise", "back")}>뒷면 사진 왼쪽 90도 회전</button>
         <button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise", "back")}>뒷면 사진 90도 회전</button>
         <button className="camera-button scan-read" disabled={busy} onClick={() => void recognize(true, "back")}>뒷면 라벨 읽기</button>
+        {hasNativeLabelOcr() && !busy && !!backText && <button type="button" className="secondary-button scan-read" onClick={()=>void recognize(false,"back")}>뒷면 다른 인식 엔진으로 다시 읽기</button>}
       </>}
-      <label className="scan-query">뒷면 라벨 글자<textarea rows={3} maxLength={2000} value={backText} disabled={busy} onChange={e => { setBackText(e.target.value); setSearched(!!(text.trim() || e.target.value.trim())); setQuery(text.trim()); }} placeholder="예: 13,5% vol · 750 ml" /></label>
+      <label className="scan-query">뒷면 라벨 글자<textarea rows={3} maxLength={2000} value={backText} disabled={busy} onChange={e => { setBackText(e.target.value); setRetryCandidate(undefined); setSearched(!!(text.trim() || e.target.value.trim())); setQuery(text.trim()); }} placeholder="예: 13,5% vol · 750 ml" /></label>
       {(backPhoto || backText) && <button className="secondary-button scan-read" disabled={busy} onClick={() => { setRemovedBack({photo:backPhoto,ocr:backOcrSource.current,text:backText,searched}); setBackPhoto(undefined); backOcrSource.current = undefined; setBackText(""); setSearched(!!text.trim()); setMessage("뒷면 정보를 제거했어요. 필요하면 되돌릴 수 있어요."); }}>뒷면 정보 제거</button>}
       {!backPhoto && !backText && removedBack && <button type="button" className="secondary-button scan-read" disabled={busy} onClick={() => { setBackPhoto(removedBack.photo); backOcrSource.current = removedBack.ocr; setBackText(removedBack.text); setSearched(removedBack.searched); setRemovedBack(undefined); setMessage("뒷면 사진과 라벨 글자를 복원했어요."); }}>뒷면 정보 제거 취소 · 사진과 글자 복원</button>}
     </details>

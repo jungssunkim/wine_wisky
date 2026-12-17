@@ -75,6 +75,7 @@ jobs:
           node qa/ocr-benchmark-check.cjs
           node qa/label-fields-check.cjs
           node qa/smart-label-ocr-check.cjs
+          node qa/scan-ocr-retry-review-check.cjs
           node qa/label-front-back-check.cjs
           node qa/saved-label-match-check.cjs
           npm run test:pairing
