@@ -123,9 +123,13 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
   finally{reader.releaseLock();}
   blob=new Blob(chunks);
  }else {
-  // Without a readable stream we cannot enforce a hard byte limit while buffering.
-  // Fail closed rather than trusting an absent or forged Content-Length.
-  throw new Error("사진 데이터 스트림을 읽을 수 없어요. 다른 사진으로 시도해 주세요.");
+  // Older Android WebViews can expose a valid local Camera response without
+  // ReadableStream. Allow a bounded Blob read only when Content-Length is known;
+  // never buffer an unbounded response. The byte count and magic bytes are
+  // verified below before the photo can enter the bottle editor.
+  if(reportedSize===undefined || reportedSize===0)throw new Error("사진 크기를 확인할 수 없어요. 기본 사진 선택 버튼을 이용해 주세요.");
+  blob=await response.blob();
+  if(blob.size!==reportedSize)throw new Error("사진 데이터가 일부만 전송되었습니다.");
  }
  if(!blob.size||blob.size>limit)throw new Error("20MB 이하의 사진을 선택해 주세요.");
  // Some Android content providers return HTML or damaged bytes with an image MIME.
