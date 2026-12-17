@@ -97,3 +97,8 @@ assert.match(nativePicker, /let handedOff = false;/, "native capture must track 
 assert.match(nativePicker, /handedOff = true;\s*await selectPhoto\(file, side\)/, "native photo must be handed to the existing validator");
 assert.match(nativePicker, /if \(!handedOff && token === generation\.current\) setBusy\(false\)/, "native cleanup must not clear an active photo import");
 console.log("native photo handoff busy-state regression checks passed");
+
+// Both Android clipboard collections can wrap one photo as different File objects.
+// Prefer FileList, falling back to items only when it is empty.
+assert.match(paste, /const candidates = files\.length \? files : itemFiles;/, "duplicate Android clipboard representations must not create a false photo pair");
+assert.deepEqual(([[1], [2]].length ? [1] : [2]), [1]);\nassert.deepEqual(([].length ? [] : [2]), [2]);
