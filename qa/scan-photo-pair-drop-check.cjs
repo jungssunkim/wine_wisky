@@ -62,6 +62,10 @@ console.log("Android system-first capture/gallery and optional native retry chec
 // Clipboard paste supports the same atomic front/rear pair import as gallery
 // and drag/drop; rear-only paste stays single-photo to avoid ambiguity.
 const paste = source.slice(source.indexOf("function pasteLabelPhoto("), source.indexOf("function pickPhoto("));
+// Android clipboard providers may omit either FileList or DataTransferItemList.
+assert.match(paste, /Array\.from\(event\.clipboardData\.files \?\? \[\]\)/, "files-only clipboard must not require items");
+assert.match(paste, /Array\.from\(event\.clipboardData\.items \?\? \[\]\)/, "items-only clipboard must not require files");
+assert.match(paste, /item\.getAsFile\(\)/, "items-only clipboard must recover the actual image");
 assert.match(paste, /images\.length === 2 && side === "front"/, "two-image paste must target front/rear");
 assert.match(paste, /selectPhotoPair\(images\[0\], images\[1\]\)/, "pasted pair must use atomic validation");
 assert.match(paste, /images\.length !== 1/, "invalid paste counts must be rejected");
