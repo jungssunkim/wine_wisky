@@ -111,8 +111,10 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     if (busy) return;
     // Android WebView and some clipboard providers expose image data only
     // through DataTransferItem, leaving clipboardData.files empty.
-    const files = Array.from(event.clipboardData.files);
-    const itemFiles = Array.from(event.clipboardData.items)
+    // Some Android WebViews expose only files or only items. Either collection
+    // may be absent on a provider-backed paste event; do not lose the image.
+    const files = Array.from(event.clipboardData.files ?? []);
+    const itemFiles = Array.from(event.clipboardData.items ?? [])
       .filter(item => item.kind === "file")
       .map(item => item.getAsFile())
       .filter((file): file is File => file !== null);
