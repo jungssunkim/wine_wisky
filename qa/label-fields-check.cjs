@@ -9,13 +9,13 @@ const assert=require('node:assert/strict');
  const result=await page.evaluate(async sample=>{
   const {makeScanDraft,matchProducts}=await import('/src/data/productCatalog.ts');
   const {extractLabelFields}=await import('/src/lib/labelFields.ts');
-  const {supplementLabelEvidence}=await import('/src/lib/labelQuality.ts');
+  const {supplementLabelEvidence,reconcileLabelEvidence}=await import('/src/lib/labelQuality.ts');
   const partialFront='ALMA\nDE CHILE\nGRAN RESERVA\nCABERNET SAUVIGNO';
   const alternateFront='LMA\nDE CHILE\nGRAN RESERVA\nCABERNET SAUVIGN\n2024\nDO, Maule\nValley';
   const complemented=supplementLabelEvidence(partialFront,alternateFront,'front');
   const draft=makeScanDraft(sample);
   return {
-   draft, complemented:extractLabelFields(complemented), complementedText:complemented, partialFront,
+   draft, complemented:extractLabelFields(complemented), complementedText:complemented, reverse:extractLabelFields(reconcileLabelEvidence(alternateFront,partialFront,'front')), partialFront,
    conflictSupplement:supplementLabelEvidence(partialFront+'\n2023',alternateFront,'front'),
    unrelatedSupplement:supplementLabelEvidence(partialFront,'OTHER WINE\nMERLOT\n2024','front'),
    rearSupplement:extractLabelFields(supplementLabelEvidence('ALCOHOL 13.5% VOL','750 MLL','back')),
@@ -47,6 +47,7 @@ const assert=require('node:assert/strict');
   };
  },sample);
  const d=result.draft;
+ assert.equal(result.reverse.name,d.name);assert.equal(result.reverse.vintage,2024);assert.equal(result.reverse.region,'Maule Valley');
  assert.equal(result.complemented.name,d.name);assert.equal(result.complemented.vintage,2024);assert.equal(result.complemented.region,'Maule Valley');
  assert(result.complementedText.startsWith(result.partialFront+'\n'));assert(!result.complementedText.includes('LMA\nDE CHILE\nGRAN RESERVA\nCABERNET SAUVIGN\n2024'));
  assert.equal(result.conflictSupplement,result.partialFront+'\n2023');assert.equal(result.unrelatedSupplement,result.partialFront);

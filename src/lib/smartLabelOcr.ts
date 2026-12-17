@@ -1,5 +1,5 @@
 import { readLabel, type OcrLanguage } from "./labelOcr";
-import { labelQuality, labelIsAdequate, supplementLabelEvidence, type LabelSide } from "./labelQuality";
+import { labelQuality, labelIsAdequate, reconcileLabelEvidence, type LabelSide } from "./labelQuality";
 
 type NativeOcr = { getPlatform?:()=>string; isPluginAvailable?:(name:string)=>boolean;
   nativePromise?:(plugin:string,method:string,options:Record<string,unknown>)=>Promise<unknown>;
@@ -64,7 +64,7 @@ export function readSmartLabel(primary:string,retry:string,onProgress:(message:s
      const enhanced=await nativePass(retry);
      const previous=nativeText;
      if(labelQuality(enhanced,side)>labelQuality(nativeText,side))nativeText=enhanced;
-     nativeText=supplementLabelEvidence(nativeText,nativeText===enhanced?previous:enhanced,side);
+     nativeText=reconcileLabelEvidence(nativeText,nativeText===enhanced?previous:enhanced,side);
      if(labelIsAdequate(nativeText,side)){
       report.nativeStatus="ok";return finish(nativeText,"ML Kit");
      }
@@ -84,7 +84,7 @@ export function readSmartLabel(primary:string,retry:string,onProgress:(message:s
    check();
    const useNative=!!nativeText&&labelQuality(nativeText,side)>=labelQuality(webText,side);
    const best=useNative?nativeText:webText;
-   const combined=supplementLabelEvidence(best,useNative?webText:nativeText,side);
+   const combined=reconcileLabelEvidence(best,useNative?webText:nativeText,side);
    return finish(combined,combined!==best?"ML Kit + Tesseract":useNative?"ML Kit":"Tesseract");
   }catch(error){
    check();

@@ -58,3 +58,12 @@ export function supplementLabelEvidence(preferred:string, alternate:string, side
  }
  return result;
 }
+
+/** Compare both directions. A longer OCR pass can score higher even when it
+ * misses the brand; recover its missing evidence into the intact identity
+ * instead of preferring the anonymous result solely by field count. */
+export function reconcileLabelEvidence(preferred:string,alternate:string,side:LabelSide="front"):string {
+ const forward=supplementLabelEvidence(preferred,alternate,side);
+ const reverse=supplementLabelEvidence(alternate,preferred,side);
+ return reverse!==alternate&&labelQuality(reverse,side)>labelQuality(forward,side)?reverse:forward;
+}
