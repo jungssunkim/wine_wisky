@@ -32,6 +32,10 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
   const additions = pending?.bottles.filter(b => !existingIds.has(b.id)).length ?? 0;
   const duplicates = (pending?.bottles.length ?? 0) - additions;
   const tooMany = mode === "merge" && bottles.length + additions > MAX_BACKUP_BOTTLES;
+  // Count every preserved image, including rear/original photos, in the import preview.
+  const pendingPhotos = pending?.bottles.reduce((count, bottle) => count + Number(!!bottle.bottleImageUrl) + Number(!!bottle.originalBottleImageUrl), 0) ?? 0;
+  const pendingStatuses = pending?.bottles.reduce((counts, bottle) => { counts[bottle.status] = (counts[bottle.status] ?? 0) + 1; return counts; }, {} as Record<string, number>) ?? {};
+  const statusLabel = (status: Bottle["status"]) => status === "owned" ? "보유" : status === "finished" ? "완병" : status === "wishlist" ? "위시리스트" : status;
   async function chooseFile(file?: File) {
     if (!file || importInFlight.current || restoreInFlight.current || exportInFlight.current) return;
     importInFlight.current = true;
@@ -86,8 +90,9 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
       {pending && <div className="backup-preview">
         <h3>복원 미리보기</h3>
         <p className="backup-filename">{pending.filename}</p>
-        <p>파일 속 {pending.bottles.length}병 · 사진 {pending.bottles.filter(b => b.bottleImageUrl).length}장</p>
-        <ul>{pending.bottles.slice(0, 5).map(b => <li key={b.id}>{b.name} <span>{b.status === "finished" ? "완병" : "보유"}</span></li>)}</ul>
+        <p>파일 속 {pending.bottles.length}병 · 사진 {pendingPhotos}장 (대표·원본 포함)</p>
+        <p>상태별 {Object.entries(pendingStatuses).map(([status, count]) => `${statusLabel(status as Bottle["status"])} ${count}병`).join(" · ")}</p>
+        <ul>{pending.bottles.slice(0, 5).map(b => <li key={b.id}>{b.name} <span>{statusLabel(b.status)}</span></li>)}</ul>
         {pending.bottles.length > 5 && <p>외 {pending.bottles.length - 5}병</p>}
         <fieldset className="restore-options"><legend>복원 방법</legend>
           <label><input type="radio" name="restore-mode" value="merge" checked={mode === "merge"} disabled={blocked} onChange={() => { setMode("merge"); setConfirmed(false); }} /><span>현재 술장에 추가</span></label>
