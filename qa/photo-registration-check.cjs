@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
    const page=await browser.newPage({viewport:{width:412,height:844}});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
    // Native Android detection happens during React render; inject before navigation.
-   await page.addInitScript(() => { window.Capacitor={getPlatform:()=> 'android',registerPlugin:()=>({getPhoto:async()=>{throw Error('Camera unavailable')}})}; });
+   await page.addInitScript(() => { window.Capacitor={getPlatform:()=> 'android',isPluginAvailable:(name)=>name==='Camera',registerPlugin:()=>({getPhoto:async()=>{throw Error('Camera unavailable')}})}; });
    await page.goto('http://127.0.0.1:5173');
    await page.getByRole('button',{name:'술 추가',exact:true}).click();
    await page.getByRole('button',{name:'사진으로 술 찾기 · 영문 라벨',exact:true}).click();
@@ -119,7 +119,7 @@ const assert = require('node:assert/strict');
   {
    const page=await browser.newPage({viewport:{width:412,height:844}});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.addInitScript(()=>{window.Capacitor={getPlatform:()=> 'android',registerPlugin:()=>({getPhoto:async()=>{throw Error('Plugin not implemented')}})};});
+   await page.addInitScript(()=>{window.Capacitor={getPlatform:()=> 'android',isPluginAvailable:(name)=>name==='Camera',registerPlugin:()=>({getPhoto:async()=>{throw Error('Plugin not implemented')}})};});
    await page.goto('http://127.0.0.1:5173');
    await page.getByRole('button',{name:'술 추가',exact:true}).click();
    await page.getByRole('button',{name:'내 술 직접 등록 · 사진 첨부',exact:true}).click();
@@ -291,7 +291,7 @@ const assert = require('node:assert/strict');
   // Rear-label native failures must recover through rear (not front) system picker.
   {
    const page=await browser.newPage({viewport:{width:412,height:844}});
-   await page.addInitScript(()=>{window.Capacitor={getPlatform:()=> 'android',registerPlugin:()=>({getPhoto:async()=>{throw Error('Camera unavailable')}})};});
+   await page.addInitScript(()=>{window.Capacitor={getPlatform:()=> 'android',isPluginAvailable:(name)=>name==='Camera',registerPlugin:()=>({getPhoto:async()=>{throw Error('Camera unavailable')}})};});
    await page.goto('http://127.0.0.1:5173');
    await page.getByRole('button',{name:'술 추가',exact:true}).click();
    await page.getByRole('button',{name:'사진으로 술 찾기 · 영문 라벨',exact:true}).click();
