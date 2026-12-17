@@ -116,8 +116,13 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     const images = candidates.filter(file => file.type.startsWith("image/") || file.type === "application/octet-stream" || (!file.type && (!file.name || /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name))));
     if (!images.length) return;
     event.preventDefault();
+    if (images.length === 2 && side === "front") {
+      // Match the gallery/drop behavior: validate both before changing either.
+      void selectPhotoPair(images[0], images[1]);
+      return;
+    }
     if (images.length !== 1) {
-      setError("사진은 한 번에 한 장씩 붙여넣어 주세요.");
+      setError("앞면 한 장 또는 앞면·뒷면 두 장을 붙여넣어 주세요.");
       return;
     }
     void selectPhoto(images[0], side);
