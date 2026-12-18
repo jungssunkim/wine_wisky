@@ -197,6 +197,28 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       setMessage(side === "back" ? (source === "CAMERA" ? "뒷면 촬영을 열지 못했어요. 뒷면 라벨 촬영 버튼으로 계속할 수 있어요." : "뒷면 앨범을 열지 못했어요. 뒷면 사진 선택 버튼으로 계속할 수 있어요.") : (source === "CAMERA" ? "네이티브 촬영을 열지 못했어요. 위 라벨 촬영 또는 사진 선택 버튼으로 계속할 수 있어요." : "네이티브 앨범을 열지 못했어요. 위 라벨 사진 선택 버튼으로 계속할 수 있어요."));
     } finally { if (!handedOff && token === generation.current) setBusy(false); }
   }
+  function swapLabelSides() {
+    // A two-photo gallery selection may arrive in reverse order. Keep each
+    // photo paired with its OCR source and recognized text when swapping.
+    if (busy || !photo || !backPhoto) return;
+    const frontPhoto = photo;
+    const frontOcr = ocrSource.current;
+    const frontText = text;
+    setPhoto(backPhoto);
+    ocrSource.current = backOcrSource.current;
+    setText(backText);
+    setBackPhoto(frontPhoto);
+    backOcrSource.current = frontOcr;
+    setBackText(frontText);
+    setQuery("");
+    setSearched(false);
+    setCrop({...fullLabelCrop});
+    setRetryCandidate(undefined);
+    setRemovedFront(undefined);
+    setRemovedBack(undefined);
+    setError("");
+    setMessage("앞면과 뒷면을 바꿨어요. 라벨을 확인한 뒤 등록해 주세요.");
+  }
   async function selectPhotoPair(front: File, rear: File) {
     const token = ++generation.current;
     task.current?.cancel();
@@ -399,6 +421,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       {hasInstalledNativeCamera() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS")}>안드로이드 앨범으로 다시 시도</button></>}
     </div>
     {isNativeAndroid() && !hasInstalledNativeCamera() && <p className="backup-help" role="status">이 APK에서 네이티브 카메라를 확인할 수 없어 기본 촬영·사진 선택기를 사용합니다. 위 버튼으로 사진을 등록할 수 있어요.</p>}
+    {photo && backPhoto && <button type="button" className="secondary-button" disabled={busy} onClick={swapLabelSides}>앞면·뒷면 사진 바꾸기</button>}
     {photo && <><button type="button" className="scan-photo-replace" aria-label="앞면 라벨 사진 교체" disabled={busy} onClick={() => openFilePicker(album.current)}><img className="scan-photo" src={photo} alt="선택한 술 라벨" /></button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("counterclockwise")}>사진 왼쪽 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => void rotatePhoto("clockwise")}>사진 90도 회전</button><button className="secondary-button" disabled={busy} onClick={() => { setRemovedFront({photo,ocr:ocrSource.current,text,query,backPhoto,backOcr:backOcrSource.current,backText,backOpen,crop:{...crop},searched}); setPhoto(undefined); ocrSource.current = undefined; setCrop({...fullLabelCrop}); setText(""); setQuery(""); setBackPhoto(undefined); setRemovedBack(undefined); backOcrSource.current = undefined; setBackText(""); setBackOpen(false); setSearched(false); setError(""); setMessage("사진을 제거했어요. 필요하면 바로 되돌릴 수 있어요."); }}>선택한 사진 제거</button></>}
     {!photo && removedFront && <button type="button" className="secondary-button" disabled={busy} onClick={() => { setPhoto(removedFront.photo); ocrSource.current=removedFront.ocr; setText(removedFront.text); setQuery(removedFront.query); setBackPhoto(removedFront.backPhoto); backOcrSource.current=removedFront.backOcr; setBackText(removedFront.backText); setBackOpen(removedFront.backOpen); setCrop(removedFront.crop); setSearched(removedFront.searched); setRemovedFront(undefined); setMessage("앞면·뒷면 라벨과 인식 내용을 복원했어요."); }}>사진 제거 취소 · 라벨 정보 복원</button>}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
