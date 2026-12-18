@@ -9,6 +9,10 @@ assert.match(rearInput[0], /files\.length === 1\) void selectPhoto\(files\[0\], 
 assert.match(rearInput[0], /files\.length > 2\) setError/, "reject ambiguous selections above two");
 assert.match(source, /Promise\.all\(\[prepareLabelPhoto\(front\), prepareLabelPhoto\(rear\)\]\)/, "both images must be validated before either changes");
 assert.match(source, /if \(files\.length === 2\) \{[\s\S]*?selectPhotoPair\(files\[0\], files\[1\]\)/, "two dropped photos on either target must register as a pair");
+const dropHandler = source.slice(source.indexOf("function dropLabelPhoto("), source.indexOf("function allowLabelDrop("));
+assert.match(dropHandler, /files\.length !== event\.dataTransfer\.files\.length/, "mixed file drops must not silently discard non-image attachments");
+assert.match(dropHandler, /사진 이외의 파일이 포함되어 있어요/, "mixed drops must explain how to retry");
+assert.ok(dropHandler.indexOf("files.length !== event.dataTransfer.files.length") < dropHandler.indexOf("selectPhotoPair(files[0], files[1])"), "mixed-drop rejection must precede registration");
 assert.match(source, /if \(images\.length === 2\) \{[\s\S]*?selectPhotoPair\(images\[0\], images\[1\]\)/, "two pasted photos on either target must register as a pair");
 assert.doesNotMatch(source, /(?:files|images)\.length === 2 && side === "front"/, "rear drop and paste must not reject a valid photo pair");
 assert.equal((source.match(/function swapLabelSides\(\)/g) || []).length, 1, "only one swap handler may exist (TypeScript TS2393 regression)");
