@@ -391,8 +391,8 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   return <main className="page scan-page">
     <header className="topbar"><div><span className="eyebrow">READ THE LABEL</span><h1>사진으로 술 찾기</h1></div><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={handleBack}><ChevronLeft /></button></header>
     <p className="intro-copy">다국어 라벨 읽기 · 사진은 기기 안에서 처리합니다. Android 내장 인식은 오프라인으로 사용할 수 있고, 보조 인식 엔진은 최초 다운로드에 인터넷이 필요해요.</p>
-    <input hidden ref={camera} type="file" aria-label="라벨 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
-    <input hidden ref={album} type="file" aria-label="라벨 사진 파일" accept="image/*" multiple onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; if (files.length === 2) void selectPhotoPair(files[0], files[1]); else if (files.length === 1) void selectPhoto(files[0]); else if (files.length > 2) setError("앞면·뒷면 사진은 최대 두 장까지 선택해 주세요."); }} />
+    <input hidden ref={camera} type="file" aria-label="라벨 촬영 파일" accept="image/*,.heic,.heif" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+    <input hidden ref={album} type="file" aria-label="라벨 사진 파일" accept="image/*,.heic,.heif" multiple onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; if (files.length === 2) void selectPhotoPair(files[0], files[1]); else if (files.length === 1) void selectPhoto(files[0]); else if (files.length > 2) setError("앞면·뒷면 사진은 최대 두 장까지 선택해 주세요."); }} />
     <div className="photo-actions" onDragOver={allowLabelDrop} onDrop={event => dropLabelPhoto(event, "front")} onPaste={event => pasteLabelPhoto(event, "front")} tabIndex={0} role="group" aria-label="앞면 사진 붙여넣기 또는 파일 놓기">
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
@@ -446,8 +446,8 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     <details className="scan-back-label" open={backOpen} onToggle={e => setBackOpen(e.currentTarget.open)}>
       <summary>뒷면 라벨 추가 · 도수와 용량 보완</summary>
       <p className="backup-help">앞면 사진은 술장에 그대로 저장됩니다. 같은 병의 뒷면만 추가해 주세요. 앞·뒷면에 서로 다른 수치가 있으면 직접 확인하도록 비워 둡니다.</p>
-      <input hidden ref={backCamera} type="file" aria-label="뒷면 라벨 촬영 파일" accept="image/*" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0], "back"); e.target.value = ""; }} />
-      <input hidden ref={backAlbum} type="file" aria-label="뒷면 라벨 사진 파일" accept="image/*" multiple onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; if (files.length === 2) void selectPhotoPair(files[0], files[1]); else if (files.length === 1) void selectPhoto(files[0], "back"); else if (files.length > 2) setError("앞면·뒷면 사진은 최대 두 장까지 선택해 주세요."); }} />
+      <input hidden ref={backCamera} type="file" aria-label="뒷면 라벨 촬영 파일" accept="image/*,.heic,.heif" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0], "back"); e.target.value = ""; }} />
+      <input hidden ref={backAlbum} type="file" aria-label="뒷면 라벨 사진 파일" accept="image/*,.heic,.heif" multiple onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; if (files.length === 2) void selectPhotoPair(files[0], files[1]); else if (files.length === 1) void selectPhoto(files[0], "back"); else if (files.length > 2) setError("앞면·뒷면 사진은 최대 두 장까지 선택해 주세요."); }} />
       <div className="photo-actions" onDragOver={allowLabelDrop} onDrop={event => dropLabelPhoto(event, "back")} onPaste={event => pasteLabelPhoto(event, "back")} tabIndex={0} aria-label="뒷면 사진 파일 놓기 또는 이미지 붙여넣기">
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backCamera.current)}>뒷면 라벨 촬영</button>
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backAlbum.current)}>뒷면 사진 선택</button>
