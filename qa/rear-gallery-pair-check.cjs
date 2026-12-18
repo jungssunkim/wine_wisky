@@ -23,4 +23,10 @@ for (const ref of ["camera", "album", "backCamera", "backAlbum"]) {
   assert.ok(input, ref + " photo input must exist");
   assert.match(input[0], /accept="image\/\*,\.heic,\.heif"/, ref + " must offer HEIC and HEIF images to Android document providers");
 }
+// Android file chooser cancellation must preserve both photos and OCR drafts.
+assert.match(source, /function onPickerCancel\(\)/, "picker cancellation handler exists");
+const cancelHandler = source.slice(source.indexOf("function onPickerCancel()"), source.indexOf("function openFilePicker("));
+assert.match(cancelHandler, /setMessage\("사진 선택을 취소했어요/, "cancellation reports a friendly status");
+assert.doesNotMatch(cancelHandler, /setPhoto\(|setBackPhoto\(|setText\(|setBackText\(|ocrSource\.current\s*=|backOcrSource\.current\s*=/, "cancellation must preserve both labels and OCR drafts");
+assert.equal((source.match(/onCancel=\{onPickerCancel\}/g) || []).length, 4, "all front and rear camera/gallery inputs handle cancellation");
 console.log("Rear gallery, drop and paste pair registration regression checks passed");
