@@ -41,4 +41,9 @@ assert.match(source, /\[camera\.current, album\.current, backCamera\.current, ba
 assert.match(source, /input\.addEventListener\("cancel", onCancel\)/, "native cancel event is registered");
 assert.match(source, /input\.removeEventListener\("cancel", onCancel\)/, "native cancel listener is cleaned up");
 assert.doesNotMatch(source, /onCancel=\{onPickerCancel\}/, "unsupported React input onCancel prop must not break TypeScript build");
+const pasteHandler = source.slice(source.indexOf("function pasteLabelPhoto("), source.indexOf("function pickPhoto("));
+assert.match(pasteHandler, /primaryAttachments\.length > candidates\.length/, "mixed clipboard attachments must be rejected");
+assert.match(pasteHandler, /사진 이외의 첨부파일이 포함되어 있어요/, "mixed clipboard rejection must explain retry");
+assert.ok(pasteHandler.indexOf("primaryAttachments.length > candidates.length") < pasteHandler.indexOf("selectPhotoPair(images[0], images[1])"), "clipboard validation must run before either photo is registered");
+assert.match(pasteHandler, /primaryImages\.length \? primaryImages : itemFiles\.filter\(isImageCandidate\)/, "provider placeholder fallback must remain available");
 console.log("Rear gallery, drop and paste pair registration regression checks passed");
