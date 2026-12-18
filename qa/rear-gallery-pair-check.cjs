@@ -11,10 +11,11 @@ assert.match(source, /Promise\.all\(\[prepareLabelPhoto\(front\), prepareLabelPh
 assert.match(source, /if \(files\.length === 2\) \{[\s\S]*?selectPhotoPair\(files\[0\], files\[1\]\)/, "two dropped photos on either target must register as a pair");
 assert.match(source, /if \(images\.length === 2\) \{[\s\S]*?selectPhotoPair\(images\[0\], images\[1\]\)/, "two pasted photos on either target must register as a pair");
 assert.doesNotMatch(source, /(?:files|images)\.length === 2 && side === "front"/, "rear drop and paste must not reject a valid photo pair");
-assert.match(source, /function swapLabelSides\(\) \{[\s\S]*?if \(busy \|\| !photo \|\| !backPhoto\) return;/, "swap must require two photos and no pending operation");
-assert.match(source, /setPhoto\(backPhoto\);[\s\S]*?setBackPhoto\(frontPhoto\)/, "swap must exchange both photos");
-assert.match(source, /ocrSource\.current = backOcrSource\.current;[\s\S]*?backOcrSource\.current = frontOcr;/, "swap must preserve each photo's OCR source");
-assert.match(source, /setText\(backText\);[\s\S]*?setBackText\(frontText\)/, "swap must preserve each photo's recognized text");
+assert.equal((source.match(/function swapLabelSides\\(\\)/g) || []).length, 1, "only one swap handler may exist (TypeScript TS2393 regression)");
+assert.match(source, /function swapLabelSides\\(\\) \\{[\\s\\S]*?if \\(!photo \\|\\| !backPhoto \\|\\| busy\\) return;/, "swap must require two photos and no pending operation");
+assert.match(source, /setPhoto\(backPhoto\);[\s\S]*?setBackPhoto\(previousFront\)/, "swap must exchange both photos");
+assert.match(source, /ocrSource\.current = backOcrSource\.current;[\s\S]*?backOcrSource\.current = previousFrontOcr;/, "swap must preserve each photo's OCR source");
+assert.match(source, /setText\(backText\);[\s\S]*?setBackText\(previousText\)/, "swap must preserve each photo's recognized text");
 assert.match(source, /onClick=\{swapLabelSides\}>앞면·뒷면 사진 바꾸기<\/button>/, "swap must be accessible in the scan UI");
 assert.match(source, /setQuery\(" "\)|setQuery\(""\)/, "swap must invalidate stale product search");
 console.log("Rear gallery, drop and paste pair registration regression checks passed");
