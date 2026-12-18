@@ -24,9 +24,15 @@ assert.match(source, /onPaste=\{event => pasteLabelPhoto\(event, "back"\)\}/, "r
 assert.match(source, /onPaste=\{event => pasteLabelPhoto\(event, "back"\)\} tabIndex=\{0\}/, "rear label paste target must be keyboard focusable");
 console.log("scan clipboard image registration checks passed");
 
-// Android WebView can supply a non-image placeholder in files and the actual
-// image in items; neither source may mask the other.
-assert.match(source, /new Set\(\[\.\.\.files, \.\.\.itemFiles\]\)/, "clipboard files and items must be combined and deduplicated");
+// Android WebView may expose a non-image placeholder in files and the actual
+// image in items. Prefer validated file candidates, then fall back to items.
+assert.match(handler, /const primaryImages = files\.filter\(isImageCandidate\)/, "clipboard must filter unusable FileList placeholders");
+assert.match(handler, /primaryImages\.length \? primaryImages : itemFiles\.filter\(isImageCandidate\)/, "clipboard must recover item images without duplicating file images");
+const eligible = f => f.type.startsWith("image/") || (["application/octet-stream", ""].includes(f.type) && (!f.name || /\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name)));
+const choose = (files, items) => { const first=files.filter(eligible); return first.length ? first : items.filter(eligible); };
+assert.deepEqual(choose([{type:"application/pdf",name:"placeholder.pdf"}],[{type:"image/jpeg",name:"label.jpg"}]).map(f=>f.name),["label.jpg"]);
+assert.deepEqual(choose([{type:"image/png",name:"label.png"}],[{type:"image/png",name:"label.png"}]).map(f=>f.name),["label.png"]);
+assert.deepEqual(choose([],[{type:"application/octet-stream",name:"photo.heic"}]).map(f=>f.name),["photo.heic"]);
 
 // Generic binary MIME from Android providers must reach byte-signature validation.
 assert.match(handler, /file\.type === "application\/octet-stream"/, "generic Android clipboard photos must be considered");
