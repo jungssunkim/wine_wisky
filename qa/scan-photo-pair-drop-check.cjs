@@ -38,8 +38,13 @@ assert.ok(drop.includes('setError("사진 파일을 찾지 못했어요'), "inva
 assert.match(drop, /if \(files\.length === 2\)/, "two-photo drop must work on either label target");
 assert.match(drop, /selectPhotoPair\(files\[0\], files\[1\]\)/, "drop order should determine front/rear");
 assert.match(drop, /files\.length !== 1/, "other counts should remain rejected");
-assert.match(pair, /Promise\.all\(\[prepareLabelPhoto\(front\), prepareLabelPhoto\(rear\)\]\)/, "both photos must validate before either is stored");
-const validate = pair.indexOf("await Promise.all(");
+// Validate high-resolution images sequentially to limit peak memory.
+const firstValidation = pair.indexOf("const first = await prepareLabelPhoto(front);");
+const firstGuard = pair.indexOf("if (token !== generation.current) return;", firstValidation);
+const secondValidation = pair.indexOf("const second = await prepareLabelPhoto(rear);");
+const secondGuard = pair.indexOf("if (token !== generation.current) return;", secondValidation);
+assert.ok(firstValidation >= 0 && firstGuard > firstValidation && secondValidation > firstGuard && secondGuard > secondValidation, "sequential validation must check cancellation between decodes and before committing either image");
+const validate = secondGuard;
 for (const setter of ["setPhoto(first.photo)", "setBackPhoto(second.photo)", "setText(\"\")", "setBackText(\"\")"]) {
   assert.ok(pair.indexOf(setter) > validate, setter + " must happen after both validations");
 }
