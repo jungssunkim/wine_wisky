@@ -8,6 +8,11 @@ assert.match(rearInput[0], /files\.length === 2\) void selectPhotoPair\(files\[0
 assert.match(rearInput[0], /files\.length === 1\) void selectPhoto\(files\[0\], "back"\)/, "one selected image must still replace only the rear photo");
 assert.match(rearInput[0], /files\.length > 2\) setError/, "reject ambiguous selections above two");
 assert.match(source, /Promise\.all\(\[prepareLabelPhoto\(front\), prepareLabelPhoto\(rear\)\]\)/, "both images must be validated before either changes");
+const pairHandler = source.slice(source.indexOf("async function selectPhotoPair("), source.indexOf("async function selectPhoto("));
+assert.match(pairHandler, /setNativeFallback\(undefined\)/, "a new pair selection must dismiss stale native retry controls");
+assert.ok(pairHandler.indexOf("setNativeFallback(undefined)") < pairHandler.indexOf("Promise.all([prepareLabelPhoto(front), prepareLabelPhoto(rear)])"), "native fallback must clear before pair decoding");
+assert.ok(pairHandler.indexOf("Promise.all([prepareLabelPhoto(front), prepareLabelPhoto(rear)])") < pairHandler.indexOf("setPhoto(first.photo)"), "failed second image must preserve previously selected photos");
+
 assert.match(source, /if \(files\.length === 2\) \{[\s\S]*?selectPhotoPair\(files\[0\], files\[1\]\)/, "two dropped photos on either target must register as a pair");
 const dropHandler = source.slice(source.indexOf("function dropLabelPhoto("), source.indexOf("function allowLabelDrop("));
 assert.match(dropHandler, /files\.length !== event\.dataTransfer\.files\.length/, "mixed file drops must not silently discard non-image attachments");
