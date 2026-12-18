@@ -152,6 +152,15 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       (!file.type && (!file.name || /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name)));
     const primaryImages = files.filter(isImageCandidate);
     const candidates = primaryImages.length ? primaryImages : itemFiles.filter(isImageCandidate);
+    // A clipboard can contain both a photo and a PDF or other attachment.
+    // Never silently register only the photo: require an unambiguous selection.
+    // When FileList contains only provider placeholders, inspect items instead.
+    const primaryAttachments = files.length && primaryImages.length ? files : itemFiles;
+    if (primaryAttachments.length > candidates.length) {
+      event.preventDefault();
+      setError("사진 이외의 첨부파일이 포함되어 있어요. 사진만 다시 복사해 주세요.");
+      return;
+    }
     // Treat MIME/extension as hints only; prepareLabelPhoto validates bytes.
     // Some Android clipboard providers omit both filename and MIME. Pass those
     // anonymous files through byte-signature validation rather than losing photos.
