@@ -12,8 +12,8 @@ assert.match(source, /const first = await prepareLabelPhoto\\(front\\);[\\s\\S]*
 assert.match(source, /const first = await prepareLabelPhoto\\(front\\);\\s*if \\(token !== generation\\.current\\) return;\\s*const second = await prepareLabelPhoto\\(rear\\);/, "cancellation between front and rear decode must stop stale work");
 const pairHandler = source.slice(source.indexOf("async function selectPhotoPair("), source.indexOf("async function selectPhoto("));
 assert.match(pairHandler, /setNativeFallback\(undefined\)/, "a new pair selection must dismiss stale native retry controls");
-assert.ok(pairHandler.indexOf("setNativeFallback(undefined)") < pairHandler.indexOf("Promise.all([prepareLabelPhoto(front), prepareLabelPhoto(rear)])"), "native fallback must clear before pair decoding");
-assert.ok(pairHandler.indexOf("Promise.all([prepareLabelPhoto(front), prepareLabelPhoto(rear)])") < pairHandler.indexOf("setPhoto(first.photo)"), "failed second image must preserve previously selected photos");
+assert.ok(pairHandler.indexOf("setNativeFallback(undefined)") < pairHandler.indexOf("const first = await prepareLabelPhoto(front);"), "native fallback must clear before pair decoding");
+assert.ok(pairHandler.indexOf("const second = await prepareLabelPhoto(rear);") < pairHandler.indexOf("setPhoto(first.photo)"), "failed second image must preserve previously selected photos");
 
 assert.match(source, /if \(files\.length === 2\) \{[\s\S]*?selectPhotoPair\(files\[0\], files\[1\]\)/, "two dropped photos on either target must register as a pair");
 const dropHandler = source.slice(source.indexOf("function dropLabelPhoto("), source.indexOf("function allowLabelDrop("));
