@@ -128,8 +128,8 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     // exposing the real photo only in items. Prefer usable FileList photos,
     // then fall back to item images without duplicating a single attachment.
     const isImageCandidate = (file: File) => file.type.startsWith("image/") ||
-      (file.type === "application/octet-stream" && (!file.name || /\\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name))) ||
-      (!file.type && (!file.name || /\\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name)));
+      (file.type === "application/octet-stream" && (!file.name || /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name))) ||
+      (!file.type && (!file.name || /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name)));
     const primaryImages = files.filter(isImageCandidate);
     const candidates = primaryImages.length ? primaryImages : itemFiles.filter(isImageCandidate);
     // Treat MIME/extension as hints only; prepareLabelPhoto validates bytes.
