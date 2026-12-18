@@ -197,28 +197,6 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       setMessage(side === "back" ? (source === "CAMERA" ? "뒷면 촬영을 열지 못했어요. 뒷면 라벨 촬영 버튼으로 계속할 수 있어요." : "뒷면 앨범을 열지 못했어요. 뒷면 사진 선택 버튼으로 계속할 수 있어요.") : (source === "CAMERA" ? "네이티브 촬영을 열지 못했어요. 위 라벨 촬영 또는 사진 선택 버튼으로 계속할 수 있어요." : "네이티브 앨범을 열지 못했어요. 위 라벨 사진 선택 버튼으로 계속할 수 있어요."));
     } finally { if (!handedOff && token === generation.current) setBusy(false); }
   }
-  function swapLabelSides() {
-    // A two-photo gallery selection may arrive in reverse order. Keep each
-    // photo paired with its OCR source and recognized text when swapping.
-    if (busy || !photo || !backPhoto) return;
-    const frontPhoto = photo;
-    const frontOcr = ocrSource.current;
-    const frontText = text;
-    setPhoto(backPhoto);
-    ocrSource.current = backOcrSource.current;
-    setText(backText);
-    setBackPhoto(frontPhoto);
-    backOcrSource.current = frontOcr;
-    setBackText(frontText);
-    setQuery("");
-    setSearched(false);
-    setCrop({...fullLabelCrop});
-    setRetryCandidate(undefined);
-    setRemovedFront(undefined);
-    setRemovedBack(undefined);
-    setError("");
-    setMessage("앞면과 뒷면을 바꿨어요. 라벨을 확인한 뒤 등록해 주세요.");
-  }
   async function selectPhotoPair(front: File, rear: File) {
     const token = ++generation.current;
     task.current?.cancel();
