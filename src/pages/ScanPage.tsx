@@ -89,8 +89,8 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       setError("사진 파일을 찾지 못했어요. JPG, PNG 또는 HEIC 사진을 놓아 주세요.");
       return;
     }
-    if (files.length === 2 && side === "front") {
-      // A two-photo drop is an explicit front/back pair. Prepare both before
+    if (files.length === 2) {
+      // A two-photo drop on either target is an explicit front/back pair. Prepare both before
       // changing either label, so a bad second image never loses the first.
       void selectPhotoPair(files[0], files[1]);
       return;
@@ -140,8 +140,8 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     const images = candidates.filter(file => file.type.startsWith("image/") || file.type === "application/octet-stream" || (!file.type && (!file.name || /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name))));
     if (!images.length) return;
     event.preventDefault();
-    if (images.length === 2 && side === "front") {
-      // Match the gallery/drop behavior: validate both before changing either.
+    if (images.length === 2) {
+      // Match both gallery pickers: a pair pasted on either target replaces both labels atomically.
       void selectPhotoPair(images[0], images[1]);
       return;
     }
