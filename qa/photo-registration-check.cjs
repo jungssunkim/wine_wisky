@@ -25,7 +25,9 @@ const assert = require('node:assert/strict');
    const chooser=await chooserPromise;
    assert.equal(await chooser.element().getAttribute('aria-label'),input);
    if(button==='라벨 촬영') {
-    assert.equal(await chooser.element().getAttribute('accept'),'image/*','Capacitor capture requires the image/* wildcard');
+    const accepted=(await chooser.element().getAttribute('accept')||'').split(',').map(value=>value.trim());
+    assert(accepted.includes('image/*'),'Capacitor capture requires the image/* wildcard');
+    assert(accepted.includes('.heic') && accepted.includes('.heif'),'Android picker must retain HEIC/HEIF extensions');
     assert.equal(await chooser.element().getAttribute('capture'),'environment');
    }
    await chooser.setFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('not an image')});
