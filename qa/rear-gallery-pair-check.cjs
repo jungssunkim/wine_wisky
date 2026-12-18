@@ -8,4 +8,7 @@ assert.match(rearInput[0], /files\.length === 2\) void selectPhotoPair\(files\[0
 assert.match(rearInput[0], /files\.length === 1\) void selectPhoto\(files\[0\], "back"\)/, "one selected image must still replace only the rear photo");
 assert.match(rearInput[0], /files\.length > 2\) setError/, "reject ambiguous selections above two");
 assert.match(source, /Promise\.all\(\[prepareLabelPhoto\(front\), prepareLabelPhoto\(rear\)\]\)/, "both images must be validated before either changes");
-console.log("Rear gallery one/two-photo registration regression checks passed");
+assert.match(source, /if \(files\.length === 2\) \{[\s\S]*?selectPhotoPair\(files\[0\], files\[1\]\)/, "two dropped photos on either target must register as a pair");
+assert.match(source, /if \(images\.length === 2\) \{[\s\S]*?selectPhotoPair\(images\[0\], images\[1\]\)/, "two pasted photos on either target must register as a pair");
+assert.doesNotMatch(source, /(?:files|images)\.length === 2 && side === "front"/, "rear drop and paste must not reject a valid photo pair");
+console.log("Rear gallery, drop and paste pair registration regression checks passed");
