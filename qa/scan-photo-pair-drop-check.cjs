@@ -35,7 +35,7 @@ assert.deepEqual([
 
 assert.ok(drop.includes("if (!files.length)"), "text-only drops must show an actionable error");
 assert.ok(drop.includes('setError("사진 파일을 찾지 못했어요'), "invalid drop must not clear existing photos");
-assert.match(drop, /files\.length === 2 && side === "front"/, "two-photo drop should be available only for front target");
+assert.match(drop, /if \(files\.length === 2\)/, "two-photo drop must work on either label target");
 assert.match(drop, /selectPhotoPair\(files\[0\], files\[1\]\)/, "drop order should determine front/rear");
 assert.match(drop, /files\.length !== 1/, "other counts should remain rejected");
 assert.match(pair, /Promise\.all\(\[prepareLabelPhoto\(front\), prepareLabelPhoto\(rear\)\]\)/, "both photos must validate before either is stored");
@@ -78,13 +78,13 @@ assert.match(source, /onClick=\{\(\) => void tryNativePhoto\("PHOTOS"\)\}/, "exp
 console.log("Android system-first capture/gallery and optional native retry checks passed");
 
 // Clipboard paste supports the same atomic front/rear pair import as gallery
-// and drag/drop; rear-only paste stays single-photo to avoid ambiguity.
+// and drag/drop, including when the rear label target receives the pair.
 const paste = source.slice(source.indexOf("function pasteLabelPhoto("), source.indexOf("function pickPhoto("));
 // Android clipboard providers may omit either FileList or DataTransferItemList.
 assert.match(paste, /Array\.from\(event\.clipboardData\.files \?\? \[\]\)/, "files-only clipboard must not require items");
 assert.match(paste, /Array\.from\(event\.clipboardData\.items \?\? \[\]\)/, "items-only clipboard must not require files");
 assert.match(paste, /item\.getAsFile\(\)/, "items-only clipboard must recover the actual image");
-assert.match(paste, /images\.length === 2 && side === "front"/, "two-image paste must target front/rear");
+assert.match(paste, /if \(images\.length === 2\)/, "two-image paste must work on either label target");
 assert.match(paste, /selectPhotoPair\(images\[0\], images\[1\]\)/, "pasted pair must use atomic validation");
 assert.match(paste, /images\.length !== 1/, "invalid paste counts must be rejected");
 assert.match(paste, /selectPhoto\(images\[0\], side\)/, "single-image paste must remain available");
