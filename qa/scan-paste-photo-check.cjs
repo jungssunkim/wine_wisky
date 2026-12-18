@@ -37,3 +37,19 @@ assert.deepEqual(choose([],[{type:"application/octet-stream",name:"photo.heic"}]
 // Generic binary MIME from Android providers must reach byte-signature validation.
 assert.match(handler, /file\.type === "application\/octet-stream"/, "generic Android clipboard photos must be considered");
 assert.match(handler, /selectPhoto\(images\[0\], side\)/, "generic binary data must still use the validated photo pipeline");
+
+
+// Regression: a doubled backslash in the TS regex matches a backslash plus
+// any character, silently rejecting normal Android clipboard filenames.
+const clipboardHandler = source.slice(source.indexOf("function pasteLabelPhoto("), source.indexOf("function pickPhoto("));
+const literalDot = String.raw`/\.(?:jpe?g|png|webp|heic|heif)$/i`;
+const escapedBackslash = String.raw`/\\.(?:jpe?g|png|webp|heic|heif)$/i`;
+assert.equal(clipboardHandler.split(literalDot).length - 1, 2, "both generic and absent-MIME clipboard paths must match image extensions");
+assert.ok(!clipboardHandler.includes(escapedBackslash), "clipboard image extension must not match an escaped backslash");
+for (const name of ["photo.jpg", "photo.JPEG", "label.png", "bottle.webp", "image.heic", "image.heif"]) {
+  assert.ok(/\.(?:jpe?g|png|webp|heic|heif)$/i.test(name), name + " must be eligible");
+}
+for (const name of ["document.pdf", "notes.txt", "fake.jpg.exe"]) {
+  assert.ok(!/\.(?:jpe?g|png|webp|heic|heif)$/i.test(name), name + " must be rejected");
+}
+console.log("Android clipboard extension matcher regression passed");
