@@ -124,7 +124,14 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     // Android can wrap the same clipboard attachment in two distinct File objects.
     // Prefer files when available and use items only as a fallback: otherwise a
     // single copied label is mistaken for a front/back pair and registered twice.
-    const candidates = files.length ? files : itemFiles;
+    // Some Android providers put a non-image placeholder in files while
+    // exposing the real photo only in items. Prefer usable FileList photos,
+    // then fall back to item images without duplicating a single attachment.
+    const isImageCandidate = (file: File) => file.type.startsWith("image/") ||
+      (file.type === "application/octet-stream" && (!file.name || /\\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name))) ||
+      (!file.type && (!file.name || /\\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name)));
+    const primaryImages = files.filter(isImageCandidate);
+    const candidates = primaryImages.length ? primaryImages : itemFiles.filter(isImageCandidate);
     // Treat MIME/extension as hints only; prepareLabelPhoto validates bytes.
     // Some Android clipboard providers omit both filename and MIME. Pass those
     // anonymous files through byte-signature validation rather than losing photos.
