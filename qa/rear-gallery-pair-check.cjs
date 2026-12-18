@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const source = fs.readFileSync("src/pages/ScanPage.tsx", "utf8");
 const rearInput = source.match(/<input hidden ref=\{backAlbum\}[^\n]+/);
 assert.ok(rearInput, "rear gallery picker must exist");
-assert.match(rearInput[0], /accept="image\/\*" multiple/, "rear picker should allow a two-photo selection");
+assert.match(rearInput[0], /accept="image\/\*,\.heic,\.heif" multiple/, "rear picker should allow a two-photo selection");
 assert.match(rearInput[0], /files\.length === 2\) void selectPhotoPair\(files\[0\], files\[1\]\)/, "two selected images must be prepared atomically as a front/back pair");
 assert.match(rearInput[0], /files\.length === 1\) void selectPhoto\(files\[0\], "back"\)/, "one selected image must still replace only the rear photo");
 assert.match(rearInput[0], /files\.length > 2\) setError/, "reject ambiguous selections above two");
@@ -18,4 +18,9 @@ assert.match(source, /ocrSource\.current = backOcrSource\.current;[\s\S]*?backOc
 assert.match(source, /setText\(backText\);[\s\S]*?setBackText\(previousText\)/, "swap must preserve each photo's recognized text");
 assert.match(source, /onClick=\{swapLabelSides\}>앞면·뒷면 사진 바꾸기<\/button>/, "swap must be accessible in the scan UI");
 assert.match(source, /setQuery\(backText\.trim\(\)\)/, "swap must refresh query from the new front OCR text");
+for (const ref of ["camera", "album", "backCamera", "backAlbum"]) {
+  const input = source.match(new RegExp('<input hidden ref=\\{' + ref + '\\}[^\\n]+'));
+  assert.ok(input, ref + " photo input must exist");
+  assert.match(input[0], /accept="image\\/\\*,\\.heic,\\.heif"/, ref + " must offer HEIC and HEIF images to Android document providers");
+}
 console.log("Rear gallery, drop and paste pair registration regression checks passed");
