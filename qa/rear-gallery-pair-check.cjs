@@ -7,9 +7,9 @@ assert.match(rearInput[0], /accept="image\/\*,\.heic,\.heif" multiple/, "rear pi
 assert.match(rearInput[0], /files\.length === 2\) void selectPhotoPair\(files\[0\], files\[1\]\)/, "two selected images must be prepared atomically as a front/back pair");
 assert.match(rearInput[0], /files\.length === 1\) void selectPhoto\(files\[0\], "back"\)/, "one selected image must still replace only the rear photo");
 assert.match(rearInput[0], /files\.length > 2\) setError/, "reject ambiguous selections above two");
-assert.doesNotMatch(source, /Promise\\.all\\(\\[prepareLabelPhoto\\(front\\), prepareLabelPhoto\\(rear\\)\\]\\)/, "large photos must not decode concurrently");
-assert.match(source, /const first = await prepareLabelPhoto\\(front\\);[\\s\\S]*?const second = await prepareLabelPhoto\\(rear\\);/, "prepare photos sequentially to limit peak memory");
-assert.match(source, /const first = await prepareLabelPhoto\\(front\\);\\s*if \\(token !== generation\\.current\\) return;\\s*const second = await prepareLabelPhoto\\(rear\\);/, "cancellation between front and rear decode must stop stale work");
+assert.doesNotMatch(source, /Promise\.all\(\[prepareLabelPhoto\(front\), prepareLabelPhoto\(rear\)\]\)/, "large photos must not decode concurrently");
+assert.match(source, /const first = await prepareLabelPhoto\(front\);[\s\S]*?const second = await prepareLabelPhoto\(rear\);/, "prepare photos sequentially to limit peak memory");
+assert.match(source, /const first = await prepareLabelPhoto\(front\);\s*if \(token !== generation\.current\) return;\s*const second = await prepareLabelPhoto\(rear\);/, "cancellation between front and rear decode must stop stale work");
 const pairHandler = source.slice(source.indexOf("async function selectPhotoPair("), source.indexOf("async function selectPhoto("));
 assert.match(pairHandler, /setNativeFallback\(undefined\)/, "a new pair selection must dismiss stale native retry controls");
 assert.ok(pairHandler.indexOf("setNativeFallback(undefined)") < pairHandler.indexOf("const first = await prepareLabelPhoto(front);"), "native fallback must clear before pair decoding");
