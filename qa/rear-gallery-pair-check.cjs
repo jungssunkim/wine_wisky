@@ -1,0 +1,11 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const source = fs.readFileSync("src/pages/ScanPage.tsx", "utf8");
+const rearInput = source.match(/<input hidden ref=\{backAlbum\}[^\n]+/);
+assert.ok(rearInput, "rear gallery picker must exist");
+assert.match(rearInput[0], /accept="image\/\*" multiple/, "rear picker should allow a two-photo selection");
+assert.match(rearInput[0], /files\.length === 2\) void selectPhotoPair\(files\[0\], files\[1\]\)/, "two selected images must be prepared atomically as a front/back pair");
+assert.match(rearInput[0], /files\.length === 1\) void selectPhoto\(files\[0\], "back"\)/, "one selected image must still replace only the rear photo");
+assert.match(rearInput[0], /files\.length > 2\) setError/, "reject ambiguous selections above two");
+assert.match(source, /Promise\.all\(\[prepareLabelPhoto\(front\), prepareLabelPhoto\(rear\)\]\)/, "both images must be validated before either changes");
+console.log("Rear gallery one/two-photo registration regression checks passed");
