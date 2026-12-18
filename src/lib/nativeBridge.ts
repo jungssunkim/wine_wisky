@@ -165,5 +165,14 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
   // Metadata disagrees; the magic bytes determine the safe file extension.
  }
  return new File([blob],"bottle."+ (normalizedMime==="image/jpeg"?"jpg":normalizedMime.split("/")[1]),{type:normalizedMime});
- }catch(e){if(e instanceof Error&&/cancel|cancelled|canceled/i.test(e.message))return undefined;throw e;}
+ }catch(e){
+  // Android Camera reports a user-dismissed picker as a rejected promise.
+  // Treat only explicit cancellation codes/messages as cancellation; real
+  // plugin and permission errors must still reach the fallback UI.
+  const error=e as {code?:unknown;message?:unknown}|null;
+  const code=typeof error?.code==="string"?error.code:"";
+  const message=typeof error?.message==="string"?error.message:"";
+  if(/^(?:OS-PLUG-CANC|USER_CANCELLED|CANCELED|CANCELLED)$/i.test(code)||/cancelled|canceled|user cancel|취소했|취소됨|사용자 취소/i.test(message))return undefined;
+  throw e;
+ }
 }
