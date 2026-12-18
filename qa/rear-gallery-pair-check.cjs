@@ -28,5 +28,8 @@ assert.match(source, /function onPickerCancel\(\)/, "picker cancellation handler
 const cancelHandler = source.slice(source.indexOf("function onPickerCancel()"), source.indexOf("function openFilePicker("));
 assert.match(cancelHandler, /setMessage\("사진 선택을 취소했어요/, "cancellation reports a friendly status");
 assert.doesNotMatch(cancelHandler, /setPhoto\(|setBackPhoto\(|setText\(|setBackText\(|ocrSource\.current\s*=|backOcrSource\.current\s*=/, "cancellation must preserve both labels and OCR drafts");
-assert.equal((source.match(/onCancel=\{onPickerCancel\}/g) || []).length, 4, "all front and rear camera/gallery inputs handle cancellation");
+assert.match(source, /\[camera\.current, album\.current, backCamera\.current, backAlbum\.current\]/, "all four pickers must register cancel listeners");
+assert.match(source, /input\.addEventListener\("cancel", onCancel\)/, "native cancel event is registered");
+assert.match(source, /input\.removeEventListener\("cancel", onCancel\)/, "native cancel listener is cleaned up");
+assert.doesNotMatch(source, /onCancel=\{onPickerCancel\}/, "unsupported React input onCancel prop must not break TypeScript build");
 console.log("Rear gallery, drop and paste pair registration regression checks passed");
