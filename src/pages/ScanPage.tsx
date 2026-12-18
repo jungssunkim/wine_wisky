@@ -235,7 +235,10 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     setBusy(true); setError(""); setMessage("앞면과 뒷면 사진을 함께 확인하고 있어요…");
     try {
       // Validate both before committing either image; preserve existing labels on failure.
-      const [first, second] = await Promise.all([prepareLabelPhoto(front), prepareLabelPhoto(rear)]);
+      // Decode one label at a time to avoid two large camera images peaking in memory together.
+      const first = await prepareLabelPhoto(front);
+      if (token !== generation.current) return;
+      const second = await prepareLabelPhoto(rear);
       if (token !== generation.current) return;
       setRemovedFront(undefined); setRemovedBack(undefined);
       ocrSource.current = first.ocrSource; backOcrSource.current = second.ocrSource;
