@@ -103,6 +103,12 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       setError("사진 파일을 찾지 못했어요. JPG, PNG 또는 HEIC 사진을 놓아 주세요.");
       return;
     }
+    // Never silently discard a non-image attachment from a mixed drop: doing so
+    // can register the wrong pair when the user expected all files to be reviewed.
+    if (files.length !== event.dataTransfer.files.length) {
+      setError("사진 이외의 파일이 포함되어 있어요. 사진만 다시 놓아 주세요.");
+      return;
+    }
     if (files.length === 2) {
       // A two-photo drop on either target is an explicit front/back pair. Prepare both before
       // changing either label, so a bad second image never loses the first.
