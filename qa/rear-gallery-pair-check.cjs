@@ -21,6 +21,6 @@ assert.match(source, /setQuery\(backText\.trim\(\)\)/, "swap must refresh query 
 for (const ref of ["camera", "album", "backCamera", "backAlbum"]) {
   const input = source.match(new RegExp('<input hidden ref=\\{' + ref + '\\}[^\\n]+'));
   assert.ok(input, ref + " photo input must exist");
-  assert.match(input[0], /accept="image\\/\\*,\\.heic,\\.heif"/, ref + " must offer HEIC and HEIF images to Android document providers");
+  assert.match(input[0], /accept="image\/\*,\.heic,\.heif"/, ref + " must offer HEIC and HEIF images to Android document providers");
 }
 console.log("Rear gallery, drop and paste pair registration regression checks passed");
