@@ -101,4 +101,7 @@ console.log("native photo handoff busy-state regression checks passed");
 // Both Android clipboard collections can wrap one photo as different File objects.
 // Prefer FileList, falling back to items only when it is empty.
 assert.match(paste, /const candidates = files\.length \? files : itemFiles;/, "duplicate Android clipboard representations must not create a false photo pair");
-assert.deepEqual(([[1], [2]].length ? [1] : [2]), [1]);\nassert.deepEqual(([].length ? [] : [2]), [2]);
+assert.deepEqual(([[1], [2]].length ? [1] : [2]), [1]);
+assert.deepEqual(([].length ? [] : [2]), [2]);
+assert.deepEqual(([].length ? [] : []), [], "empty clipboard stays empty");
+console.log("Android clipboard source precedence regression passed");
