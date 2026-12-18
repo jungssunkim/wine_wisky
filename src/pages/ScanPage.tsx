@@ -220,6 +220,9 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   async function selectPhotoPair(front: File, rear: File) {
     const token = ++generation.current;
     task.current?.cancel();
+    // A successful two-photo retry supersedes an earlier native-camera failure.
+    // Keep existing labels until both new photos pass validation.
+    setNativeFallback(undefined);
     setBusy(true); setError(""); setMessage("앞면과 뒷면 사진을 함께 확인하고 있어요…");
     try {
       // Validate both before committing either image; preserve existing labels on failure.
