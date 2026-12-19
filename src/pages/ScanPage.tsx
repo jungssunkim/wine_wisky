@@ -8,14 +8,14 @@ import { hasNativeCameraBridge, hasInstalledNativeCamera, isNativeAndroid, nativ
 import { prepareLabelPhoto } from "../lib/bottlePhoto";
 import { prepareLabelImages, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, type LabelCrop } from "../lib/labelImage";
 import { defaultLabelCorrection, normalizeLabelCorrection, type LabelCorrection } from "../lib/labelCorrection";
-import { type OcrLanguage } from "../lib/labelOcr";
+import type { OcrSelection } from "../lib/labelScript";
 import { readSmartLabel, hasNativeLabelOcr, formatLabelOcrReport } from "../lib/smartLabelOcr";
 import { makeScanDraft, matchProducts, productCatalog, type CatalogProduct } from "../data/productCatalog";
 import { BottleEditor } from "../components/BottleEditor";
 import { matchSavedLabels, makeSavedLabelDraft } from "../lib/savedLabelMatch";
 
 export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottle) => Promise<boolean>; onBack: () => void; bottles?: Bottle[]}) {
-  const [language,setLanguage]=useState<OcrLanguage>("eng");
+  const [language,setLanguage]=useState<OcrSelection>("eng");
   const [photo, setPhoto] = useState<string>();
   const ocrSource = useRef<string>();
   const [crop, setCrop] = useState<LabelCrop>({...fullLabelCrop});
@@ -460,7 +460,8 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     {!photo && removedFront && <button type="button" className="secondary-button" disabled={busy} onClick={() => { setPhoto(removedFront.photo); ocrSource.current=removedFront.ocr; setText(removedFront.text); setQuery(removedFront.query); setBackPhoto(removedFront.backPhoto); backOcrSource.current=removedFront.backOcr; setBackText(removedFront.backText); setBackOpen(removedFront.backOpen); setCrop(removedFront.crop); setSearched(removedFront.searched); setRemovedFront(undefined); setMessage("앞면·뒷면 라벨과 인식 내용을 복원했어요."); }}>사진 제거 취소 · 라벨 정보 복원</button>}
     <p className="backup-help">라벨을 크게, 반사광 없이 찍어 주세요. 선택한 언어 모델은 최초 사용 시 다운로드합니다.</p>
     {photo && <p className="backup-help">라벨 읽기 없이 사진을 유지한 채 직접 등록할 수도 있어요.</p>}
-    <label>라벨 언어<select aria-label="라벨 언어" disabled={busy} value={language} onChange={e=>setLanguage(e.target.value as OcrLanguage)}><option value="eng">영어</option><option value="kor">한국어 + 영어</option><option value="jpn">일본어 + 영어</option><option value="chi_sim">중국어 간체 + 영어</option><option value="spa">스페인어 + 영어</option><option value="fra">프랑스어 + 영어</option><option value="ita">이탈리아어 + 영어</option><option value="deu">독일어 + 영어</option><option value="por">포르투갈어 + 영어</option></select></label>
+    <label>라벨 언어<select aria-label="라벨 언어" disabled={busy} value={language} onChange={e=>setLanguage(e.target.value as OcrSelection)}><option value="eng">영어</option>{hasNativeLabelOcr()&&<option value="auto">자동 문자 모델 비교 (Android)</option>}<option value="kor">한국어 + 영어</option><option value="jpn">일본어 + 영어</option><option value="chi_sim">중국어 간체 + 영어</option><option value="spa">스페인어 + 영어</option><option value="fra">프랑스어 + 영어</option><option value="ita">이탈리아어 + 영어</option><option value="deu">독일어 + 영어</option><option value="por">포르투갈어 + 영어</option></select></label>
+    {language==="auto"&&<p className="backup-help">영어 모델을 먼저 사용하고 결과가 부족하면 한글·일본어·중국어 모델을 비교합니다. 문자 종류 추정이며, 정확한 언어 선택이나 브랜드 확인을 보장하지 않습니다.</p>}
     {photo && <details className="scan-crop-controls">
       <summary>라벨 인식 범위 조정{cropped ? " · 적용 중" : ""}</summary>
       <p className="backup-help">밝은 테두리 안쪽만 읽습니다. 저장되는 술병 사진은 바뀌지 않아요.</p>
@@ -485,7 +486,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       <div className="photo-actions"><button type="button" className="secondary-button" disabled={busy} onClick={()=>void previewCorrection()}>보정 미리보기</button><button type="button" className="secondary-button" disabled={busy} onClick={()=>updateCorrection(defaultLabelCorrection)}>보정 초기화</button></div>
       {correctionPreview?.photo===photo&&correctionPreview.value===correction&&correctionPreview.crop===crop&&<img className="scan-corrected-preview" src={correctionPreview.image} alt="보정한 인식용 라벨"/>}
     </details>}
-    <button className="camera-button scan-read" disabled={!photo || busy} onClick={() => void recognize()}>{language==="eng"?"영문 라벨 읽기":"선택 언어 라벨 읽기"}</button>
+    <button className="camera-button scan-read" disabled={!photo || busy} onClick={() => void recognize()}>{language==="eng"?"영문 라벨 읽기":language==="auto"?"자동 라벨 읽기":"선택 언어 라벨 읽기"}</button>
     {photo && hasNativeLabelOcr() && !busy && !!text && <button className="secondary-button scan-read" onClick={() => void recognize(false)}>다른 인식 엔진으로 다시 읽기</button>}
     {busy && <button className="secondary-button scan-read" onClick={cancel}>인식 취소</button>}
     {!busy && retryCandidate && retryCandidate.token===generation.current && (retryCandidate.side==="front"?text:backText)===retryCandidate.before && <section className="scan-retry-result" aria-label="다시 읽은 라벨 비교">

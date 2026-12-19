@@ -97,6 +97,23 @@ async function openCdp(){
   assert.match(nativeResults[2].text,/12\s+YEARS/i);assert.match(nativeResults[2].text,/43\s*%/);
   for(const row of nativeResults.slice(cases.length))assert(row.checks.every(check=>check.pass),'Native degraded fixture failed: '+JSON.stringify(row));
   console.log('Native OCR degraded synthetic label checks PASS');
+  const cjkFixtures=[
+   {model:'kor',lines:['전통 막걸리','알코올 6%','750 ml'],required:['막걸리','6%','750ML']},
+   {model:'jpn',lines:['純米大吟醸','アルコール 15%','720 ml'],required:['純米大吟醸','15%','720ML']},
+   {model:'chi_sim',lines:['贵州白酒','酒精度 52%','500 ml'],required:['白酒','52%','500ML']}
+  ];
+  const cjkResults=[];
+  for(const fixture of cjkFixtures){
+   const expression='(async()=>{const f='+JSON.stringify(fixture)+';const c=document.createElement("canvas");c.width=1400;c.height=900;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.fillStyle="#161616";x.font="bold 96px sans-serif";f.lines.forEach((l,i)=>x.fillText(l,60,160+i*220,1280));const start=performance.now();const result=await window.Capacitor.nativePromise("LabelText","recognize",{image:c.toDataURL("image/jpeg",.95),language:f.model});return {text:result.text,elapsedMs:Math.round(performance.now()-start)};})()';
+   const result=await cdp.evaluate(expression,90000);
+   const normalize=s=>s.normalize('NFKC').toUpperCase().replace(/\s+/g,'');
+   const checks=fixture.required.map(expected=>({expected,pass:normalize(result.text).includes(normalize(expected))}));
+   cjkResults.push({model:fixture.model,...result,checks});
+   console.log('Native multilingual OCR '+fixture.model+': '+checks.filter(c=>c.pass).length+'/'+checks.length);
+  }
+  fs.writeFileSync('android-smoke-report/native-ocr-multilingual.json',JSON.stringify({synthetic:true,cases:cjkResults},null,2));
+  for(const row of cjkResults)assert(row.checks.every(check=>check.pass),'Native multilingual OCR failed: '+JSON.stringify(row));
+  console.log('Bundled Korean/Japanese/Chinese OCR actual model checks PASS');
   await cdp.tap('술 추가');await cdp.heading('새로운 한 병');
   await cdp.tap('사진으로 술 찾기 · 영문 라벨');await cdp.heading('사진으로 술 찾기');
   const cameraIntent=adb('shell','cmd','package','resolve-activity','--brief','-a','android.media.action.IMAGE_CAPTURE');
