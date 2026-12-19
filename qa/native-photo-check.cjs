@@ -3,9 +3,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const source = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
 const editor = fs.readFileSync("src/components/BottleEditor.tsx", "utf8");
+// A provider-only content:// webPath must also have a converted local candidate.
 // A broken provider webPath must not prevent a valid converted native path
 // from reaching the existing byte-signature and size validation pipeline.
-assert.match(source, /const candidates=\[usableLocalPath\(photo\?\.webPath\),usableLocalPath\(photo\?\.path && cap\(\)\?\.convertFileSrc\?\.\(photo\.path\)\)\]/);
+assert.match(source, /const candidates=\[usableLocalPath\(photo\?\.webPath\),usableLocalPath\(photo\?\.path && cap\(\)\?\.convertFileSrc\?\.\(photo\.path\)\),usableLocalPath\(photo\?\.webPath && cap\(\)\?\.convertFileSrc\?\.\(photo\.webPath\)\)\]/);
 assert.match(source, /for\(const candidate of new Set\(candidates\)\)/);
 assert.match(source, /catch\(error\)\{fetchError=error;\}/);
 assert.match(source, /if\(!response\)throw fetchError/);
@@ -73,7 +74,7 @@ assert.match(source, /if\(blob\.size!==reportedSize\)throw new Error\("사진 �
 
 // Camera providers may return only a native path. Convert it before validating/fetching.
 // Both local candidates must be retained: a broken provider URL must not mask a valid converted path.
-assert.match(source, /const candidates=\[usableLocalPath\(photo\?\.webPath\),usableLocalPath\(photo\?\.path && cap\(\)\?\.convertFileSrc\?\.\(photo\.path\)\)\]/);
+assert.match(source, /const candidates=\[usableLocalPath\(photo\?\.webPath\),usableLocalPath\(photo\?\.path && cap\(\)\?\.convertFileSrc\?\.\(photo\.path\)\),usableLocalPath\(photo\?\.webPath && cap\(\)\?\.convertFileSrc\?\.\(photo\.webPath\)\)\]/);
 assert.match(source, /for\(const candidate of new Set\(candidates\)\)/);
 assert.match(source, /url\.origin===window\.location\.origin/);
 assert.match(source, /url\.protocol==="capacitor:"&&url\.hostname==="localhost"/);
