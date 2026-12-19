@@ -142,7 +142,20 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
  const volumes=[...text.matchAll(/(?:^|[^\p{L}\p{N}.])(\d{1,5}(?:[.,]\d{1,3})?)\s*(ml{1,2}|cl|litres?|liters?|l|㎖|밀리리터)(?![\p{L}\p{N}])/giu)]
    .map(m=>Number(m[1].replace(",","."))* (/^(?:cl)$/i.test(m[2])?10:/^(?:l|litres?|liters?)$/i.test(m[2])?1000:1))
    .filter(v=>Number.isInteger(v)&&v>=1&&v<=100000);
- const standaloneYears=lines.filter(l=>/^(?:(?:vintage|cosecha|millesime|annata)\s*[:.]?\s*)?(?:19|20)\d{2}$/i.test(key(l))).map(l=>Number(l.match(/\d{4}/)![0])).filter(v=>v<=new Date().getFullYear()+1);
+ // OCR may collapse a separate vintage and appellation onto one line.
+ // Only accept four intact digits, with explicit vintage wording or a
+ // standalone year followed exclusively by a known region. Never repair digits.
+ const vintageYears=lines.flatMap(line=>{
+  const l=key(line);
+  const explicit=l.match(/(?:^|\s)(?:vintage|cosecha|millesime|annata|빈티지)\s*[:.]?\s*((?:19|20)\d{2})(?![\p{L}\p{N}])/iu);
+  if(explicit)return [Number(explicit[1])];
+  const leading=l.match(/^((?:19|20)\d{2})(?:\s+(.+))?$/);
+  if(!leading)return [];
+  if(!leading[2])return [Number(leading[1])];
+  const tail=leading[2].replace(/^d\.?\s*o\.?\s*[:.,]?\s*/i,"").trim();
+  if(regions.some(([p])=>{const found=tail.match(p);return found?.[0]===tail;}))return [Number(leading[1])];
+  return [];
+ }).filter(v=>v<=new Date().getFullYear()+1);
  const age=category==="whisky"||category==="brandy"||category==="rum"?one([...flat.matchAll(/\b(\d{1,3})\s*(?:years?\s+old|year old|yo|years? aged)\b/g)].map(m=>Number(m[1])).filter(v=>v<=200)):undefined;
  const fields:LabelFields={category,country,region:foundRegions.length===1?region:undefined,abv:one(abvs),volumeMl:one(volumes),ageYears:age};
  const fallback=lines.find(l=>!noise(l));
@@ -176,9 +189,17 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
   if(!brand&&marker===0){
    const line=lines[0];
    const tierAt=line.search(tierPattern);
-   if(tierAt>0){
-    const prefix=line.slice(0,tierAt).trim();
-    if(prefix.length>=4&&!noise(prefix)&&!isDescriptor(prefix)&&!grapesIn(prefix).length)brand=prefix;
+   // A single OCR line may include an intact brand and exact varietal,
+   // even without a reserve/riserva designation. Never fuzzy-split a name.
+   const grapeOffsets=varieties.map(([pattern])=>line.search(pattern)).filter(i=>i>0);
+   const boundaries=[tierAt,...grapeOffsets].filter(i=>i>0);
+   if(boundaries.length){
+    const prefix=line.slice(0,Math.min(...boundaries)).trim();
+    if(prefix.length>=4&&!noise(prefix)&&!isDescriptor(prefix)&&!grapesIn(prefix).length
+      &&!/\b(?:wine|vino|vin rouge|vin blanc)\b|와인/i.test(prefix)
+      &&!regions.some(([p])=>p.test(key(prefix)))
+      &&!countries.some(([p,country])=>p.test(key(prefix))&&key(prefix)===key(country))
+      &&!/^(?:de|del|du|des|di|da|product of)\s+/i.test(prefix))brand=prefix;
    }
   }
   if(brand){
@@ -187,7 +208,7 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
   }
   fields.ingredients=variety.slice(0,100)||undefined;
   fields.style=style;
-  fields.vintage=one(standaloneYears);
+  fields.vintage=one(vintageYears);
  }else{
   fields.name=fallback?.slice(0,100);
   if(category==="whisky")fields.style=/\bsingle malt\b/i.test(flat)?"싱글몰트":/\bblended\b/i.test(flat)?"블렌디드":/\bbourbon\b/i.test(flat)?"버번":undefined;

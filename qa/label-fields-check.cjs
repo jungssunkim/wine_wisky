@@ -40,6 +40,11 @@ const assert=require('node:assert/strict');
    accent:extractLabelFields('CARMÉNÈRE\nMaule Valley\n2023'),
    noisy:extractLabelFields('Age\nDE CHILE\nUMITED Son OAK AGE\nGRAN RESERVA\nCABERNET SAUVIGNO\n20124\nDo, ones'),
    combinedName:extractLabelFields('ALMA DE CHILE GRAN RESERVA CABERNET SAUVIGNON\n2024\nMAULE VALLEY'),
+   collapsedLabel:extractLabelFields('ALMA DE CHILE CABERNET SAUVIGNON\n2024 D.O. Maule Valley'),
+   labeledYear:extractLabelFields('EXAMPLE WINERY\nCHARDONNAY\nCosecha: 2022 Maipo Valley'),
+   invalidYear:extractLabelFields('CHARDONNAY\n2024 bottling\n20124 Maule Valley'),
+   yearConflict:extractLabelFields('CHARDONNAY\n2024 Maule Valley\nVintage 2023'),
+   noBrand:extractLabelFields('CHILE CABERNET SAUVIGNON\n2024'),
    curvedLabel:extractLabelFields('LMA\nDE CHILE\nUMITED EDITION OAK AGE\nGRAN RESERVA\nCABERNET SAUVIGN\n2024\nDO, Maule\nValley'),
    shorterPrefix:extractLabelFields('CABERNET SAUV'),
    alonePrefix:extractLabelFields('SAUVIGN'),
@@ -77,6 +82,8 @@ const assert=require('node:assert/strict');
  assert.equal(result.noisy.ingredients,'Cabernet Sauvignon');assert.equal(result.noisy.category,'wine');
  assert.equal(result.noisy.name,undefined);assert.equal(result.noisy.brand,undefined);assert.equal(result.noisy.vintage,undefined);
  assert.equal(result.combinedName.name,'Alma De Chile Gran Reserva Cabernet Sauvignon');
+ assert.equal(result.collapsedLabel.name,'Alma De Chile Cabernet Sauvignon');assert.equal(result.collapsedLabel.vintage,2024);assert.equal(result.collapsedLabel.region,'Maule Valley');
+ assert.equal(result.labeledYear.vintage,2022);assert.equal(result.invalidYear.vintage,undefined);assert.equal(result.yearConflict.vintage,undefined);assert.equal(result.noBrand.name,undefined);
  assert.equal(result.curvedLabel.ingredients,'Cabernet Sauvignon');assert.equal(result.curvedLabel.category,'wine');
  assert.equal(result.curvedLabel.vintage,2024);assert.equal(result.curvedLabel.country,'Chile');assert.equal(result.curvedLabel.region,'Maule Valley');
  assert.equal(result.curvedLabel.name,undefined);assert.equal(result.curvedLabel.brand,undefined);
