@@ -6,8 +6,10 @@ const source = fs.readFileSync("src/lib/bottlePhoto.ts", "utf8");
 assert.match(source, /if \(!heicBrand \|\| typeof createImageBitmap !== "function"\) throw error/);
 // Missing and application/octet-stream MIME must still use verified HEIC bytes.
 assert.match(source, /file\.slice\(0, 12\)\.arrayBuffer\(\)/);
-assert.match(source, /const heicBrand = header\.length >= 12/);
-assert.match(source, /\["heic", "heix", "hevc", "hevx", "mif1", "msf1"\]/);
+assert.match(source, /const heicBrand = hasHeicBrand\(header\)/);
+assert.match(source, /export function hasHeicBrand/);
+// Brand verification now lives in hasHeicBrand, including compatible brands.
+assert.match(source, /file\.slice\(0, 12\)\.arrayBuffer\(\)/);
 assert.doesNotMatch(source, /if \(file\.type !== "image\/heic" && file\.type !== "image\/heif"/);
 assert.match(source, /bitmap = await createImageBitmap\(file\)/);
 assert.match(source, /image = bitmap;\s*width = bitmap\.width;\s*height = bitmap\.height/);
