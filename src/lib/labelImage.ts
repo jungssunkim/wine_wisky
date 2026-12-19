@@ -1,3 +1,4 @@
+import { correctLabelGeometry, balanceLabelLight, normalizeLabelCorrection, type LabelCorrection } from "./labelCorrection";
 /** Percent of the image trimmed from each edge. These values affect OCR only. */
 export type LabelCrop = { left: number; right: number; top: number; bottom: number };
 export const fullLabelCrop: LabelCrop = { left:0, right:0, top:0, bottom:0 };
@@ -8,7 +9,7 @@ export function normalizeLabelCrop(crop: boolean | LabelCrop): LabelCrop {
   return {left:edge(crop.left),right:edge(crop.right),top:edge(crop.top),bottom:edge(crop.bottom)};
 }
 /** Keep recognition pixels separate from the persisted bottle thumbnail. */
-export async function prepareLabelImages(source: string, crop: boolean | LabelCrop = false): Promise<{primary: string; retry: string}> {
+export async function prepareLabelImages(source: string, crop: boolean | LabelCrop = false, correction:Partial<LabelCorrection> = {}): Promise<{primary: string; retry: string}> {
   const image = new Image();
   image.src = source;
   await image.decode();
@@ -16,6 +17,7 @@ export async function prepareLabelImages(source: string, crop: boolean | LabelCr
   if (!width || !height || Math.max(width, height) > 2000)
     throw new Error("라벨 이미지 크기를 확인하지 못했어요.");
   const edges = normalizeLabelCrop(crop);
+  const adjustment=normalizeLabelCorrection(correction);
   const border = 16;
   const render=(area:LabelCrop)=>{
     const cropWidth = Math.max(1, Math.round(width * (100-area.left-area.right)/100));
@@ -38,7 +40,14 @@ export async function prepareLabelImages(source: string, crop: boolean | LabelCr
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, x, y, cropWidth, cropHeight, border, border, outputWidth, outputHeight);
-    return {canvas,ctx,cropWidth:outputWidth,cropHeight:outputHeight};
+    const corrected=correctLabelGeometry(canvas,adjustment);
+    const correctedCtx=corrected.getContext("2d",{willReadFrequently:true});
+    if(!correctedCtx)throw Error("라벨 보정을 사용할 수 없어요.");
+    if(adjustment.localLight){
+      const local=correctedCtx.getImageData(border,border,outputWidth,outputHeight);
+      balanceLabelLight(local);correctedCtx.putImageData(local,border,border);
+    }
+    return {canvas:corrected,ctx:correctedCtx,cropWidth:outputWidth,cropHeight:outputHeight};
   };
   const first=render(edges);
   const primary=first.canvas.toDataURL("image/png");

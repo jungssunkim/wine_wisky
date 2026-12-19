@@ -332,3 +332,5 @@ button:disabled { opacity: .55; cursor: wait; }
 .scan-retry-result { margin: 12px 0; padding: 12px; border: 1px solid #715238; border-radius: 12px; }
 .scan-retry-result h3 { font-size: 17px; }
 .scan-retry-result pre { font: inherit; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; background: #1b1511; padding: 10px; border-radius: 8px; }
+
+.scan-corrected-preview { display:block; max-width:100%; max-height:320px; object-fit:contain; margin:12px auto; border-radius:8px; background:#fff; }

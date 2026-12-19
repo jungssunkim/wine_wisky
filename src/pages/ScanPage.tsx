@@ -7,6 +7,7 @@ import { categories } from "../data/categories";
 import { hasNativeCameraBridge, hasInstalledNativeCamera, isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { prepareLabelPhoto } from "../lib/bottlePhoto";
 import { prepareLabelImages, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, type LabelCrop } from "../lib/labelImage";
+import { defaultLabelCorrection, normalizeLabelCorrection, type LabelCorrection } from "../lib/labelCorrection";
 import { type OcrLanguage } from "../lib/labelOcr";
 import { readSmartLabel, hasNativeLabelOcr, formatLabelOcrReport } from "../lib/smartLabelOcr";
 import { makeScanDraft, matchProducts, productCatalog, type CatalogProduct } from "../data/productCatalog";
@@ -19,6 +20,9 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   const ocrSource = useRef<string>();
   const [crop, setCrop] = useState<LabelCrop>({...fullLabelCrop});
   const cropped = Object.values(crop).some(v=>v!==0);
+  const [correctionEntry,setCorrectionEntry]=useState<{photo:string;value:LabelCorrection}>();
+  const correction=correctionEntry&&correctionEntry.photo===photo?correctionEntry.value:defaultLabelCorrection;
+  const [correctionPreview,setCorrectionPreview]=useState<{photo:string;value:LabelCorrection;crop:LabelCrop;image:string}>();
   const [backPhoto, setBackPhoto] = useState<string>();
   const [removedFront, setRemovedFront] = useState<{photo:string;ocr?:string;text:string;query:string;backPhoto?:string;backOcr?:string;backText:string;backOpen:boolean;crop:LabelCrop;searched:boolean}>();
   const backOcrSource = useRef<string>();
@@ -359,6 +363,21 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     setError("");
     setMessage("뒷면 사진을 대표 사진으로 옮겼어요. 제품 정보를 확인하고 등록해 주세요.");
   }
+  function updateCorrection(next:Partial<LabelCorrection>){
+    if(!photo||busy)return;
+    setCorrectionEntry({photo,value:normalizeLabelCorrection({...correction,...next})});
+    setCorrectionPreview(undefined);
+  }
+  async function previewCorrection(){
+    if(!photo||busy)return;
+    const token=++generation.current;
+    setBusy(true);setError("");
+    try{
+      const result=await prepareLabelImages(ocrSource.current??photo,crop,correction);
+      if(generation.current===token)setCorrectionPreview({photo,value:correction,crop,image:result.primary});
+    }catch(e){if(generation.current===token)setError(e instanceof Error?e.message:"보정 미리보기에 실패했어요.");}
+    finally{if(generation.current===token)setBusy(false);}
+  }
   async function recognize(preferNative = true, side: "front" | "back" = "front") {
     const chosen = side === "front" ? photo : backPhoto;
     if (!chosen || busy) return;
@@ -367,7 +386,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     try {
       setMessage("고해상도 라벨을 준비하고 있어요…");
       const source = side === "front" ? ocrSource.current : backOcrSource.current;
-      const inputs = await prepareLabelImages(source ?? chosen, side === "front" ? crop : false);
+      const inputs = await prepareLabelImages(source ?? chosen, side === "front" ? crop : false, side==="front"?correction:{});
       if (generation.current !== token) return;
       const job = readSmartLabel(inputs.primary, inputs.retry, value => { if (generation.current === token) setMessage(value); }, language, preferNative, side);
       task.current = job;
@@ -457,6 +476,14 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         <span>{label} 제외 · {crop[edge]}%</span>
         <input type="range" min={0} max={35} step={1} value={crop[edge]} disabled={busy} aria-label={label+" 인식 제외 범위"} onChange={e => {setCrop(old=>normalizeLabelCrop({...old,[edge]:Number(e.target.value)}));setSearched(false)}} />
       </label>)}
+    </details>}
+    {photo && <details className="scan-crop-controls">
+      <summary>라벨 기울기·곡면·조명 보정</summary>
+      <p className="backup-help">인식용 사진만 보정합니다. 글자가 기울었거나 병의 양끝에서 좁아질 때 조금씩 조절하세요. 완전히 하얗게 날아간 반사광은 다시 촬영해야 합니다.</p>
+      {([["angle","기울기", -15,15,0.5,"°"],["topInset","위쪽 좁은 폭 보정",0,30,1,"%"],["bottomInset","아래쪽 좁은 폭 보정",0,30,1,"%"],["curve","곡면 가장자리 펼치기",0,40,1,"%"]] as const).map(([field,label,min,max,step,unit])=><label key={field} className="scan-crop-edge"><span>{label} · {correction[field]}{unit}</span><input type="range" aria-label={label} min={min} max={max} step={step} disabled={busy} value={correction[field]} onChange={e=>updateCorrection({[field]:Number(e.target.value)})}/></label>)}
+      <label className="restore-confirm"><input type="checkbox" checked={correction.localLight} disabled={busy} onChange={e=>updateCorrection({localLight:e.target.checked})}/><span>그림자 및 불균일한 조명 보정</span></label>
+      <div className="photo-actions"><button type="button" className="secondary-button" disabled={busy} onClick={()=>void previewCorrection()}>보정 미리보기</button><button type="button" className="secondary-button" disabled={busy} onClick={()=>updateCorrection(defaultLabelCorrection)}>보정 초기화</button></div>
+      {correctionPreview?.photo===photo&&correctionPreview.value===correction&&correctionPreview.crop===crop&&<img className="scan-corrected-preview" src={correctionPreview.image} alt="보정한 인식용 라벨"/>}
     </details>}
     <button className="camera-button scan-read" disabled={!photo || busy} onClick={() => void recognize()}>{language==="eng"?"영문 라벨 읽기":"선택 언어 라벨 읽기"}</button>
     {photo && hasNativeLabelOcr() && !busy && !!text && <button className="secondary-button scan-read" onClick={() => void recognize(false)}>다른 인식 엔진으로 다시 읽기</button>}

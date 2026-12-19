@@ -75,6 +75,7 @@ jobs:
           node qa/android-back-check.cjs
           npm run test:ocr
           node qa/label-accuracy-check.cjs
+          node qa/label-correction-check.cjs
           node qa/ocr-benchmark-check.cjs
           node qa/label-fields-check.cjs
           node qa/smart-label-ocr-check.cjs
