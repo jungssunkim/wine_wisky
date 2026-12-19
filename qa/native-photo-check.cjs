@@ -27,6 +27,12 @@ assert.match(editor, /setFallbackSource\(source\);\s*setError\(reason\+\(source=
 assert.match(editor, /fallbackSource && !busy && <button type="button"[^>]*onClick=\{\(\) => pickPhoto\(fallbackSource\)\}/);
 assert.match(editor, /setFallbackSource\(undefined\);\s*const input=/);
 
+// Camera failure must offer a distinct gallery recovery action in the same
+// error area, using the synchronous system picker rather than another plugin call.
+assert.match(editor, /fallbackSource && !busy && <div role="group" aria-label="사진 불러오기 대체 방법">/);
+assert.match(editor, /fallbackSource==="CAMERA" && <button type="button" className="secondary-button" onClick=\{\(\) => pickPhoto\("PHOTOS"\)\}>촬영이 안 되면 갤러리에서 선택<\/button>/);
+assert.match(editor, /onClick=\{\(\) => pickPhoto\(fallbackSource\)\}>기본/);
+
 // A failed photo decode must preserve the existing preview and offer a direct
 // user-gesture-driven system gallery retry (not a second native plugin call).
 assert.match(editor, /if \(request\.current === token\) \{\s*setFallbackSource\("PHOTOS"\);\s*setError\(\(e instanceof Error/);
