@@ -70,8 +70,8 @@ assert.match(source, /const candidates=\[usableLocalPath\(photo\?\.webPath\),usa
 assert.match(source, /for\(const candidate of new Set\(candidates\)\)/);
 assert.match(source, /url\.origin===window\.location\.origin/);
 assert.match(source, /url\.protocol==="capacitor:"&&url\.hostname==="localhost"/);
-assert.match(source, /if\(!photoPath\)throw new Error\("카메라에서 사진 경로를 전달하지 않았어요/);
-assert.match(source, /fetch\(photoPath,\{redirect:"error"\}\)/);
+assert.match(source, /if\(!candidates\.length\)throw new Error\("카메라에서 사진 경로를 전달하지 않았어요/);
+assert.match(source, /fetch\(candidate,\{redirect:"error"\}\)/);
 assert.doesNotMatch(source, /fetch\(photo\.path/);
 // Native Capacitor 7 plugins need a JS proxy; the bridge alone is not sufficient.
 assert.match(source, /registerPlugin\?:/);
