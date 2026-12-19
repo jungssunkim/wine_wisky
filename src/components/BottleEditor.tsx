@@ -234,7 +234,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     <p className="intro-copy" role="status">{busy ? "사진 크기를 줄이고 있어요…" : "사진은 이 브라우저에만 저장돼요. 라벨 읽기는 등록 메뉴의 사진으로 술 찾기를 이용해 주세요. JPG·PNG·WebP·HEIC/HEIF (기기 지원 시), 원본 최대 20MB (저장 시 자동 압축)."}</p>
     {busy && <button type="button" className="secondary-button" onClick={() => {request.current++;setBusy(false);setError("사진 처리를 취소했어요. 기존 사진은 그대로 유지됩니다.");}}>사진 처리 취소</button>}
     {error && <p className="form-error" role="alert">{error}</p>}
-    {fallbackSource && !busy && <button type="button" className="secondary-button" onClick={() => pickPhoto(fallbackSource)}>기본 {fallbackSource==="CAMERA"?"사진 촬영":"사진 선택"}으로 계속</button>}
+    {fallbackSource && !busy && <div role="group" aria-label="사진 불러오기 대체 방법"><button type="button" className="secondary-button" onClick={() => pickPhoto(fallbackSource)}>기본 {fallbackSource==="CAMERA"?"사진 촬영":"사진 선택"}으로 계속</button>{fallbackSource==="CAMERA" && <button type="button" className="secondary-button" onClick={() => pickPhoto("PHOTOS")}>촬영이 안 되면 갤러리에서 선택</button>}</div>}
     <label>제품 바코드<input inputMode="numeric" maxLength={20} value={barcode} onChange={e=>setBarcode(e.target.value)} placeholder="EAN / UPC / GTIN · 선택 입력" /></label>
     <label>제품명 *<input required maxLength={100} value={name} onChange={e => setName(e.target.value)} placeholder="예: 발베니 더블우드 12" /></label>
     <label>술 종류<select value={category} onChange={e => setCategory(e.target.value as Bottle["category"])}>{categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
