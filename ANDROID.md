@@ -83,3 +83,5 @@ Keep your own photos and manifest under the gitignored `ocr-local-private/` dire
 ### OCR resource lifetime
 
 The Android plugin retains at most one recognizer for 30 seconds of idle time. Latin languages share the same model, and changing script closes the previous model. Activity destruction releases the idle model; active inference releases its bitmap before completing the JS call. The app computes the contrast-enhanced retry image only when an engine needs it, and memoizes it for the current request. Native smoke tests verify reuse and timings without requiring a device-specific speed threshold.
+
+Focused upper/lower OCR crops use block segmentation first in the browser fallback, with sparse segmentation as the retry. The optional photo quality check samples the selected region to provide size, brightness and contrast guidance; it does not infer actual OCR accuracy, focus or glare from brightness alone.

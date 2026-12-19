@@ -6,6 +6,7 @@ import { labelQuality, labelIsAdequate, reconcileLabelEvidence, type LabelSide }
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 type Packet = { jobId: string; status: "resolve" | "reject" | "progress"; data: unknown };
 
+export type OcrLayout = "sparse" | "block";
 export type OcrLanguage = "eng" | "kor" | "jpn" | "chi_sim" | "spa" | "fra" | "ita" | "deu" | "por";
 type OcrResult = { text: string; confidence?: number };
 function usefulCharacters(text: string): number {
@@ -16,7 +17,7 @@ function resultScore(result: OcrResult, side: LabelSide): number {
   // Avoid selecting a high-confidence one-word fragment over the full label.
   return labelQuality(result.text,side) + confidence * Math.min(1, usefulCharacters(result.text) / 35) * 0.15;
 }
-export function readLabel(photo: string, onProgress: (message: string) => void, language: OcrLanguage = "eng", retryPhoto?: string | (()=>string), side: LabelSide = "front") {
+export function readLabel(photo: string, onProgress: (message: string) => void, language: OcrLanguage = "eng", retryPhoto?: string | (()=>string), side: LabelSide = "front", layout:OcrLayout="sparse") {
   const langs = language === "eng" ? "eng" : language + "+eng";
   let stopped = false;
   let worker: Worker | undefined;
@@ -88,12 +89,12 @@ export function readLabel(photo: string, onProgress: (message: string) => void, 
         };
         // Labels often contain separated lines around logos/illustrations.
         // Sparse text segmentation is more appropriate than a single block.
-        let result = await recognize(photo, "11");
+        let result = await recognize(photo, layout==="block"?"6":"11");
         if (!stopped && retryPhoto && ((result.confidence ?? 0) < 75 || !labelIsAdequate(result.text,side))) {
           onProgress("글자 대비를 높여 다시 읽고 있어요…");
           try {
             const retrySource=typeof retryPhoto==="function"?retryPhoto():retryPhoto;
-            const retry = await recognize(retrySource, "6");
+            const retry = await recognize(retrySource, layout==="block"?"11":"6");
             const previous=result;
             if (resultScore(retry,side) > resultScore(result,side) || (!result.text.trim() && retry.text.trim())) result = retry;
             result={...result,text:reconcileLabelEvidence(result.text,result===retry?previous.text:retry.text,side)};

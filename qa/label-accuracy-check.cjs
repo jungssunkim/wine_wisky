@@ -56,10 +56,11 @@ const assert = require('node:assert/strict');
      }
     };
     const text=await readLabel(primary,()=>{},'eng',enhanced).promise;
-    return {text,calls,terminated};
+    const focused=await readLabel(primary,()=>{},'eng',enhanced,'front','block').promise;
+    return {text,calls,terminated,focused};
    }finally{window.Worker=Native}
   },result);
-  assert.deepEqual(ocr,{text:'CABERNET SAUVIGNON 2024',calls:['11','6'],terminated:1});
+  assert.deepEqual(ocr,{text:'CABERNET SAUVIGNON 2024',calls:['11','6','6','11'],terminated:2,focused:'CABERNET SAUVIGNON 2024'});
   // Run the actual engine on a realistic, spaced wine-label layout rather
   // than using only a large plain-text synthetic whisky image.
   const actual=await page.evaluate(async ({primary,enhanced})=>{

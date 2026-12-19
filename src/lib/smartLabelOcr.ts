@@ -1,4 +1,4 @@
-import { readLabel, type OcrLanguage } from "./labelOcr";
+import { readLabel, type OcrLanguage, type OcrLayout } from "./labelOcr";
 import { labelQuality, labelIsAdequate, reconcileLabelEvidence, type LabelSide } from "./labelQuality";
 import { autoScriptModels, supportsScript, autoScriptScore, type OcrSelection } from "./labelScript";
 
@@ -44,7 +44,7 @@ function uniqueEvidenceLines(value:string):string {
   seen.add(key);return true;
  }).join("\n");
 }
-export function readSmartLabel(primary:string,retry:string|(()=>string),onProgress:(message:string)=>void,language:OcrSelection,preferNative=true,side:LabelSide="front") {
+export function readSmartLabel(primary:string,retry:string|(()=>string),onProgress:(message:string)=>void,language:OcrSelection,preferNative=true,side:LabelSide="front",layout:OcrLayout="sparse") {
  const started=performance.now();
  const auto=language==="auto";
  let selectedModel:OcrLanguage=auto?"eng":language as OcrLanguage;
@@ -114,7 +114,7 @@ export function readSmartLabel(primary:string,retry:string|(()=>string),onProgre
   }
   check();
   report.webAttempted=true;
-  child=readLabel(primary,onProgress,selectedModel,retry,side);
+  child=readLabel(primary,onProgress,selectedModel,retry,side,layout);
   try{
    const webText=await child.promise;
    check();

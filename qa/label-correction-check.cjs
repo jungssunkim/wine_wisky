@@ -44,6 +44,11 @@ const assert=require('node:assert/strict');
   await page.getByRole('button',{name:'하단 품종·빈티지 집중',exact:true}).click();
   assert.equal(await page.getByRole('slider',{name:'위쪽 인식 제외 범위',exact:true}).inputValue(),'55');
   assert.equal(await page.locator('.scan-photo').getAttribute('src'),original);
-  console.log('Bounded geometry, illumination correction, focused crop presets and original photo preservation PASS');
+  await page.getByText('촬영 상태 점검',{exact:true}).click();
+  await page.getByRole('button',{name:'사진 품질 확인',exact:true}).click();
+  await page.getByText(/인식 영역이 작아요/).waitFor();
+  await page.getByRole('button',{name:'전체 사진 선택',exact:true}).click();
+  assert.equal(await page.getByText(/인식 영역이 작아요/).count(),0,'stale crop assessment must disappear');
+  console.log('Bounded geometry, illumination correction, focused crop presets, quality guidance and original photo preservation PASS');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

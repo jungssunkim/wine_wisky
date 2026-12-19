@@ -76,6 +76,7 @@ jobs:
           npm run test:ocr
           node qa/label-accuracy-check.cjs
           node qa/label-correction-check.cjs
+          node qa/label-photo-quality-check.cjs
           node qa/ocr-benchmark-check.cjs
           node qa/local-photo-benchmark-check.cjs
           node qa/label-fields-check.cjs

@@ -9,6 +9,7 @@ import { prepareLabelPhoto } from "../lib/bottlePhoto";
 import { prepareLabelInput, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, brandLabelCrop, lowerLabelCrop, type LabelCrop } from "../lib/labelImage";
 import { defaultLabelCorrection, normalizeLabelCorrection, type LabelCorrection } from "../lib/labelCorrection";
 import type { OcrSelection } from "../lib/labelScript";
+import { inspectLabelPhoto, type PhotoQuality } from "../lib/labelPhotoQuality";
 import { readSmartLabel, hasNativeLabelOcr, formatLabelOcrReport } from "../lib/smartLabelOcr";
 import { makeScanDraft, matchProducts, productCatalog, type CatalogProduct } from "../data/productCatalog";
 import { BottleEditor } from "../components/BottleEditor";
@@ -22,6 +23,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   const cropped = Object.values(crop).some(v=>v!==0);
   const [correctionEntry,setCorrectionEntry]=useState<{photo:string;value:LabelCorrection}>();
   const correction=correctionEntry&&correctionEntry.photo===photo?correctionEntry.value:defaultLabelCorrection;
+  const [qualityResult,setQualityResult]=useState<{photo:string;crop:LabelCrop;quality:PhotoQuality}>();
   const [correctionPreview,setCorrectionPreview]=useState<{photo:string;value:LabelCorrection;crop:LabelCrop;image:string}>();
   const [backPhoto, setBackPhoto] = useState<string>();
   const [removedFront, setRemovedFront] = useState<{photo:string;ocr?:string;text:string;query:string;backPhoto?:string;backOcr?:string;backText:string;backOpen:boolean;crop:LabelCrop;searched:boolean}>();
@@ -368,6 +370,16 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     setCorrectionEntry({photo,value:normalizeLabelCorrection({...correction,...next})});
     setCorrectionPreview(undefined);
   }
+  async function checkLabelQuality(){
+    if(!photo||busy)return;
+    const token=++generation.current;
+    setBusy(true);setError("");setQualityResult(undefined);
+    try{
+      const quality=await inspectLabelPhoto(ocrSource.current??photo,crop);
+      if(generation.current===token)setQualityResult({photo,crop,quality});
+    }catch(e){if(generation.current===token)setError(e instanceof Error?e.message:"사진 품질 확인에 실패했어요.");}
+    finally{if(generation.current===token)setBusy(false);}
+  }
   async function previewCorrection(){
     if(!photo||busy)return;
     const token=++generation.current;
@@ -388,7 +400,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       const source = side === "front" ? ocrSource.current : backOcrSource.current;
       const inputs = await prepareLabelInput(source ?? chosen, side === "front" ? crop : false, side==="front"?correction:{});
       if (generation.current !== token) return;
-      const job = readSmartLabel(inputs.primary, inputs.getRetry, value => { if (generation.current === token) setMessage(value); }, language, preferNative, side);
+      const job = readSmartLabel(inputs.primary, inputs.getRetry, value => { if (generation.current === token) setMessage(value); }, language, preferNative, side, side==="front"&&(crop.top>=50||crop.bottom>=50)?"block":"sparse");
       task.current = job;
       const result = await job.promise;
       if (generation.current !== token) return;
@@ -434,7 +446,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
           const source=side==="front"?(ocrSource.current??photo):(backOcrSource.current??backPhoto);
           const inputs=await prepareLabelInput(source,side==="front"?crop:false,side==="front"?correction:{});
           if(generation.current!==token)return;
-          const job=readSmartLabel(inputs.primary,inputs.getRetry,value=>{if(generation.current===token)setMessage(label+" · "+value);},language,true,side);
+          const job=readSmartLabel(inputs.primary,inputs.getRetry,value=>{if(generation.current===token)setMessage(label+" · "+value);},language,true,side,side==="front"&&(crop.top>=50||crop.bottom>=50)?"block":"sparse");
           task.current=job;
           const result=await job.promise;
           if(generation.current!==token)return;
@@ -533,6 +545,15 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         <span>{label} 제외 · {crop[edge]}%</span>
         <input type="range" min={0} max={edge==="top"?70-crop.bottom:edge==="bottom"?70-crop.top:35} step={1} value={crop[edge]} disabled={busy} aria-label={label+" 인식 제외 범위"} onChange={e => {setCrop(old=>normalizeLabelCrop({...old,[edge]:Number(e.target.value)}));setSearched(false)}} />
       </label>)}
+    </details>}
+    {photo&&<details className="scan-crop-controls">
+      <summary>촬영 상태 점검</summary>
+      <p className="backup-help">선택한 인식 영역의 크기, 밝기, 명암을 확인합니다. 글자 정확도나 반사·초점을 확정하는 검사는 아니에요.</p>
+      <button type="button" className="secondary-button scan-read" disabled={busy} onClick={()=>void checkLabelQuality()}>사진 품질 확인</button>
+      {qualityResult?.photo===photo&&qualityResult.crop===crop&&<div role="status" className="backup-help">
+        <p>인식 영역 {qualityResult.quality.width} × {qualityResult.quality.height}px · 평균 밝기 {qualityResult.quality.brightness}/255 · 명암 차이 {qualityResult.quality.contrast}/255</p>
+        {qualityResult.quality.warnings.length?<ul>{qualityResult.quality.warnings.map(w=><li key={w}>{w}</li>)}</ul>:<p>크기·밝기·명암의 간단한 점검에서 큰 문제가 발견되지 않았어요. 실제 글자는 인식 결과로 확인해 주세요.</p>}
+      </div>}
     </details>}
     {photo && <details className="scan-crop-controls">
       <summary>라벨 기울기·곡면·조명 보정</summary>
