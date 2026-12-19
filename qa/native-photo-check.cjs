@@ -9,6 +9,13 @@ assert.match(source, /const candidates=\[usableLocalPath\(photo\?\.webPath\),usa
 assert.match(source, /for\(const candidate of new Set\(candidates\)\)/);
 assert.match(source, /catch\(error\)\{fetchError=error;\}/);
 assert.match(source, /if\(!response\)throw fetchError/);
+// Broken provider URLs must fall through to the converted native path even when
+// fetch returns an HTML error document or an incomplete 206 response.
+assert.match(source, /if\(result\.status===206\)throw new Error/);
+assert.match(source, /const candidateType=result\.headers\.get\("content-type"\)/);
+assert.match(source, /candidateType!==\"application\/octet-stream\"/);
+assert.match(source, /throw new Error\("사진 파일 형식이 올바르지 않습니다\."\)/);
+
 // Android may expose a JS bridge while the Camera native plugin is absent.
 assert.match(source, /isPluginAvailable\?:\(name:string\)=>boolean/);
 assert.match(source, /bridge\.isPluginAvailable\("Camera"\)/);
