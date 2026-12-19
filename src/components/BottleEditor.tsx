@@ -204,13 +204,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       setSaving(false);
     }
   }}>
-    <button type="button" className="editor-preview" onClick={()=>{if(!busy)pickPhoto("PHOTOS");}} onKeyDown={e=>{
-      if(e.key!=="Enter"&&e.key!==" ")return;
-      // Keep the picker inside the original user gesture, not a later
-      // synthesized click that can lose activation.
-      e.preventDefault();
-      if(!busy&&!e.repeat)pickPhoto("PHOTOS");
-    }} disabled={busy} aria-label="술병 사진 미리보기 · 눌러서 사진 선택" onPaste={e=>{if(busy)return;const files=Array.from(e.clipboardData.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name))??files.find(f=>!f.type||f.type==="application/octet-stream");if(file){e.preventDefault();void selectPhoto(file);}}} onDragOver={e=>{e.preventDefault();if(!busy)e.dataTransfer.dropEffect="copy";}} onDrop={e=>{e.preventDefault();if(busy)return;const files=Array.from(e.dataTransfer.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name))??files.find(f=>!f.type||f.type==="application/octet-stream");if(file)void selectPhoto(file);else setError("JPG·PNG·WebP·HEIC/HEIF 사진 파일을 끌어놓아 주세요.");}}><BottleFigure bottle={draft} empty={draft.status === "finished"} /></button>
+    <button type="button" className="editor-preview" onClick={()=>{if(!busy)pickPhoto("PHOTOS");}} disabled={busy} aria-label="술병 사진 미리보기 · 눌러서 사진 선택" onPaste={e=>{if(busy)return;const files=Array.from(e.clipboardData.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name))??files.find(f=>!f.type||f.type==="application/octet-stream");if(file){e.preventDefault();void selectPhoto(file);}}} onDragOver={e=>{e.preventDefault();if(!busy)e.dataTransfer.dropEffect="copy";}} onDrop={e=>{e.preventDefault();if(busy)return;const files=Array.from(e.dataTransfer.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name))??files.find(f=>!f.type||f.type==="application/octet-stream");if(file)void selectPhoto(file);else setError("JPG·PNG·WebP·HEIC/HEIF 사진 파일을 끌어놓아 주세요.");}}><BottleFigure bottle={draft} empty={draft.status === "finished"} /></button>
     <div className="photo-actions">
       <input hidden ref={cameraRef} type="file" aria-label="술병 사진 촬영 파일" accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
       <input hidden ref={albumRef} type="file" aria-label="술병 사진 파일" accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
