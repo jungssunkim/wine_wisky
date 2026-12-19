@@ -59,7 +59,9 @@ assert.match(source, /blob=await response\.blob\(\)/);
 assert.match(source, /if\(blob\.size!==reportedSize\)throw new Error\("사진 데이터가 일부만 전송되었습니다\."\)/);
 
 // Camera providers may return only a native path. Convert it before validating/fetching.
-assert.match(source, /photo\?\.webPath \|\| \(photo\?\.path && cap\(\)\?\.convertFileSrc\?\.\(photo\.path\)\)/);
+assert.match(source, /usableLocalPath\(photo\?\.webPath\) \|\| usableLocalPath\(photo\?\.path && cap\(\)\?\.convertFileSrc\?\.\(photo\.path\)\)/);
+assert.match(source, /url\.origin===window\.location\.origin/);
+assert.match(source, /url\.protocol==="capacitor:"&&url\.hostname==="localhost"/);
 assert.match(source, /if\(!photoPath\)throw new Error\("카메라에서 사진 경로를 전달하지 않았어요/);
 assert.match(source, /fetch\(photoPath,\{redirect:"error"\}\)/);
 assert.doesNotMatch(source, /fetch\(photo\.path/);
