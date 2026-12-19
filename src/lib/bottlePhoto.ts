@@ -51,7 +51,7 @@ export async function prepareBottlePhoto(file: File, captureOcrSource?: (source:
   // Android document providers often return HEIC with an empty or generic MIME.
   // Identify it from its verified container header so the bitmap fallback is
   // available even when the provider does not label the file correctly.
-  const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const header = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
   const heicBrand = hasHeicBrand(header);
   const url = URL.createObjectURL(file);
   try {
