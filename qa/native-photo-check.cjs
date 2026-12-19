@@ -3,6 +3,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const source = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
 const editor = fs.readFileSync("src/components/BottleEditor.tsx", "utf8");
+// A broken provider webPath must not prevent a valid converted native path
+// from reaching the existing byte-signature and size validation pipeline.
+assert.match(source, /const candidates=\[usableLocalPath\(photo\?\.webPath\),usableLocalPath\(photo\?\.path && cap\(\)\?\.convertFileSrc\?\.\(photo\.path\)\)\]/);
+assert.match(source, /for\(const candidate of new Set\(candidates\)\)/);
+assert.match(source, /catch\(error\)\{fetchError=error;\}/);
+assert.match(source, /if\(!response\)throw fetchError/);
 // Android may expose a JS bridge while the Camera native plugin is absent.
 assert.match(source, /isPluginAvailable\?:\(name:string\)=>boolean/);
 assert.match(source, /bridge\.isPluginAvailable\("Camera"\)/);
