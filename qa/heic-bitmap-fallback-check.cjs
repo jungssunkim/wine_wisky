@@ -5,11 +5,11 @@ const source = fs.readFileSync("src/lib/bottlePhoto.ts", "utf8");
 // Galaxy HEIC can fail HTMLImageElement decoding even when ImageBitmap works.
 assert.match(source, /if \(!heicBrand \|\| typeof createImageBitmap !== "function"\) throw error/);
 // Missing and application/octet-stream MIME must still use verified HEIC bytes.
-assert.match(source, /file\.slice\(0, 12\)\.arrayBuffer\(\)/);
+assert.match(source, /file\.slice\(0, 4096\)\.arrayBuffer\(\)/);
 assert.match(source, /const heicBrand = hasHeicBrand\(header\)/);
 assert.match(source, /export function hasHeicBrand/);
 // Brand verification now lives in hasHeicBrand, including compatible brands.
-assert.match(source, /file\.slice\(0, 12\)\.arrayBuffer\(\)/);
+assert.match(source, /file\.slice\(0, 4096\)\.arrayBuffer\(\)/);
 assert.doesNotMatch(source, /if \(file\.type !== "image\/heic" && file\.type !== "image\/heif"/);
 assert.match(source, /bitmap = await createImageBitmap\(file\)/);
 assert.match(source, /image = bitmap;\s*width = bitmap\.width;\s*height = bitmap\.height/);
