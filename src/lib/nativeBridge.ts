@@ -75,7 +75,19 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  const photo=await camera.getPhoto({source,resultType:"uri",quality:85,width:1600,height:1600,correctOrientation:true,saveToGallery:false});
  // Some Capacitor Android Camera providers return only a native file path.
  // Convert it through Capacitor's local file server; never fetch a raw file:// URI.
- const photoPath=photo?.webPath || (photo?.path && cap()?.convertFileSrc?.(photo.path));
+ // Some Android providers expose an unusable content:// webPath alongside a
+ // valid native path. Prefer only a fetchable local URL and convert the path
+ // when the first candidate cannot be loaded by the WebView.
+ const usableLocalPath=(candidate?:string) => {
+  if(!candidate)return undefined;
+  try {
+   const url=new URL(candidate,window.location.href);
+   if(url.username||url.password)return undefined;
+   if(url.origin===window.location.origin || (url.protocol==="capacitor:"&&url.hostname==="localhost"))return candidate;
+  } catch { /* Try the converted native path instead. */ }
+  return undefined;
+ };
+ const photoPath=usableLocalPath(photo?.webPath) || usableLocalPath(photo?.path && cap()?.convertFileSrc?.(photo.path));
  if(!photoPath)throw new Error("카메라에서 사진 경로를 전달하지 않았어요. 기본 사진 선택 버튼을 이용해 주세요.");
  // Camera paths must be local to the app; never fetch an arbitrary remote URL.
  const photoUrl=new URL(photoPath,window.location.href);
