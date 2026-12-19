@@ -40,6 +40,11 @@ assert.match(editor, /다른 사진으로 다시 선택할 수 있어요/);
 assert.match(editor, /fallbackSource && !busy && <div role="group"[^>]*><button type="button"[^>]*onClick=\{\(\) => pickPhoto\(fallbackSource\)\}/);
 // Android document providers may advertise only a generic image MIME.
 assert.ok(editor.includes('aria-label="술병 사진 파일" accept="image/*,image/jpeg'), "Gallery must accept generic image providers");
+// Native button keyboard activation already synthesizes a click. A second
+// keydown handler would open the Android gallery twice for Enter/Space.
+const previewButton = editor.slice(editor.indexOf('<button type="button" className="editor-preview"'), editor.indexOf('<div className="photo-actions">'));
+assert.match(previewButton, /onClick=\{\(\)=>\{if\(!busy\)pickPhoto\("PHOTOS"\);\}\}/);
+assert.doesNotMatch(previewButton, /onKeyDown=/, "Preview must use native button keyboard activation only");
 // File inputs must open synchronously from the user tap in Android WebView.
 assert.match(editor, /function pickPhoto\(source:"CAMERA"\|"PHOTOS"\)\s*\{/);
 assert.match(editor, /const input=\(source==="CAMERA"\?cameraRef:albumRef\)\.current;/);
