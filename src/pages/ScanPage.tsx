@@ -415,6 +415,45 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     } catch(e) { if (generation.current === token) setError(e instanceof Error ? e.message : "인식에 실패했어요."); }
     finally { if (generation.current === token) { setBusy(false); task.current = undefined; } }
   }
+  async function recognizePair(){
+    if(!photo||!backPhoto||busy||text.trim()&&backText.trim())return;
+    const token=++generation.current;
+    setBusy(true);setError("");setRetryCandidate(undefined);setBackOpen(true);
+    // Only read missing sides. Existing user edits are never replaced by a
+    // bulk action; individual re-read remains available for comparison.
+    let front=text, rear=backText;
+    const failures:string[]=[],reports:string[]=[];
+    try{
+      for(const side of ["front","back"] as const){
+        if(generation.current!==token)return;
+        if((side==="front"?front:rear).trim())continue;
+        const label=side==="front"?"앞면":"뒷면";
+        try{
+          setMessage(label+" 라벨을 준비하고 있어요…");
+          const source=side==="front"?(ocrSource.current??photo):(backOcrSource.current??backPhoto);
+          const inputs=await prepareLabelImages(source,side==="front"?crop:false,side==="front"?correction:{});
+          if(generation.current!==token)return;
+          const job=readSmartLabel(inputs.primary,inputs.retry,value=>{if(generation.current===token)setMessage(label+" · "+value);},language,true,side);
+          task.current=job;
+          const result=await job.promise;
+          if(generation.current!==token)return;
+          task.current=undefined;
+          reports.push(label+" · "+formatLabelOcrReport(job.getReport()));
+          if(!result.trim()){failures.push(label);continue;}
+          if(side==="front"){front=result;setText(result);setQuery(result);}
+          else{rear=result;setBackText(result);setQuery(front.trim());}
+          setSearched(true);
+        }catch{
+          if(generation.current!==token)return;
+          task.current=undefined;failures.push(label);
+        }
+      }
+      if(generation.current!==token)return;
+      setSearched(!!(front.trim()||rear.trim()));
+      setMessage((failures.length?failures.join("·")+" 인식 결과가 부족해요. 읽은 글자는 유지했어요.":"앞면·뒷면 라벨 읽기가 끝났어요. 자동 입력 초안을 확인해 주세요.")+(reports.length?" · "+reports.join(" / "):""));
+      if(failures.length)setError("인식하지 못한 면을 다시 읽거나 직접 입력해 주세요.");
+    }finally{if(generation.current===token){setBusy(false);task.current=undefined;}}
+  }
   function applyRetryResult() {
     if(!retryCandidate||retryCandidate.token!==generation.current||busy)return;
     const current=retryCandidate.side==="front"?text:backText;
@@ -487,6 +526,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       {correctionPreview?.photo===photo&&correctionPreview.value===correction&&correctionPreview.crop===crop&&<img className="scan-corrected-preview" src={correctionPreview.image} alt="보정한 인식용 라벨"/>}
     </details>}
     <button className="camera-button scan-read" disabled={!photo || busy} onClick={() => void recognize()}>{language==="eng"?"영문 라벨 읽기":language==="auto"?"자동 라벨 읽기":"선택 언어 라벨 읽기"}</button>
+    {photo && backPhoto && (!text.trim() || !backText.trim()) && <button type="button" className="camera-button scan-read" disabled={busy} onClick={()=>void recognizePair()}>{text.trim()||backText.trim()?"남은 라벨 이어서 읽기":"앞면·뒷면 함께 읽기"}</button>}
     {photo && hasNativeLabelOcr() && !busy && !!text && <button className="secondary-button scan-read" onClick={() => void recognize(false)}>다른 인식 엔진으로 다시 읽기</button>}
     {busy && <button className="secondary-button scan-read" onClick={cancel}>인식 취소</button>}
     {!busy && retryCandidate && retryCandidate.token===generation.current && (retryCandidate.side==="front"?text:backText)===retryCandidate.before && <section className="scan-retry-result" aria-label="다시 읽은 라벨 비교">

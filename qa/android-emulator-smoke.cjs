@@ -140,16 +140,14 @@ async function openCdp(){
   const photo=await until(()=>cdp.evaluate('document.querySelector(".scan-photo")?.getAttribute("src")'),'Android image preview');
   assert(photo.startsWith('data:image/jpeg;base64,'));
   await until(()=>cdp.evaluate('[...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="영문 라벨 읽기"&&!b.disabled)'),'OCR button enabled');
-  await cdp.tap('영문 라벨 읽기');
-  await until(()=>cdp.evaluate('!!document.querySelector(".scan-extracted")'),'OCR extracted fields',135000);
   // Supplement the front with a real rear-label image through the UI.
   // Do not fill ABV/volume manually: OCR must provide both values.
   await cdp.evaluate('document.querySelector(".scan-back-label summary").click()');
   const rearInject='(async()=>{const source=('+renderLabel.toString()+')('+JSON.stringify(cases[1])+');const blob=await (await fetch(source)).blob();const input=document.querySelector(\'input[aria-label="뒷면 라벨 사진 파일"]\');const data=new DataTransfer();data.items.add(new File([blob],"wine-back.jpg",{type:"image/jpeg"}));input.files=data.files;input.dispatchEvent(new Event("change",{bubbles:true}));})()';
   await cdp.evaluate(rearInject);
   await until(()=>cdp.evaluate('!!document.querySelector(".scan-back-photo") && [...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="뒷면 라벨 읽기"&&!b.disabled)'),'rear photo and OCR button');
-  await cdp.tap('뒷면 라벨 읽기');
-  await until(()=>cdp.evaluate('!!document.querySelector(".scan-extracted") && [...document.querySelectorAll(".scan-extracted dd")].some(e=>e.textContent.trim()==="13.5%") && [...document.querySelectorAll(".scan-extracted dd")].some(e=>e.textContent.trim()==="750 ml")'),'rear OCR extracted ABV and volume',135000);
+  await cdp.tap('앞면·뒷면 함께 읽기');
+  await until(()=>cdp.evaluate('!!document.querySelector(".scan-extracted") && [...document.querySelectorAll(".scan-extracted dd")].some(e=>e.textContent.trim()==="13.5%") && [...document.querySelectorAll(".scan-extracted dd")].some(e=>e.textContent.trim()==="750 ml")'),'paired OCR extracted ABV and volume',240000);
   assert.equal(await cdp.evaluate('document.querySelector(".scan-photo").getAttribute("src")'),photo);
   await cdp.tap('추출 정보로 자동 입력');await cdp.heading('제품 확인');
   const readField=label=>cdp.evaluate('(()=>{const field=[...document.querySelectorAll("label")].find(el=>el.textContent.trim().startsWith('+JSON.stringify(label)+')&&el.querySelector("input"));return field?.querySelector("input")?.value})()');
@@ -158,7 +156,7 @@ async function openCdp(){
   assert.equal(await readField('포도 품종'),'Cabernet Sauvignon');assert.equal(await readField('빈티지 (연도)'),'2024');
   assert.equal(await readField('원산지'),'Chile');assert.equal(await readField('지역'),'Maule Valley');
   assert.equal(await readField('도수 (%)'),'13.5');assert.equal(await readField('용량 (ml)'),'750');
-  console.log('Native APK UI front/rear OCR to all structured registration fields PASS');
+  console.log('Native APK UI paired front/rear OCR to all structured registration fields PASS');
   await cdp.tap('내 술장에 저장');await cdp.heading('나의 술장');
   const imageExpression='[...document.querySelectorAll("button.bottle-item")].find(b=>b.getAttribute("aria-label")==='+JSON.stringify(name)+')?.querySelector("img")?.getAttribute("src")';
   assert.equal(await until(()=>cdp.evaluate(imageExpression),'saved bottle photo'),photo);
