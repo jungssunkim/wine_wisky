@@ -104,6 +104,36 @@ assert.match(source, /reportedSize!==undefined&&reportedSize>20\*1024\*1024/);
 assert.doesNotMatch(source, /Number\.isFinite\(reportedSize\)&&reportedSize>/);
 // A literal backslash-n after // would comment out chunks.push and silently drop photo bytes.
 assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
+// Galaxy HEIF containers may declare a generic major brand and HEIC as a
+// compatible brand; reject unrelated ISO BMFF and truncated brand tables.
+assert.match(readFileSync("src/lib/bottlePhoto.ts", "utf8"), /export function hasHeicBrand/);
+(async () => {
+ const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+ try {
+  const page = await browser.newPage();
+  await page.goto("http://127.0.0.1:5173");
+  const result = await page.evaluate(async () => {
+   const {hasHeicBrand} = await import("/src/lib/bottlePhoto.ts");
+   const box = (major, compatible, length = 24) => {
+    const bytes = new Uint8Array(length);
+    new DataView(bytes.buffer).setUint32(0, length);
+    const write = (at, value) => [...value].forEach((c,i) => {bytes[at+i] = c.charCodeAt(0);});
+    write(4, "ftyp"); write(8, major); if (compatible) write(16, compatible);
+    return bytes;
+   };
+   return {
+    compatible: hasHeicBrand(box("isom","heic")),
+    major: hasHeicBrand(box("heic","")),
+    unrelated: hasHeicBrand(box("isom","mp42")),
+    truncated: hasHeicBrand(box("isom","heic").slice(0,16)),
+    minorNotBrand: hasHeicBrand(box("isom","mp42").map((b,i)=>i>=12&&i<16?"heic".charCodeAt(i-12):b))
+   };
+  });
+  assert.deepEqual(result,{compatible:true,major:true,unrelated:false,truncated:false,minorNotBrand:false});
+  console.log("HEIC compatible brand detection PASS");
+ } finally {await browser.close();}
+})().catch(e => {console.error(e);process.exitCode=1;});
+
 (async () => {
  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
  try {
