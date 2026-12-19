@@ -72,6 +72,10 @@ assert.match(source, /url\.origin===window\.location\.origin/);
 assert.match(source, /url\.protocol==="capacitor:"&&url\.hostname==="localhost"/);
 assert.match(source, /if\(!candidates\.length\)throw new Error\("카메라에서 사진 경로를 전달하지 않았어요/);
 assert.match(source, /fetch\(candidate,\{redirect:"error"\}\)/);
+// A redirected provider response must report the redirect-specific failure,
+// not a generic read error; users can then retry through the system picker.
+assert.match(source, /if\(result\.redirected\)throw new Error\("카메라 사진의 리디렉션 경로를 확인하지 못했어요\."\)/);
+assert.match(source, /if\(!result\.ok\)throw new Error\("사진을 읽지 못했어요\."\)/);
 assert.doesNotMatch(source, /fetch\(photo\.path/);
 // Native Capacitor 7 plugins need a JS proxy; the bridge alone is not sufficient.
 assert.match(source, /registerPlugin\?:/);
