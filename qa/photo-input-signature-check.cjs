@@ -9,13 +9,15 @@ const assert = require("node:assert/strict");
    const { supportedPhotoFile, prepareBottlePhoto } = await import("/src/lib/bottlePhoto.ts");
    const png = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]);
    const jpeg = new Uint8Array([255,216,255,217]);
-   const heic = new Uint8Array([0,0,0,24,102,116,121,112,104,101,105,99,0,0,0,0]);
-   const heif = new Uint8Array([0,0,0,24,102,116,121,112,109,105,102,49,0,0,0,0]);
-   const spoofedHeic = new Uint8Array([0,0,0,24,102,116,121,112,106,117,110,107,0,0,0,0]);
+   const heic = new Uint8Array([0,0,0,24,102,116,121,112,104,101,105,99,0,0,0,0,0,0,0,0,0,0,0,0]);
+   const heif = new Uint8Array([0,0,0,24,102,116,121,112,109,105,102,49,0,0,0,0,0,0,0,0,0,0,0,0]);
+   const spoofedHeic = new Uint8Array([0,0,0,24,102,116,121,112,106,117,110,107,0,0,0,0,0,0,0,0,0,0,0,0]);
+   const compatibleHeic = new Uint8Array([0,0,0,24,102,116,121,112,105,115,111,109,0,0,0,0,104,101,105,99,0,0,0,0]);
    const html = new TextEncoder().encode("<html>not a photo</html>");
    const file = (bytes,type) => new File([bytes],"photo.jpg",{type});
    const cases = [
     [file(heic,"image/heic"),true],
+    [file(compatibleHeic,"application/octet-stream"),true],
     [file(heif,"image/heif"),true],
     [file(heic,""),true],
     [file(heic,"application/octet-stream"),true],
@@ -39,6 +41,8 @@ const assert = require("node:assert/strict");
    const largeAccepted = await supportedPhotoFile(galaxyPhoto);
    const oversizedRejected = !(await supportedPhotoFile(oversizedPhoto));
    const verdicts = await Promise.all(cases.map(async ([f,expected]) => (await supportedPhotoFile(f)) === expected));
+   const {hasHeicBrand} = await import("/src/lib/bottlePhoto.ts");
+   const completeHeicHeader = hasHeicBrand(compatibleHeic) && !hasHeicBrand(compatibleHeic.slice(0,12));
    let invalidRejected = false;
    try { await prepareBottlePhoto(file(html,"image/jpeg")); }
    catch(e) { invalidRejected = /JPG, PNG, WebP/.test(String(e)); }
@@ -46,8 +50,9 @@ const assert = require("node:assert/strict");
    let invalidHeicRejected = false;
    try { await prepareBottlePhoto(file(spoofedHeic,"image/heic")); }
    catch(e) { invalidHeicRejected = /HEIC/.test(String(e)); }
-   return {verdicts,invalidRejected,invalidHeicRejected,largeAccepted,oversizedRejected};
+   return {verdicts,completeHeicHeader,invalidRejected,invalidHeicRejected,largeAccepted,oversizedRejected};
   });
+  assert.equal(result.completeHeicHeader,true,"HEIC compatible brand requires the complete ftyp header");
   assert.ok(result.verdicts.every(Boolean),"camera/gallery must trust valid image signatures despite stale image MIME");
   assert.equal(result.largeAccepted,true,"12MB Galaxy JPEG should reach on-device compression");
   assert.equal(result.oversizedRejected,true,"over 20MB source must be rejected before decode");
