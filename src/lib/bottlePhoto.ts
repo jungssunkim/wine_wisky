@@ -7,7 +7,9 @@ export const isLocalPhoto = (value: unknown): value is string =>
   typeof value === "string" && value.length <= MAX_PHOTO_LENGTH &&
   /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
 
-const HEIC_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "mif1", "msf1"]);
+// mif1/msf1 are generic HEIF container brands also used by AVIF and other
+// formats. Only HEIC-specific brands prove that Android can use our HEIC path.
+const HEIC_BRANDS = new Set(["heic", "heix", "hevc", "hevx"]);
 // Some Galaxy gallery providers use a generic major brand (e.g. isom) and
 // declare HEIC only among compatible brands in the ftyp box.
 export function hasHeicBrand(bytes: Uint8Array): boolean {
