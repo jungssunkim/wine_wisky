@@ -35,6 +35,21 @@ const assert=require('node:assert/strict');
   await review.getByRole('button',{name:'다시 읽은 글자 적용',exact:true}).click();
   assert.equal(await label.inputValue(),second);
   assert.equal(await review.count(),0);
-  console.log('OCR engine diagnostics and explicit retry comparison preserve user corrections PASS');
+  // A focused top/bottom pass is an explicit insertion, not a replacement.
+  const lowerText=second.split('\n').slice(1).join('\n')+'\n직접 수정';
+  await label.fill(lowerText);
+  await page.getByText('라벨 인식 범위 조정',{exact:true}).click();
+  await page.getByRole('button',{name:'상단 브랜드 집중',exact:true}).click();
+  await read.click();await review.waitFor();
+  await review.getByRole('button',{name:'영역 글자를 기존 글자 앞에 추가',exact:true}).click();
+  const combined='ALMA DE CHILE\n'+lowerText;
+  assert.equal(await label.inputValue(),combined);
+  await page.getByRole('button',{name:'하단 품종·빈티지 집중',exact:true}).click();
+  await page.evaluate(value=>{window.Capacitor.nativePromise=async()=>({text:value});},second+'\n13.5% vol\n750 ml');
+  await read.click();await review.waitFor();
+  await review.getByRole('button',{name:'영역 글자를 기존 글자 뒤에 추가',exact:true}).click();
+  assert.equal(await label.inputValue(),combined+'\n13.5% vol\n750 ml');
+  assert.equal(await review.count(),0);
+  console.log('OCR diagnostics, retry review and focused insertion preserve edits and avoid duplicate lines PASS');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

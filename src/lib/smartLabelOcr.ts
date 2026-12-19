@@ -20,12 +20,14 @@ export type LabelOcrReport = {
  elapsedMs: number;
  selectedModel?: OcrLanguage;
  autoModels?: OcrLanguage[];
+ failedModels?:OcrLanguage[];
 };
 export function formatLabelOcrReport(report:LabelOcrReport):string {
  const elapsed=(report.elapsedMs/1000).toFixed(1)+"초";
  const engine=report.engine==="ML Kit"?"기기 내장 OCR (ML Kit)":report.engine==="Tesseract"?"보조 OCR (Tesseract)":report.engine==="ML Kit + Tesseract"?"내장 + 보조 OCR 보완":"인식 결과 없음";
  const details=[engine,elapsed];
  if(report.autoModels?.length)details.push("자동 문자 모델: "+(report.selectedModel??"eng")+" ("+report.autoModels.length+"개 비교)");
+ if(report.failedModels?.length)details.push("오류 모델 건너뜀: "+report.failedModels.join(", "));
  if(report.nativeModelReuses)details.push("내장 모델 재사용 "+report.nativeModelReuses+"회");
  if(report.nativeAttempts>1)details.push("내장 재인식 "+report.nativeAttempts+"회");
  if(report.webAttempted&&report.nativeAttempts)details.push("보조 엔진 비교");
@@ -67,8 +69,8 @@ export function readSmartLabel(primary:string,retry:string|(()=>string),onProgre
     onProgress("기기 내장 문자 인식으로 라벨을 읽고 있어요…");
     const cap=bridge()!;
     const nativePass=async(image:string,model:OcrLanguage=selectedModel)=>{
-     report.nativeAttempts++;
      if(auto&&performance.now()>=nativeDeadline)throw Error("native OCR timeout");
+     report.nativeAttempts++;
      if(auto&&!report.autoModels!.includes(model))report.autoModels!.push(model);
      const args={image,language:model};
      const native=cap.nativePromise?cap.nativePromise("LabelText","recognize",args):cap.Plugins!.LabelText!.recognize(args);
@@ -79,12 +81,23 @@ export function readSmartLabel(primary:string,retry:string|(()=>string),onProgre
       return typeof response?.text==="string"?response.text.slice(0,2000).trim():"";
      }finally{clearTimeout(timer);}
     };
-    nativeText=await nativePass(primary);
+    const autoPass=async(model:OcrLanguage)=>{
+     try{return await nativePass(primary,model);}
+     catch(error){
+      check();
+      // A timed-out native task may still own the single-flight guard.
+      // Do not start another native task until it completes.
+      if(error instanceof Error&&error.message==="native OCR timeout")throw error;
+      report.failedModels=[...new Set([...(report.failedModels??[]),model])];
+      return "";
+     }
+    };
+    nativeText=auto?await autoPass("eng"):await nativePass(primary);
     if(auto&&!labelIsAdequate(nativeText,side)){
      for(const model of autoScriptModels){
       check();
       onProgress("한국어·일본어·중국어 문자 모델을 비교하고 있어요…");
-      const candidate=await nativePass(primary,model);
+      const candidate=await autoPass(model);
       if(!supportsScript(candidate,model))continue;
       if(autoScriptScore(candidate,model,side)>autoScriptScore(nativeText,selectedModel,side)){
        nativeText=candidate;selectedModel=model;
@@ -92,9 +105,9 @@ export function readSmartLabel(primary:string,retry:string|(()=>string),onProgre
       if(labelIsAdequate(nativeText,side))break;
      }
     }
-    report.nativeStatus=labelIsAdequate(nativeText,side)?"ok":"weak";
+    report.nativeStatus=labelIsAdequate(nativeText,side)?"ok":!nativeText&&report.failedModels?.length?"error":"weak";
     if(report.nativeStatus==="ok")return finish(nativeText,"ML Kit");
-    if(retry!==primary){
+    if(retry!==primary&&!(auto&&report.failedModels?.includes(selectedModel))){
      onProgress("기기에서 라벨 대비를 높여 다시 읽고 있어요…");
      const retrySource=typeof retry==="function"?retry():retry;
      const enhanced=retrySource===primary?nativeText:await nativePass(retrySource);
@@ -129,7 +142,7 @@ export function readSmartLabel(primary:string,retry:string|(()=>string),onProgre
   }
  };
  const promise=Promise.race([run(),cancelSignal]);
- return {promise,getReport:():LabelOcrReport=>({...report,autoModels:report.autoModels?.slice()}),cancel:()=>{
+ return {promise,getReport:():LabelOcrReport=>({...report,autoModels:report.autoModels?.slice(),failedModels:report.failedModels?.slice()}),cancel:()=>{
   if(canceled)return;
   canceled=true;
   clearTimeout(timer);
