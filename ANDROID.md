@@ -71,3 +71,7 @@ Every successful Android APK build runs the API 36 emulator gate, including chan
 ## On-device label recognition
 
 The generated Android app registers LabelText before Capacitor initializes. Bundled ML Kit Latin, Korean, Japanese and Chinese text models (16.0.1) operate on bounded image data, without sending the label photo to an OCR server. The web/Tesseract fallback can require an internet connection to download language models. A synthetic wine-label emulator test invokes the actual native plugin. The OCR result is an editable draft, not product authentication. The bundled models increase APK size; check CI and physical-device performance before distribution.
+
+## OCR correction and paired reading
+
+The scan view supports optional, bounded fine-angle correction, symmetric trapezoid width correction, cylindrical edge expansion and local illumination balancing. The stored bottle photo is not changed. Preview and adjust manually; this is not automatic perspective detection and cannot recover clipped or saturated highlights. Android automatic character-model comparison is optional: it tries Latin first, then Korean, Japanese and Simplified Chinese models when needed, with a 25-second native comparison budget. It selects based on recognized script and structured label evidence, not guaranteed language identification. Two photos can be read sequentially with a single action; cancel preserves completed text, and resume reads only missing sides. Existing corrected text is never silently replaced.

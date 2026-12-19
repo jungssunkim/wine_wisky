@@ -416,7 +416,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     finally { if (generation.current === token) { setBusy(false); task.current = undefined; } }
   }
   async function recognizePair(){
-    if(!photo||!backPhoto||busy||text.trim()&&backText.trim())return;
+    if(!photo||!backPhoto||busy||(text.trim()&&backText.trim()))return;
     const token=++generation.current;
     setBusy(true);setError("");setRetryCandidate(undefined);setBackOpen(true);
     // Only read missing sides. Existing user edits are never replaced by a
