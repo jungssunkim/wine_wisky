@@ -7,4 +7,10 @@ assert.doesNotMatch(job,/^    if:/m,'No conditional native smoke skip');
 assert.match(job,/name: cabinet-android-debug/);
 assert.match(job,/run: bash qa\/android-emulator-smoke.sh/);
 assert.doesNotMatch(workflow,/native-changes|native_smoke/);
+
+// Capacitor Camera cancellation must not be surfaced as a broken camera module.
+// Android Camera.getPhoto rejects with OS-PLUG-CAMR-0006 when the user backs out.
+const bridge=fs.readFileSync('src/lib/nativeBridge.ts','utf8');
+assert.match(bridge,/OS-PLUG-CAMR-0006/,'Android camera cancellation code must be recognized');
+assert.match(bridge,/if\(\/\^\(\?:OS-PLUG-CAMR-0006[\s\S]*?\.test\(code\)[\s\S]*?return undefined;/,'A cancelled native photo must leave the existing label unchanged');
 console.log('Required Android emulator gate PASS');
