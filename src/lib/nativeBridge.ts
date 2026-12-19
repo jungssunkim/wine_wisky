@@ -87,18 +87,24 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
   } catch { /* Try the converted native path instead. */ }
   return undefined;
  };
- const photoPath=usableLocalPath(photo?.webPath) || usableLocalPath(photo?.path && cap()?.convertFileSrc?.(photo.path));
- if(!photoPath)throw new Error("카메라에서 사진 경로를 전달하지 않았어요. 기본 사진 선택 버튼을 이용해 주세요.");
- // Camera paths must be local to the app; never fetch an arbitrary remote URL.
- const photoUrl=new URL(photoPath,window.location.href);
- const sameOrigin=photoUrl.origin===window.location.origin;
- const capacitorLocal=photoUrl.protocol==="capacitor:"&&photoUrl.hostname==="localhost";
- if((!sameOrigin&&!capacitorLocal)||photoUrl.username||photoUrl.password)throw new Error("카메라 사진 경로가 올바르지 않습니다.");
- // Some Android gallery providers report an unrelated format even for a valid
- // JPEG/PNG/WebP/HEIC payload. Do not trust provider metadata: verify the
- // downloaded bytes below before choosing a filename or rejecting the photo.
- // Refuse redirects before following them: a local photo URL must never fetch a remote destination.
- const response=await fetch(photoPath,{redirect:"error"});
+ // Some Android providers return a content:// webPath which looks local but
+ // cannot be fetched by WebView. Try the converted native path on fetch failure.
+ // Keep every candidate app-local and refuse redirects before reading bytes.
+ const candidates=[usableLocalPath(photo?.webPath),usableLocalPath(photo?.path && cap()?.convertFileSrc?.(photo.path))]
+  .filter((value):value is string=>!!value);
+ if(!candidates.length)throw new Error("카메라에서 사진 경로를 전달하지 않았어요. 기본 사진 선택 버튼을 이용해 주세요.");
+ let response:Response|undefined;
+ let fetchError:unknown;
+ for(const candidate of new Set(candidates)){
+  try{
+   const result=await fetch(candidate,{redirect:"error"});
+   if(!result.ok||result.redirected)throw new Error("사진을 읽지 못했어요.");
+   if(result.url&&!usableLocalPath(result.url))throw new Error("카메라 사진 경로가 올바르지 않습니다.");
+   response=result;
+   break;
+  }catch(error){fetchError=error;}
+ }
+ if(!response)throw fetchError instanceof Error?fetchError:new Error("사진을 읽지 못했어요.");
  if(!response.ok)throw new Error("사진을 읽지 못했어요.");
  // fetch follows redirects by default; reject a redirected remote destination.
  if(response.redirected)throw new Error("카메라 사진의 리디렉션 경로를 확인하지 못했어요.");
