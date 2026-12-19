@@ -24,7 +24,8 @@ assert.match(photo, /await supportedPhotoFile\(file\)/, "All photo input sources
 // veto a genuine JPEG/PNG/WebP/HEIC; unsupported document MIME still fails.
 assert.match(photo, /if \(type && type !== "application\/octet-stream" && !supported.includes\(type\)\) return false/);
 assert.match(photo, /return jpeg \|\| png \|\| webp \|\| heic/);
-assert.match(photo, /const heic = bytes.length >= 12/);
+assert.match(photo, /const heic = hasHeicBrand\(bytes\)/, "All photo entry paths must recognize HEIC compatible brands through the shared detector");
+assert.match(photo, /const heicBrand = hasHeicBrand\(header\)/, "HEIC decode fallback must use the same verified signature as input validation");
 assert.match(photo, /await supportedPhotoFile\(file\)/);
 const pickerAccept = "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif";
 assert.ok(editor.includes(`accept="image/*,${pickerAccept}" capture="environment"`), "Camera picker must accept broad image MIME and Galaxy HEIC/HEIF alongside JPEG/PNG/WebP");
