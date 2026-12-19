@@ -1,6 +1,6 @@
 import type { Bottle } from "../types";
 import { categories } from "./categories";
-import { extractLabelFields } from "../lib/labelFields";
+import { extractLabelFields, type NumericLabelConflict } from "../lib/labelFields";
 
 export interface CatalogProduct {
   id: string; name: string; brand: string; country: string; abv: number;
@@ -40,24 +40,27 @@ export function searchCatalog(query:string, category:string="all") {
   const key=query.normalize("NFKC").toLowerCase().replace(/\s+/g,"");
   return productCatalog.filter(p => (category==="all"||(p.category??"whisky")===category)&&(!key||[p.name,p.brand,...(p.aliases??[])].some(v=>v.normalize("NFKC").toLowerCase().replace(/\s+/g,"").includes(key))||p.matches(query.normalize("NFKC").toLowerCase())));
 }
-export function makeScanDraft(text: string, photo?: string, product?: CatalogProduct, backText = ""): Bottle {
+export function makeScanDraft(text: string, photo?: string, product?: CatalogProduct, backText = "", conflicts = new Set<NumericLabelConflict>()): Bottle {
   const knownCategory = product ? (product.category ?? "whisky") : undefined;
-  const front = extractLabelFields(text, knownCategory);
+  const front = extractLabelFields(text, knownCategory, conflicts);
   // Preserve the front label's identity. Supplement only label-backed fields.
   // Parse the combined numeric evidence so conflicts stay unknown.
-  const back = backText.trim() ? extractLabelFields(backText, front.category ?? knownCategory) : undefined;
-  const both = back ? extractLabelFields(text + "\n" + backText, knownCategory ?? front.category) : front;
+  const back = backText.trim() ? extractLabelFields(backText, front.category ?? knownCategory, conflicts) : undefined;
+  const both = back ? extractLabelFields(text + "\n" + backText, knownCategory ?? front.category, conflicts) : front;
   const hints = back ? { ...both, name: front.name, brand: front.brand } : front;
-  const conflictingAbv = back && front.abv !== undefined && back.abv !== undefined && front.abv !== back.abv;
-  const conflictingVolume = back && front.volumeMl !== undefined && back.volumeMl !== undefined && front.volumeMl !== back.volumeMl;
+  if(back){
+    for(const field of ["abv","volumeMl","vintage","ageYears"] as const){
+      if(front[field]!==undefined&&back[field]!==undefined&&front[field]!==back[field])conflicts.add(field);
+    }
+  }
   const category = hints.category ?? "other";
   const appearance = categories.find(c => c.value === category)!;
   return {
     id: "scan-draft", name: product?.name ?? hints.name ?? "",
     shortName: product?.name ?? hints.name ?? "", brand: product?.brand ?? hints.brand ?? "", category,
     country: product?.country ?? hints.country ?? "", region: hints.region,
-    abv: conflictingAbv ? 0 : hints.abv ?? (back ? 0 : product?.abv ?? 0), volumeMl: conflictingVolume ? 0 : hints.volumeMl ?? 0,
-    vintage: hints.vintage, ingredients: hints.ingredients, style: hints.style, ageYears: hints.ageYears,
+    abv: conflicts.has("abv") ? 0 : hints.abv ?? (back ? 0 : product?.abv ?? 0), volumeMl: conflicts.has("volumeMl") ? 0 : hints.volumeMl ?? 0,
+    vintage: conflicts.has("vintage")?undefined:hints.vintage, ingredients: hints.ingredients, style: hints.style, ageYears: conflicts.has("ageYears")?undefined:hints.ageYears,
     price: 0, priceIsUnknown: true, note: product?.note ?? "", pairings: [],
     shape: appearance.shape, tone: appearance.tone, status: "owned", entrySource: "manual", bottleImageUrl: photo,
     sourceLinks: product ? [{title: product.brand + " 공식 정보", url: product.source}] : undefined

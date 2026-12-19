@@ -1,5 +1,6 @@
 import type { Bottle } from "../types";
 
+export type NumericLabelConflict = "abv" | "volumeMl" | "vintage" | "ageYears";
 type LabelFields = Partial<Pick<Bottle,"name"|"brand"|"category"|"country"|"region"|"ingredients"|"style"|"vintage"|"ageYears"|"abv"|"volumeMl">>;
 const normalize=(s:string)=>s.normalize("NFKC").replace(/\u00ad/g,"").replace(/[‐‑–—]/g,"-");
 const key=(s:string)=>normalize(s).normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu,"$1").normalize("NFC").toLowerCase();
@@ -112,7 +113,8 @@ const numericLabelLine=(s:string)=>/^(?:\d+(?:[.,]\d+)?\s*%|\d+(?:[.,]\d+)?\s*(?
 const noise=(s:string)=>s.length<3||!/\p{L}{3}/u.test(s)||/^[\d\s.,%]+$/.test(s)||descriptive.test(key(s))||numericLabelLine(s);
 /** Extract only label-backed hints. No external catalog, invented brand,
  * default bottle volume, price, or assumed alcohol content. */
-export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]):LabelFields {
+export function extractLabelFields(raw:string, knownCategory?:Bottle["category"], conflicts?:Set<NumericLabelConflict>):LabelFields {
+ const numeric=(values:number[],field:NumericLabelConflict)=>{if(new Set(values).size>1)conflicts?.add(field);return one(values);};
  const text=normalize(raw.slice(0,4002));
  const flat=key(text.replace(/\s+/g," "));
  const lines=text.split(/\r?\n/).map(s=>s.trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu,"")).filter(Boolean);
@@ -147,8 +149,8 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
  // standalone year followed exclusively by a known region. Never repair digits.
  const vintageYears=lines.flatMap(line=>{
   const l=key(line);
-  const explicit=l.match(/(?:^|\s)(?:vintage|cosecha|millesime|annata|빈티지)\s*[:.]?\s*((?:19|20)\d{2})(?![\p{L}\p{N}])/iu);
-  if(explicit)return [Number(explicit[1])];
+  const explicit=[...l.matchAll(/(?:^|\s)(?:vintage|cosecha|millesime|annata|빈티지)\s*[:.]?\s*((?:19|20)\d{2})(?![\p{L}\p{N}])/giu)];
+  if(explicit.length)return explicit.map(m=>Number(m[1]));
   const leading=l.match(/^((?:19|20)\d{2})(?:\s+(.+))?$/);
   if(!leading)return [];
   if(!leading[2])return [Number(leading[1])];
@@ -156,8 +158,8 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
   if(regions.some(([p])=>{const found=tail.match(p);return found?.[0]===tail;}))return [Number(leading[1])];
   return [];
  }).filter(v=>v<=new Date().getFullYear()+1);
- const age=category==="whisky"||category==="brandy"||category==="rum"?one([...flat.matchAll(/\b(\d{1,3})\s*(?:years?\s+old|year old|yo|years? aged)\b/g)].map(m=>Number(m[1])).filter(v=>v<=200)):undefined;
- const fields:LabelFields={category,country,region:foundRegions.length===1?region:undefined,abv:one(abvs),volumeMl:one(volumes),ageYears:age};
+ const age=category==="whisky"||category==="brandy"||category==="rum"?numeric([...flat.matchAll(/\b(\d{1,3})\s*(?:years?\s+old|year old|yo|years? aged)\b/g)].map(m=>Number(m[1])).filter(v=>v<=200),"ageYears"):undefined;
+ const fields:LabelFields={category,country,region:foundRegions.length===1?region:undefined,abv:numeric(abvs,"abv"),volumeMl:numeric(volumes,"volumeMl"),ageYears:age};
  const fallback=lines.find(l=>!noise(l));
  if(category==="wine"){
   const style=/\b(?:champagne|prosecco|cava|sparkling|espumoso)\b/i.test(flat)?"스파클링":/\b(?:rose|rosado)\b/i.test(flat)?"로제":/\b(?:red wine|vino tinto|vin rouge)\b/i.test(flat)?"레드":/\b(?:white wine|vino blanco|vin blanc)\b/i.test(flat)?"화이트":one(grapes.map(([, ,s])=>s));
@@ -208,7 +210,7 @@ export function extractLabelFields(raw:string, knownCategory?:Bottle["category"]
   }
   fields.ingredients=variety.slice(0,100)||undefined;
   fields.style=style;
-  fields.vintage=one(vintageYears);
+  fields.vintage=numeric(vintageYears,"vintage");
  }else{
   fields.name=fallback?.slice(0,100);
   if(category==="whisky")fields.style=/\bsingle malt\b/i.test(flat)?"싱글몰트":/\bblended\b/i.test(flat)?"블렌디드":/\bbourbon\b/i.test(flat)?"버번":undefined;

@@ -11,6 +11,7 @@ import { defaultLabelCorrection, normalizeLabelCorrection, type LabelCorrection 
 import type { OcrSelection } from "../lib/labelScript";
 import { inspectLabelPhoto, type PhotoQuality } from "../lib/labelPhotoQuality";
 import { readSmartLabel, hasNativeLabelOcr, formatLabelOcrReport } from "../lib/smartLabelOcr";
+import type { NumericLabelConflict } from "../lib/labelFields";
 import { makeScanDraft, matchProducts, productCatalog, type CatalogProduct } from "../data/productCatalog";
 import { BottleEditor } from "../components/BottleEditor";
 import { matchSavedLabels, makeSavedLabelDraft } from "../lib/savedLabelMatch";
@@ -506,8 +507,10 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   </main>;
   const matches = matchProducts(query);
   const savedMatches = matchSavedLabels(query,bottles,backText);
-  const extracted = makeScanDraft(text, photo, undefined, backText);
-  const hasExtracted = !!(extracted.name || extracted.country || extracted.region || extracted.ingredients || extracted.vintage || extracted.abv || extracted.volumeMl);
+  const conflicts=new Set<NumericLabelConflict>();
+  const extracted = makeScanDraft(text, photo, undefined, backText, conflicts);
+  const conflictLabels:Record<NumericLabelConflict,string>={abv:"도수",volumeMl:"용량",vintage:"빈티지",ageYears:"숙성 연수"};
+  const hasExtracted = conflicts.size>0 || !!(extracted.name || extracted.country || extracted.region || extracted.ingredients || extracted.vintage || extracted.abv || extracted.volumeMl);
   return <main className="page scan-page">
     <header className="topbar"><div><span className="eyebrow">READ THE LABEL</span><h1>사진으로 술 찾기</h1></div><button className="icon-button" aria-label="등록 메뉴로 돌아가기" onClick={handleBack}><ChevronLeft /></button></header>
     <p className="intro-copy">다국어 라벨 읽기 · 사진은 기기 안에서 처리합니다. Android 내장 인식은 오프라인으로 사용할 수 있고, 보조 인식 엔진은 최초 다운로드에 인터넷이 필요해요.</p>
@@ -617,17 +620,19 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       {hasExtracted && <section className="scan-extracted" aria-label="라벨 자동 입력 초안">
         <h3>라벨에서 추출한 정보</h3>
         <p>자동 추출 초안 · 실제 라벨과 비교해 주세요. 제품 DB 조회 결과가 아닙니다.</p>
+        {conflicts.size>0&&<p role="status" className="backup-help">서로 다른 {Array.from(conflicts).map(field=>conflictLabels[field]).join("·")} 값이 인식되어 자동 입력하지 않았어요. 실제 병의 표기를 확인해 주세요.</p>}
         <dl className="purchase-details">
           <div><dt>제품명</dt><dd>{extracted.name || "브랜드가 불명확해 확인 필요"}</dd></div>
           <div><dt>주류 종류</dt><dd>{extracted.category === "other" ? "확인 필요" : categories.find(c=>c.value===extracted.category)?.label}</dd></div>
           {extracted.brand && <div><dt>라벨 브랜드 추정</dt><dd>{extracted.brand}</dd></div>}
           {extracted.style && <div><dt>스타일</dt><dd>{extracted.style}</dd></div>}
           {extracted.ingredients && <div><dt>품종</dt><dd>{extracted.ingredients}</dd></div>}
-          {extracted.vintage && <div><dt>빈티지</dt><dd>{extracted.vintage}</dd></div>}
+          {(extracted.vintage||conflicts.has("vintage")) && <div><dt>빈티지</dt><dd>{extracted.vintage??"충돌 · 확인 필요"}</dd></div>}
+          {(extracted.ageYears!==undefined||conflicts.has("ageYears"))&&<div><dt>숙성 연수</dt><dd>{extracted.ageYears!==undefined?extracted.ageYears+"년":"충돌 · 확인 필요"}</dd></div>}
           {extracted.country && <div><dt>원산지</dt><dd>{extracted.country}</dd></div>}
           {extracted.region && <div><dt>지역</dt><dd>{extracted.region}</dd></div>}
-          <div><dt>도수</dt><dd>{extracted.abv > 0 ? extracted.abv + "%" : "확인 필요"}</dd></div>
-          <div><dt>용량</dt><dd>{extracted.volumeMl > 0 ? extracted.volumeMl + " ml" : "확인 필요"}</dd></div>
+          <div><dt>도수</dt><dd>{extracted.abv > 0 ? extracted.abv + "%" : conflicts.has("abv")?"충돌 · 확인 필요":"확인 필요"}</dd></div>
+          <div><dt>용량</dt><dd>{extracted.volumeMl > 0 ? extracted.volumeMl + " ml" : conflicts.has("volumeMl")?"충돌 · 확인 필요":"확인 필요"}</dd></div>
         </dl>
         <button className="camera-button" disabled={busy} onClick={() => choose()}>추출 정보로 자동 입력</button>
       </section>}
