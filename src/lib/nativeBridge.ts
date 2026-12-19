@@ -98,7 +98,8 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  for(const candidate of new Set(candidates)){
   try{
    const result=await fetch(candidate,{redirect:"error"});
-   if(!result.ok||result.redirected)throw new Error("사진을 읽지 못했어요.");
+   if(result.redirected)throw new Error("카메라 사진의 리디렉션 경로를 확인하지 못했어요.");
+   if(!result.ok)throw new Error("사진을 읽지 못했어요.");
    if(result.url&&!usableLocalPath(result.url))throw new Error("카메라 사진 경로가 올바르지 않습니다.");
    response=result;
    break;
