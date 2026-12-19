@@ -7,6 +7,20 @@ export const isLocalPhoto = (value: unknown): value is string =>
   typeof value === "string" && value.length <= MAX_PHOTO_LENGTH &&
   /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
 
+const HEIC_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "mif1", "msf1"]);
+// Some Galaxy gallery providers use a generic major brand (e.g. isom) and
+// declare HEIC only among compatible brands in the ftyp box.
+export function hasHeicBrand(bytes: Uint8Array): boolean {
+  if (bytes.length < 12 || String.fromCharCode(...bytes.slice(4, 8)) !== "ftyp") return false;
+  const boxLength = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0);
+  if (boxLength < 16 || boxLength > bytes.length || boxLength > 4096) return false;
+  for (let i = 8; i + 4 <= boxLength; i += 4) {
+    if (i === 12) continue; // minor version, not a brand
+    if (HEIC_BRANDS.has(String.fromCharCode(...bytes.slice(i, i + 4)))) return true;
+  }
+  return false;
+}
+
 // Some Android content providers omit MIME metadata. Accept only a
 // recognizable supported image signature when the declared MIME is absent
 // or generic; never trust an extension or an arbitrary binary payload.
@@ -15,16 +29,14 @@ export async function supportedPhotoFile(file: File): Promise<boolean> {
   const type = file.type.toLowerCase();
   const supported = ["image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp", "image/heic", "image/heif"];
   if (type && type !== "application/octet-stream" && !supported.includes(type)) return false;
-  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const bytes = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
   const jpeg = bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
   const png = bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((byte, i) => bytes[i] === byte);
   const webp = bytes.length >= 12 && [82,73,70,70].every((byte, i) => bytes[i] === byte) &&
     [87,69,66,80].every((byte, i) => bytes[i + 8] === byte);
   // HEIC/HEIF uses an ISO BMFF ftyp box. Android WebView may decode it;
   // accept only verified HEIC brands, then convert to a compact JPEG canvas.
-  const brand = bytes.length >= 12 ? String.fromCharCode(...bytes.slice(8, 12)) : "";
-  const heic = bytes.length >= 12 && String.fromCharCode(...bytes.slice(4, 8)) === "ftyp" &&
-    ["heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(brand);
+  const heic = hasHeicBrand(bytes);
   // Samsung/Android gallery providers sometimes label JPEG bytes as PNG or
   // HEIC (and vice versa). A verified signature is authoritative for any
   // supported image MIME; non-image MIME and forged image bytes stay rejected.
@@ -40,8 +52,7 @@ export async function prepareBottlePhoto(file: File, captureOcrSource?: (source:
   // Identify it from its verified container header so the bitmap fallback is
   // available even when the provider does not label the file correctly.
   const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  const heicBrand = header.length >= 12 && String.fromCharCode(...header.slice(4, 8)) === "ftyp" &&
-    ["heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(String.fromCharCode(...header.slice(8, 12)));
+  const heicBrand = hasHeicBrand(header);
   const url = URL.createObjectURL(file);
   try {
     // Some Android WebViews can decode HEIC via ImageBitmap even when the
