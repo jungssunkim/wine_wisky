@@ -14,5 +14,6 @@ assert.match(handler, /setRemovedBack\(undefined\)/, "discard stale undo state")
 assert.match(handler, /setRemovedFront\(undefined\)/, "discard stale front undo state");
 assert.match(handler, /setSearched\(false\)/, "recalculate product matches after promotion");
 assert.match(source, /!photo && backPhoto && <button[^>]+onClick=\{useRearAsFront\}>뒷면 사진을 대표 사진으로 사용<\/button>/);
-assert.match(source, /makeScanDraft\(text, photo, undefined, backText\)/, "promoted photo remains on the existing registration path");
+assert.match(source, /makeScanDraft\(text, photo, undefined, backText, conflicts\)/, "promoted photo remains on the draft preview path with numeric conflict tracking");
+assert.match(source, /setSeed\(makeScanDraft\(text, photo, product, backText\)\)/, "promoted photo remains on the registration path");
 console.log("rear-only label promotion and registration path PASS");
