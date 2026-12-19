@@ -101,6 +101,12 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
    if(result.redirected)throw new Error("카메라 사진의 리디렉션 경로를 확인하지 못했어요.");
    if(!result.ok)throw new Error("사진을 읽지 못했어요.");
    if(result.url&&!usableLocalPath(result.url))throw new Error("카메라 사진 경로가 올바르지 않습니다.");
+   // A provider can return an HTML error page or a partial response with HTTP 200/206.
+   // Try the converted native file URL before giving up on the photo entirely.
+   if(result.status===206)throw new Error("사진 데이터가 일부만 전송되었습니다.");
+   const candidateType=result.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+   if(candidateType && candidateType!=="application/octet-stream" && !["image/jpeg","image/png","image/webp","image/heic","image/heif"].includes(candidateType))
+    throw new Error("사진 파일 형식이 올바르지 않습니다.");
    response=result;
    break;
   }catch(error){fetchError=error;}
