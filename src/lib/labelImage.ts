@@ -3,10 +3,13 @@ import { correctLabelGeometry, balanceLabelLight, normalizeLabelCorrection, type
 export type LabelCrop = { left: number; right: number; top: number; bottom: number };
 export const fullLabelCrop: LabelCrop = { left:0, right:0, top:0, bottom:0 };
 export const centerLabelCrop: LabelCrop = { left:20, right:20, top:0, bottom:0 };
+export const brandLabelCrop: LabelCrop = {left:10,right:10,top:0,bottom:65};
+export const lowerLabelCrop: LabelCrop = {left:10,right:10,top:55,bottom:0};
 export function normalizeLabelCrop(crop: boolean | LabelCrop): LabelCrop {
   if (typeof crop === "boolean") return {...(crop ? centerLabelCrop : fullLabelCrop)};
-  const edge=(n:number)=>Number.isFinite(n)?Math.max(0,Math.min(35,Math.round(n))):0;
-  return {left:edge(crop.left),right:edge(crop.right),top:edge(crop.top),bottom:edge(crop.bottom)};
+  const edge=(n:number,max:number)=>Number.isFinite(n)?Math.max(0,Math.min(max,Math.round(n))):0;
+  const top=edge(crop.top,70), bottom=Math.min(edge(crop.bottom,70),70-top);
+  return {left:edge(crop.left,35),right:edge(crop.right,35),top,bottom};
 }
 /** Keep recognition pixels separate from the persisted bottle thumbnail. */
 export async function prepareLabelImages(source: string, crop: boolean | LabelCrop = false, correction:Partial<LabelCorrection> = {}): Promise<{primary: string; retry: string}> {

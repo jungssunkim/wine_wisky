@@ -17,3 +17,6 @@ dist
 *.pfx
 /stable-artifacts/
 /android-smoke-report/
+
+# Private local photo benchmark inputs and outputs
+/ocr-local-private/

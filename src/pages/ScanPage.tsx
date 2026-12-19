@@ -6,7 +6,7 @@ import type { Bottle } from "../types";
 import { categories } from "../data/categories";
 import { hasNativeCameraBridge, hasInstalledNativeCamera, isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { prepareLabelPhoto } from "../lib/bottlePhoto";
-import { prepareLabelImages, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, type LabelCrop } from "../lib/labelImage";
+import { prepareLabelImages, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, brandLabelCrop, lowerLabelCrop, type LabelCrop } from "../lib/labelImage";
 import { defaultLabelCorrection, normalizeLabelCorrection, type LabelCorrection } from "../lib/labelCorrection";
 import type { OcrSelection } from "../lib/labelScript";
 import { readSmartLabel, hasNativeLabelOcr, formatLabelOcrReport } from "../lib/smartLabelOcr";
@@ -36,7 +36,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
   const [searched, setSearched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [retryCandidate,setRetryCandidate]=useState<{token:number;side:"front"|"back";before:string;result:string;report:string}>();
+  const [retryCandidate,setRetryCandidate]=useState<{token:number;side:"front"|"back";before:string;result:string;report:string;placement?:"prefix"|"suffix"}>();
   const [error, setError] = useState("");
   const [nativeFallback, setNativeFallback] = useState<{source:"CAMERA"|"PHOTOS";side:"front"|"back"}>();
   const [seed, setSeed] = useState<Bottle>();
@@ -397,7 +397,8 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       if (result.trim() && previous.trim() && result.trim()!==previous.trim()) {
         // Re-reading can produce different or worse text. Never silently
         // overwrite a useful result or the user's manually corrected text.
-        setRetryCandidate({token,side,before:previous,result,report});
+        const placement=side==="front"?(crop.bottom>=50?"prefix":crop.top>=50?"suffix":undefined):undefined;
+        setRetryCandidate({token,side,before:previous,result,report,placement});
         setQuery(text.trim()); setSearched(true);
         setMessage("다시 읽은 결과가 달라요. 기존 글자를 유지했어요. "+report);
         return;
@@ -462,6 +463,20 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     else{setBackText(retryCandidate.result);setQuery(text.trim());}
     setSearched(true);setMessage("다시 읽은 글자를 적용했어요. · "+retryCandidate.report);setRetryCandidate(undefined);
   }
+  function addFocusedResult(){
+    const candidate=retryCandidate;
+    if(!candidate||!candidate.placement||candidate.side!=="front"||candidate.token!==generation.current||busy||text!==candidate.before)return;
+    const normalized=(line:string)=>line.trim().replace(/\s+/g," ").toLocaleUpperCase();
+    const existing=new Set(text.split(/\r?\n/).map(normalized));
+    const additions=candidate.result.split(/\r?\n/).filter(line=>{
+      const key=normalized(line);if(!key||existing.has(key))return false;existing.add(key);return true;
+    }).join("\n");
+    if(!additions){setRetryCandidate(undefined);setMessage("이미 있는 라벨 글자예요. 기존 글자를 유지했어요.");return;}
+    const combined=candidate.placement==="prefix"?additions+"\n"+text:text+"\n"+additions;
+    if(combined.length>2000){setError("라벨 글자 2,000자 제한을 초과해 추가하지 않았어요. 기존 글자를 유지합니다.");return;}
+    setText(combined);setQuery(combined);setSearched(true);setRetryCandidate(undefined);setError("");
+    setMessage("선택한 영역의 글자를 추가했어요. 중복·충돌하는 정보는 실제 라벨과 확인해 주세요.");
+  }
   function choose(product?: CatalogProduct) {
     setLocalReference(false); setSeed(makeScanDraft(text, photo, product, backText)); setConfirmed(!product); setError("");
   }
@@ -511,10 +526,12 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       <div className="photo-actions">
         <button className="secondary-button" disabled={busy} onClick={() => {setCrop({...centerLabelCrop});setSearched(false)}}>중앙 라벨 선택</button>
         <button className="secondary-button" disabled={busy} onClick={() => {setCrop({...fullLabelCrop});setSearched(false)}}>전체 사진 선택</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={()=>{setCrop({...brandLabelCrop});setSearched(false)}}>상단 브랜드 집중</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={()=>{setCrop({...lowerLabelCrop});setSearched(false)}}>하단 품종·빈티지 집중</button>
       </div>
       {([["left","왼쪽"],["right","오른쪽"],["top","위쪽"],["bottom","아래쪽"]] as const).map(([edge,label]) => <label key={edge} className="scan-crop-edge">
         <span>{label} 제외 · {crop[edge]}%</span>
-        <input type="range" min={0} max={35} step={1} value={crop[edge]} disabled={busy} aria-label={label+" 인식 제외 범위"} onChange={e => {setCrop(old=>normalizeLabelCrop({...old,[edge]:Number(e.target.value)}));setSearched(false)}} />
+        <input type="range" min={0} max={edge==="top"?70-crop.bottom:edge==="bottom"?70-crop.top:35} step={1} value={crop[edge]} disabled={busy} aria-label={label+" 인식 제외 범위"} onChange={e => {setCrop(old=>normalizeLabelCrop({...old,[edge]:Number(e.target.value)}));setSearched(false)}} />
       </label>)}
     </details>}
     {photo && <details className="scan-crop-controls">
@@ -534,6 +551,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       <p className="backup-help">{retryCandidate.report}. 기존 글자는 유지 중입니다. 실제 라벨과 비교해 선택해 주세요.</p>
       <pre>{retryCandidate.result}</pre>
       <button type="button" className="camera-button scan-read" onClick={applyRetryResult}>다시 읽은 글자 적용</button>
+      {retryCandidate.placement&&<button type="button" className="secondary-button scan-read" onClick={addFocusedResult}>{retryCandidate.placement==="prefix"?"영역 글자를 기존 글자 앞에 추가":"영역 글자를 기존 글자 뒤에 추가"}</button>}
       <button type="button" className="secondary-button scan-read" onClick={()=>{setRetryCandidate(undefined);setMessage("기존 라벨 글자를 유지했어요.");}}>기존 글자 유지</button>
     </section>}
     <p className="backup-message" role="status">{message}</p>
