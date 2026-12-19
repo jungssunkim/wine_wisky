@@ -24,7 +24,7 @@ assert.match(source, /if\(!hasNativeCameraBridge\(\)\)throw new Error/);
 // Native plugin failure offers a direct, user-gesture-driven system picker retry.
 assert.match(editor, /const \[fallbackSource, setFallbackSource\] = useState<"CAMERA"\|"PHOTOS">\(\)/);
 assert.match(editor, /setFallbackSource\(source\);\s*setError\(reason\+\(source==="CAMERA"/);
-assert.match(editor, /fallbackSource && !busy && <button type="button"[^>]*onClick=\{\(\) => pickPhoto\(fallbackSource\)\}/);
+assert.match(editor, /fallbackSource && !busy && <div role="group"[^>]*><button type="button"[^>]*onClick=\{\(\) => pickPhoto\(fallbackSource\)\}/);
 assert.match(editor, /setFallbackSource\(undefined\);\s*const input=/);
 
 // Camera failure must offer a distinct gallery recovery action in the same
@@ -37,7 +37,7 @@ assert.match(editor, /onClick=\{\(\) => pickPhoto\(fallbackSource\)\}>기본/);
 // user-gesture-driven system gallery retry (not a second native plugin call).
 assert.match(editor, /if \(request\.current === token\) \{\s*setFallbackSource\("PHOTOS"\);\s*setError\(\(e instanceof Error/);
 assert.match(editor, /다른 사진으로 다시 선택할 수 있어요/);
-assert.match(editor, /fallbackSource && !busy && <button type="button"[^>]*onClick=\{\(\) => pickPhoto\(fallbackSource\)\}/);
+assert.match(editor, /fallbackSource && !busy && <div role="group"[^>]*><button type="button"[^>]*onClick=\{\(\) => pickPhoto\(fallbackSource\)\}/);
 // Android document providers may advertise only a generic image MIME.
 assert.ok(editor.includes('aria-label="술병 사진 파일" accept="image/*,image/jpeg'), "Gallery must accept generic image providers");
 // File inputs must open synchronously from the user tap in Android WebView.
