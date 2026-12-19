@@ -87,10 +87,12 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
   } catch { /* Try the converted native path instead. */ }
   return undefined;
  };
+ // Some Android providers return only a content:// webPath without path.
+ // Convert that URI too, so the native picker can still register the photo.
  // Some Android providers return a content:// webPath which looks local but
  // cannot be fetched by WebView. Try the converted native path on fetch failure.
  // Keep every candidate app-local and refuse redirects before reading bytes.
- const candidates=[usableLocalPath(photo?.webPath),usableLocalPath(photo?.path && cap()?.convertFileSrc?.(photo.path))]
+ const candidates=[usableLocalPath(photo?.webPath),usableLocalPath(photo?.path && cap()?.convertFileSrc?.(photo.path)),usableLocalPath(photo?.webPath && cap()?.convertFileSrc?.(photo.webPath))]
   .filter((value):value is string=>!!value);
  if(!candidates.length)throw new Error("카메라에서 사진 경로를 전달하지 않았어요. 기본 사진 선택 버튼을 이용해 주세요.");
  let response:Response|undefined;
