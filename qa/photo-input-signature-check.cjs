@@ -10,7 +10,9 @@ const assert = require("node:assert/strict");
    const png = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]);
    const jpeg = new Uint8Array([255,216,255,217]);
    const heic = new Uint8Array([0,0,0,24,102,116,121,112,104,101,105,99,0,0,0,0,0,0,0,0,0,0,0,0]);
-   const heif = new Uint8Array([0,0,0,24,102,116,121,112,109,105,102,49,0,0,0,0,0,0,0,0,0,0,0,0]);
+   const genericHeif = new Uint8Array([0,0,0,24,102,116,121,112,109,105,102,49,0,0,0,0,0,0,0,0,0,0,0,0]);
+   const genericSequence = new Uint8Array([0,0,0,24,102,116,121,112,109,115,102,49,0,0,0,0,0,0,0,0,0,0,0,0]);
+   const genericWithHeic = new Uint8Array([0,0,0,24,102,116,121,112,109,105,102,49,0,0,0,0,104,101,105,99,0,0,0,0]);
    const spoofedHeic = new Uint8Array([0,0,0,24,102,116,121,112,106,117,110,107,0,0,0,0,0,0,0,0,0,0,0,0]);
    const compatibleHeic = new Uint8Array([0,0,0,24,102,116,121,112,105,115,111,109,0,0,0,0,104,101,105,99,0,0,0,0]);
    const html = new TextEncoder().encode("<html>not a photo</html>");
@@ -18,7 +20,9 @@ const assert = require("node:assert/strict");
    const cases = [
     [file(heic,"image/heic"),true],
     [file(compatibleHeic,"application/octet-stream"),true],
-    [file(heif,"image/heif"),true],
+    [file(genericHeif,"image/heif"),false],
+    [file(genericSequence,"image/heif"),false],
+    [file(genericWithHeic,"image/heif"),true],
     [file(heic,""),true],
     [file(heic,"application/octet-stream"),true],
     [file(spoofedHeic,"image/heic"),false],
