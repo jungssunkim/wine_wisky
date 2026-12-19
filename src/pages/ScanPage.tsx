@@ -6,7 +6,7 @@ import type { Bottle } from "../types";
 import { categories } from "../data/categories";
 import { hasNativeCameraBridge, hasInstalledNativeCamera, isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { prepareLabelPhoto } from "../lib/bottlePhoto";
-import { prepareLabelInput, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, brandLabelCrop, lowerLabelCrop, type LabelCrop } from "../lib/labelImage";
+import { prepareLabelInput, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, brandLabelCrop, lowerLabelCrop, footerLabelCrop, MAX_VERTICAL_LABEL_TRIM, type LabelCrop } from "../lib/labelImage";
 import { defaultLabelCorrection, normalizeLabelCorrection, type LabelCorrection } from "../lib/labelCorrection";
 import type { OcrSelection } from "../lib/labelScript";
 import { inspectLabelPhoto, type PhotoQuality } from "../lib/labelPhotoQuality";
@@ -543,10 +543,11 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         <button className="secondary-button" disabled={busy} onClick={() => {setCrop({...fullLabelCrop});setSearched(false)}}>전체 사진 선택</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>{setCrop({...brandLabelCrop});setSearched(false)}}>상단 브랜드 집중</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>{setCrop({...lowerLabelCrop});setSearched(false)}}>하단 품종·빈티지 집중</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={()=>{setCrop({...footerLabelCrop});setSearched(false)}}>맨 아래 작은 글씨 집중</button>
       </div>
       {([["left","왼쪽"],["right","오른쪽"],["top","위쪽"],["bottom","아래쪽"]] as const).map(([edge,label]) => <label key={edge} className="scan-crop-edge">
         <span>{label} 제외 · {crop[edge]}%</span>
-        <input type="range" min={0} max={edge==="top"?70-crop.bottom:edge==="bottom"?70-crop.top:35} step={1} value={crop[edge]} disabled={busy} aria-label={label+" 인식 제외 범위"} onChange={e => {setCrop(old=>normalizeLabelCrop({...old,[edge]:Number(e.target.value)}));setSearched(false)}} />
+        <input type="range" min={0} max={edge==="top"?MAX_VERTICAL_LABEL_TRIM-crop.bottom:edge==="bottom"?MAX_VERTICAL_LABEL_TRIM-crop.top:35} step={1} value={crop[edge]} disabled={busy} aria-label={label+" 인식 제외 범위"} onChange={e => {setCrop(old=>normalizeLabelCrop({...old,[edge]:Number(e.target.value)}));setSearched(false)}} />
       </label>)}
     </details>}
     {photo&&<details className="scan-crop-controls">

@@ -5,10 +5,12 @@ export const fullLabelCrop: LabelCrop = { left:0, right:0, top:0, bottom:0 };
 export const centerLabelCrop: LabelCrop = { left:20, right:20, top:0, bottom:0 };
 export const brandLabelCrop: LabelCrop = {left:10,right:10,top:0,bottom:65};
 export const lowerLabelCrop: LabelCrop = {left:10,right:10,top:55,bottom:0};
+export const footerLabelCrop: LabelCrop = {left:15,right:15,top:78,bottom:0};
+export const MAX_VERTICAL_LABEL_TRIM = 85;
 export function normalizeLabelCrop(crop: boolean | LabelCrop): LabelCrop {
   if (typeof crop === "boolean") return {...(crop ? centerLabelCrop : fullLabelCrop)};
   const edge=(n:number,max:number)=>Number.isFinite(n)?Math.max(0,Math.min(max,Math.round(n))):0;
-  const top=edge(crop.top,70), bottom=Math.min(edge(crop.bottom,70),70-top);
+  const top=edge(crop.top,MAX_VERTICAL_LABEL_TRIM), bottom=Math.min(edge(crop.bottom,MAX_VERTICAL_LABEL_TRIM),MAX_VERTICAL_LABEL_TRIM-top);
   return {left:edge(crop.left,35),right:edge(crop.right,35),top,bottom};
 }
 /** Keep recognition pixels separate from the persisted bottle thumbnail. */

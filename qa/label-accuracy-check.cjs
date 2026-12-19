@@ -27,10 +27,13 @@ const assert = require('node:assert/strict');
    const custom=await prepareLabelImages(pair.ocrSource,{left:20,right:25,top:10,bottom:15});
    const tiny=document.createElement("canvas");tiny.width=170;tiny.height=340;tiny.getContext("2d").drawImage(canvas,0,0,170,340);
    const small=await prepareLabelImages(tiny.toDataURL("image/png"));
-   return {small:await dimensions(small.primary),compact:await dimensions(pair.photo),high:await dimensions(pair.ocrSource),full:await dimensions(full.primary),center:await dimensions(center.primary),retry:await dimensions(center.retry),custom:await dimensions(custom.primary),customRetry:await dimensions(custom.retry),fullRetry:await dimensions(full.retry),primary:center.primary,enhanced:center.retry,storedLength:pair.photo.length};
+   const footer=await prepareLabelImages(pair.ocrSource,{left:15,right:15,top:78,bottom:0});
+   return {footer:await dimensions(footer.primary),small:await dimensions(small.primary),compact:await dimensions(pair.photo),high:await dimensions(pair.ocrSource),full:await dimensions(full.primary),center:await dimensions(center.primary),retry:await dimensions(center.retry),custom:await dimensions(custom.primary),customRetry:await dimensions(custom.retry),fullRetry:await dimensions(full.retry),primary:center.primary,enhanced:center.retry,storedLength:pair.photo.length};
   });
   assert(Math.max(...result.compact)<=800);
   assert.deepEqual(result.small,[542,1052]);
+  // Narrow vertical band remains bounded even after the small-region upscale.
+  assert(result.footer[0]<=2032&&result.footer[1]<=2032&&result.footer[1]<result.full[1]/2);
   assert.equal(Math.max(...result.high),2000);
   assert.deepEqual(result.full,[result.high[0]+32,result.high[1]+32]);
   assert.deepEqual(result.center,[Math.round(result.high[0]*0.6)+32,result.high[1]+32]);
