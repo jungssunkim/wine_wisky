@@ -1,0 +1,16 @@
+const assert = require('node:assert/strict');
+const {readIdentity, checkUpgrade} = require('../scripts/android-upgrade-check.cjs');
+const id = 'com.jungssunkim.whiskycabinet';
+const badging = (version, name=id) => "package: name='"+name+"' versionCode='"+version+"' versionName='test'\n";
+const signer = hex => 'Signer #1 certificate SHA-256 digest: '+hex.repeat(64)+'\n';
+const identity = (version, hex='a', name=id) => readIdentity(badging(version,name),signer(hex));
+assert.equal(checkUpgrade(identity(1),identity(2)).updateType,'version upgrade');
+assert.equal(checkUpgrade(identity(2),identity(2)).updateType,'same-version replacement');
+assert.throws(()=>checkUpgrade(identity(2),identity(1)),/downgrade/);
+assert.throws(()=>checkUpgrade(identity(1),identity(2,'b')),/certificate mismatch/);
+assert.throws(()=>checkUpgrade(identity(1),identity(2,'a','wrong.app')),/Application ID mismatch/);
+assert.throws(()=>readIdentity(badging(0),signer('a')),/Invalid APK package metadata/);
+assert.throws(()=>readIdentity(badging(2100000001),signer('a')),/Invalid APK package metadata/);
+assert.throws(()=>readIdentity(badging(1),''),/exactly one/);
+assert.throws(()=>readIdentity(badging(1),signer('a')+'Signer #2 certificate SHA-256 digest: '+'b'.repeat(64)),/exactly one/);
+console.log('APK upgrade identity, version, package and multiple signer rejection PASS');

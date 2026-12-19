@@ -16,7 +16,7 @@ export function isBottle(value: unknown): value is Bottle {
   return validMetadata(b) && ["id", "name", "shortName", "brand", "country", "note"].every(key => typeof b[key] === "string")
     && typeof b.id === "string" && b.id.length > 0
     && categories.some(c => c.value === b.category)
-    && ["owned", "finished"].includes(String(b.status))
+    && ["owned", "finished", "wishlist"].includes(String(b.status))
     && ["classic", "wine", "sake", "short", "tall"].includes(String(b.shape))
     && ["amber", "ruby", "clear", "green", "dark"].includes(String(b.tone))
     && ["abv", "volumeMl", "price"].every(key => typeof b[key] === "number" && Number.isFinite(b[key]) && (b[key] as number) >= 0)
@@ -24,6 +24,8 @@ export function isBottle(value: unknown): value is Bottle {
     && (b.rating === undefined || (typeof b.rating === "number" && Number.isFinite(b.rating) && b.rating >= 0 && b.rating <= 5))
     && (b.sourceLinks === undefined || (Array.isArray(b.sourceLinks) && b.sourceLinks.length <= 3 && b.sourceLinks.every(isSourceLink)))
     && (b.bottleImageUrl === undefined || isLocalPhoto(b.bottleImageUrl))
+    && (b.originalBottleImageUrl === undefined || (isLocalPhoto(b.originalBottleImageUrl) && isLocalPhoto(b.bottleImageUrl)))
+    && (b.favorite === undefined || typeof b.favorite === "boolean")
     && (b.priceIsUnknown === undefined || typeof b.priceIsUnknown === "boolean")
     && (b.entrySource === undefined || b.entrySource === "manual" || b.entrySource === "demo")
     && ["region", "finishedAt", "tastingNote"].every(key => b[key] === undefined || typeof b[key] === "string");
@@ -33,7 +35,7 @@ export function isBottle(value: unknown): value is Bottle {
 export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 export const MAX_BACKUP_BOTTLES = 1000;
 
-function isImportable(b: unknown): b is Bottle {
+export function isImportable(b: unknown): b is Bottle {
   if (!isBottle(b)) return false;
   return b.name.trim().length > 0 && b.shortName.trim().length > 0 &&
     b.id.length <= 200 && b.name.length <= 100 && b.shortName.length <= 100 &&
@@ -48,14 +50,17 @@ function isImportable(b: unknown): b is Bottle {
 // Copy only supported fields. Unknown fields from imported JSON never enter app state.
 function cleanBottle(b: Bottle): Bottle {
   return {
-    id: b.id, name: b.name, shortName: b.shortName, brand: b.brand,
+    id: b.id, name: b.name, shortName: b.shortName.trim() || b.name.trim(), brand: b.brand,
     category: b.category, country: b.country, region: b.region,
     abv: b.abv, volumeMl: b.volumeMl, price: b.price,
     status: b.status, note: b.note, pairings: [...b.pairings],
     shape: b.shape, tone: b.tone, rating: b.rating,
     finishedAt: b.finishedAt, tastingNote: b.tastingNote,
-    bottleImageUrl: b.bottleImageUrl, priceIsUnknown: b.priceIsUnknown, entrySource: b.entrySource,
+    bottleImageUrl: b.bottleImageUrl, originalBottleImageUrl: b.originalBottleImageUrl, priceIsUnknown: b.priceIsUnknown, entrySource: b.entrySource,
     purchaseDate: b.purchaseDate, purchasePlace: b.purchasePlace, ageYears: b.ageYears, vintage: b.vintage,
+    openedAt: b.openedAt, remainingMl: b.remainingMl, quantity: b.quantity, favorite: b.favorite, barcode: b.barcode,
+    tastings: b.tastings?.map(t => ({id:t.id,date:t.date,rating:t.rating,note:t.note,flavors:[...t.flavors],serving:t.serving})),
+    style: b.style, ingredients: b.ingredients, storageMethod: b.storageMethod, bestBefore: b.bestBefore, pasteurization: b.pasteurization,
     sourceLinks: b.sourceLinks?.map(link => ({title: link.title, url: link.url}))
   };
 }
@@ -90,7 +95,7 @@ export function mergeBottles(current: Bottle[], incoming: Bottle[]): Bottle[] {
 }
 
 export function downloadText(filename: string, contents: string) {
-  const url = URL.createObjectURL(new Blob([contents], { type: "application/json;charset=utf-8" }));
+  const url = URL.createObjectURL(new Blob([contents], { type: filename.toLowerCase().endsWith(".txt") ? "text/plain;charset=utf-8" : "application/json;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url; link.download = filename;
   document.body.appendChild(link);

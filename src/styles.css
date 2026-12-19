@@ -223,7 +223,9 @@ button { cursor: pointer; touch-action: manipulation; }
 .bottle-photo { display: block; width: 76px; max-width: 100%; height: 150px; object-fit: contain; border-radius: 8px; filter: drop-shadow(0 8px 9px #0006); }
 .is-empty .bottle-photo { opacity: .62; filter: grayscale(.85) drop-shadow(0 8px 9px #0004); }
 .detail-bottle-stage .bottle-photo { width: 104px; height: 220px; }
-.editor-preview { display: grid; place-items: center; min-height: 190px; background: radial-gradient(ellipse at center, #c8965520, transparent 65%); }
+.editor-preview { display: grid; place-items: center; width: 100%; min-height: 190px; padding: 0; border: 0; color: inherit; font: inherit; cursor: pointer; background: radial-gradient(ellipse at center, #c8965520, transparent 65%); }
+.editor-preview:focus-visible { outline: 2px solid #d8a25c; outline-offset: 2px; }
+.editor-preview:disabled { cursor: wait; }
 .editor-preview .bottle-photo { width: 120px; height: 190px; }
 .editor-preview .bottle-name { max-width: 220px; }
 .photo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -296,3 +298,39 @@ button:disabled { opacity: .55; cursor: wait; }
 .delete-section .secondary-button { width: 100%; margin-top: 10px; }
 .delete-confirm { color: #ffb4a5; border-color: #a55b48; }
 .editor-fields input { min-width: 0; max-width: 100%; }
+
+.bottom-nav { grid-template-columns: 1fr 1fr 64px 1fr 1fr; }
+
+.cutout-comparison {display:grid;grid-template-columns:1fr 1fr;gap:10px}.cutout-comparison img {width:100%;height:160px;object-fit:contain;background:repeating-conic-gradient(#554b40 0% 25%,#302720 0% 50%) 0 0/16px 16px;border-radius:8px}.cutout-comparison button {grid-column:1/-1}
+
+.scan-extracted { margin: 12px 0; padding: 14px; border: 1px solid #715238; border-radius: 14px; background: #1b1511; }
+.scan-extracted h3 { font-size: 17px; overflow-wrap: anywhere; }
+.scan-extracted p { font-size: 13px; line-height: 1.6; color: #cbb8a5; }
+.scan-extracted button { width: 100%; }
+.scan-page select { color: #f4eee7; background: #1b1511; border: 1px solid #715238; padding: 10px; border-radius: 10px; min-height: 44px; font: inherit; }
+
+.scan-back-label { margin: 14px 0; padding: 12px; border: 1px solid #715238; border-radius: 12px; }
+.scan-back-label summary { cursor: pointer; min-height: 36px; line-height: 1.5; font-weight: 600; }
+.scan-back-label .scan-query { display: grid; gap: 8px; margin: 12px 0; }
+.scan-back-photo { display: block; max-width: 100%; max-height: 200px; object-fit: contain; margin: 12px auto; border-radius: 10px; }
+
+.scan-crop-controls { margin: 12px 0; padding: 12px; border: 1px solid #715238; border-radius: 12px; }
+.scan-crop-controls summary { min-height: 36px; cursor: pointer; }
+.scan-crop-stage { display: flex; justify-content: center; padding: 8px 0 16px; }
+.scan-crop-image { position: relative; max-width: 100%; overflow: hidden; border-radius: 8px; }
+.scan-crop-image img { display: block; max-width: 100%; max-height: 260px; width: auto; height: auto; }
+.scan-crop-outline { position: absolute; border: 2px solid #f4ce8b; box-shadow: 0 0 0 999px rgba(0,0,0,.55); pointer-events: none; }
+.scan-crop-edge { display: grid; gap: 5px; padding: 6px 0; font-size: 13px; }
+.scan-crop-edge input { width: 100%; min-height: 40px; accent-color: #d5a15e; }
+
+.scan-saved-matches { margin: 12px 0; }
+.scan-saved-matches h3 { font-size: 17px; }
+.scan-saved-candidate { padding: 12px 0; border-bottom: 1px solid #715238; overflow-wrap: anywhere; }
+.scan-saved-candidate p { color: #cbb8a5; font-size: 13px; }
+.scan-saved-candidate button { width: 100%; }
+
+.scan-retry-result { margin: 12px 0; padding: 12px; border: 1px solid #715238; border-radius: 12px; }
+.scan-retry-result h3 { font-size: 17px; }
+.scan-retry-result pre { font: inherit; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; background: #1b1511; padding: 10px; border-radius: 8px; }
+
+.scan-corrected-preview { display:block; max-width:100%; max-height:320px; object-fit:contain; margin:12px auto; border-radius:8px; background:#fff; }

@@ -1,0 +1,87 @@
+# 나의 술장 Android — first device build
+
+## Scope
+Package the existing React/Vite cabinet as an offline-capable Capacitor Android debug APK for Galaxy S24 Ultra testing. No API keys, backend, login or paid AI API. Existing web code is retained; the separate review PR #8 is not merged here.
+
+App ID: com.jungssunkim.whiskycabinet. Display name: 나의 술장 (provisional).
+Capacitor 7.4.3, Node 22, JDK 21, Android SDK 35.
+
+## Build
+On a machine with the Android SDK configured:
+```sh
+bash scripts/build-android.sh
+```
+The native project is generated locally and synced from dist. The GitHub Actions Android APK workflow builds and verifies the APK signature, and publishes an artifact named cabinet-android-debug. Download it, extract the ZIP, and transfer cabinet-debug.apk to the phone. This is a debug build, not a Play Store release.
+
+Do not install a different-signed APK over existing data; CI-generated debug keys may change between runs. Export/verify backups before any uninstall. Use a privately held stable signing key for subsequent distribution; never commit that key.
+
+## Physical device acceptance checklist
+- App launches with airplane mode enabled, except network-dependent OCR and external links.
+- Status bar/navigation bar do not cover controls, including gesture and three-button navigation.
+- Register a bottle, edit purchase metadata, save a note, restart and confirm persistence.
+- Select a photo from gallery; test rear-camera capture and cancellation. Camera and gallery use the system file-picker path. The build verifies Camera, Filesystem and Share plugin registration and camera intent visibility; physical testing is still required.
+- Mark a bottle finished, restore it, and verify pairing excludes finished bottles.
+- Test English label OCR online; four supported products only.
+- Export/import a JSON backup. WebView downloads may require a native filesystem/share bridge; verify before using real collection data.
+- Verify Android system Back (gesture and button), draft cancellation, keyboard dismissal, nested registration and app resume. MainActivity delegates Back to the React navigation guard.
+- First launch currently includes existing demo bottles. Use test data only.
+- Browser storage and app storage are independent. Import a verified backup to migrate if supported. Uninstall/clear app data can erase records.
+
+## Next gate
+Resolve PR #8 regressions, verify APK CI and physical S24 Ultra testing, then improve native backup/share, durable storage, camera, stable app signing and safe-area/back behavior before real use. No cloud sync or full AI recognition is included.
+
+## Benchmark
+See BENCHMARK.md for independent feature priorities. The existing commercial app Whiskiki is a reference, not our brand.
+
+## Broader drink categories
+19 category IDs, optional style, ingredients, storage, label date and makgeolli pasteurization. Older v1 backups import into this version; backups with new categories may not import into older releases. No expiry alerts or new automatic product recognition yet.
+
+## Native photo and backups
+Android builds require Camera, Filesystem and Share in the generated plugin registry and APK assets. The camera file input uses image/* with capture=environment, as required by Capacitor's Android capture path. Photos are validated/resized on-device. No broad media-storage permissions are requested. Backups use native cache/share where available. Physical tests remain required; storage is local to the device, not cloud-synced.
+
+## Stable APK updates (optional owner configuration)
+
+The application ID remains `com.jungssunkim.whiskycabinet`; the HTTPS WebView origin and stored data are retained. The Android workflow uses its increasing run number as versionCode; a rerun retains the same number. Local unsigned/debug builds default to 1 unless CABINET_VERSION_CODE is set.
+
+The default debug artifact is NOT a reliable update for an APK from a different CI runner. The separate `cabinet-android-stable` artifact is emitted only when all four GitHub Actions repository Secrets and one repository Variable are configured:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| Secret | CABINET_SIGNING_KEYSTORE_B64 | Base64 of the owner's existing keystore |
+| Secret | CABINET_SIGNING_STORE_PASSWORD | Keystore password |
+| Secret | CABINET_SIGNING_KEY_ALIAS | Signing key alias |
+| Secret | CABINET_SIGNING_KEY_PASSWORD | Signing key password |
+| Variable | CABINET_SIGNER_SHA256 | Public SHA-256 digest of the intended signing certificate (64 hex digits, optional colon separators) |
+
+Configure under Repository Settings → Secrets and variables → Actions. Never paste private keys/passwords into chat, commit them or include them in artifacts. If the original installed APK's key is available, use that exact key and fingerprint. A new signing identity cannot normally upgrade a different-signed existing app. If the original signing key cannot be recovered, keep the installed app, export and independently verify a complete backup first; only then plan an intentional migration with the user's approval.
+
+CI builds both debug and unsigned release variants, verifies signing and rejection of an incorrect certificate using an isolated disposable test key, then signs the release with the configured owner key if present. The test key and test APK are never uploaded. Partial signing configuration fails closed; the stable certificate must match the configured pin, and the APK must be non-debuggable with the correct app ID and versionCode. The stable artifact contains the APK, public certificate fingerprint, permissions, native plugin list, package/version metadata, checksum and installation instructions, never the key. This is private sideloading, not Play Store publication.
+
+Before updating on the phone, export and verify a complete backup. Obtain the currently installed base APK (for example, inspect `adb shell pm path com.jungssunkim.whiskycabinet` and use `adb pull` on the reported base APK path). Then run the read-only preflight:
+
+```sh
+bash scripts/check-android-upgrade.sh current-installed-base.apk cabinet-stable.apk
+```
+
+This verifies both APK signatures, exact app ID, single signer certificate equality and non-decreasing versionCode. A mismatch is a hard failure, not an instruction to uninstall. It does not install anything or verify database migration on a physical phone. Check the distribution SHA-256 separately and export/verify the backup. With matching signing identity and a non-decreasing versionCode, use `adb install -r cabinet-stable.apk` or Android's normal update installer; never uninstall to bypass a signature mismatch. Reopen and verify bottle count, photos, notes and backups. The actual S24 Ultra acceptance test remains outstanding until performed on the device.
+
+## Android 16 emulator gate
+
+Every successful Android APK build runs the API 36 emulator gate, including changes outside OCR code. A successful compile alone is not a verified APK. The native-smoke job must also succeed. It installs the debug APK, verifies the runtime Camera/Filesystem/Share plugins, launches/cancels the Android camera and gallery activities, exercises the real system Back action, injects a synthetic photo into the Android WebView, registers a bottle, replaces the same-version APK with adb install -r and verifies the saved photo survives. This is an emulator test, not proof of physical camera exposure, S24 Ultra compatibility or an owner-signed version upgrade. No emulator user data or keys are uploaded, only transient test logs/screenshots.
+## On-device label recognition
+
+The generated Android app registers LabelText before Capacitor initializes. Bundled ML Kit Latin, Korean, Japanese and Chinese text models (16.0.1) operate on bounded image data, without sending the label photo to an OCR server. The web/Tesseract fallback can require an internet connection to download language models. A synthetic wine-label emulator test invokes the actual native plugin. The OCR result is an editable draft, not product authentication. The bundled models increase APK size; check CI and physical-device performance before distribution.
+
+## OCR correction and paired reading
+
+The scan view supports optional, bounded fine-angle correction, symmetric trapezoid width correction, cylindrical edge expansion and local illumination balancing. The stored bottle photo is not changed. Preview and adjust manually; this is not automatic perspective detection and cannot recover clipped or saturated highlights. Android automatic character-model comparison is optional: it tries Latin first, then Korean, Japanese and Simplified Chinese models when needed, with a 25-second native comparison budget. It selects based on recognized script and structured label evidence, not guaranteed language identification. Two photos can be read sequentially with a single action; cancel preserves completed text, and resume reads only missing sides. Existing corrected text is never silently replaced.
+
+## Private real-photo OCR benchmark
+
+Keep your own photos and manifest under the gitignored `ocr-local-private/` directory or outside the repository. Start `npm run dev -- --host 127.0.0.1`, then run `node qa/local-photo-ocr-benchmark.cjs ocr-local-private/manifest.json`. The manifest is an array of `{id,photo,side,language,expected,crop?,correction?}` entries, with relative image paths and independently confirmed expected label fields. Example: `[{"id":"wine-1","photo":"front.jpg","side":"front","language":"eng","expected":{"vintage":2024,"ingredients":"Cabernet Sauvignon"},"correction":{"localLight":true}}]`. It compares the browser OCR baseline with optional corrections; reports per-field match/mismatch and decode/preprocessing/OCR times without including image contents, paths or raw text. Tesseract can download its model from its existing CDNs. This is not the Android native ML Kit benchmark, and no personal photos belong in CI or GitHub. The UI also provides top-brand and lower-label crop presets with explicit insertion into existing OCR text.
+
+### OCR resource lifetime
+
+The Android plugin retains at most one recognizer for 30 seconds of idle time. Latin languages share the same model, and changing script closes the previous model. Activity destruction releases the idle model; active inference releases its bitmap before completing the JS call. The app computes the contrast-enhanced retry image only when an engine needs it, and memoizes it for the current request. Native smoke tests verify reuse and timings without requiring a device-specific speed threshold.
+
+Focused upper/lower OCR crops use block segmentation first in the browser fallback, with sparse segmentation as the retry. The optional photo quality check samples the selected region to provide size, brightness and contrast guidance; it does not infer actual OCR accuracy, focus or glare from brightness alone.

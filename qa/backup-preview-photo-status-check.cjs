@@ -1,0 +1,11 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const source = fs.readFileSync("src/pages/BackupPage.tsx", "utf8");
+assert.match(source, /pendingPhotos = pending\?\.bottles\.reduce/, "preview must count imported photos");
+assert.match(source, /Number\(!!bottle\.bottleImageUrl\) \+ Number\(!!bottle\.originalBottleImageUrl\)/, "front and original photo fields must both count");
+assert.match(source, /pendingStatuses = pending\?\.bottles\.reduce/, "preview must summarize all status types");
+assert.match(source, /status === "wishlist" \? "위시리스트"/, "wishlist must not be mislabeled owned");
+assert.match(source, /사진 \{pendingPhotos\}장/, "photo count must appear in preview");
+assert.match(source, /\{statusLabel\(b\.status\)\}/, "each imported bottle must show its actual status");
+assert.match(source, /onRestore\(pending\.bottles, mode\)/, "preview must not alter restore data");
+console.log("backup photo and status preview checks passed");

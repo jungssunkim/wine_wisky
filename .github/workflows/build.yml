@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,7 +29,14 @@ jobs:
         run: npm run build
 
       - name: Install test browser
-        run: npx playwright install --with-deps chromium
+        # Transient CDN/apt failures must not skip the entire regression suite.
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then exit 0; fi
+            echo "Playwright install failed (attempt $attempt/3)"
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
+          done
+          exit 1
 
       - name: Check mobile flows and local persistence
         run: |
@@ -43,13 +50,92 @@ jobs:
           npm run test:mobile
           npm run test:persistence
           npm run test:manual
+          node qa/photo-compression-fallback-check.cjs
+          node qa/heic-bitmap-fallback-check.cjs
           npm run test:backup
+          node qa/photo-registration-check.cjs
+          node qa/scan-photo-reselect-check.cjs
+          node qa/scan-photo-undo-check.cjs
+          node qa/scan-rear-undo-check.cjs
+          node qa/scan-label-swap-check.cjs
+          node qa/scan-rear-promote-check.cjs
+          node qa/scan-drop-photo-check.cjs
+          node qa/scan-photo-pair-drop-check.cjs
+          node qa/rear-gallery-pair-check.cjs
+          node qa/android-camera-cancel-check.cjs
+          node qa/scan-camera-availability-check.cjs
+          node qa/scan-paste-photo-check.cjs
+          node qa/scan-native-error-fallback-check.cjs
+          node qa/photo-input-multisource-check.cjs
+          node qa/photo-input-signature-check.cjs
+          node qa/photo-drop-mime-fallback-check.cjs
+          node qa/editor-save-rejection-check.cjs
+          node qa/editor-save-concurrency-check.cjs
+          node qa/photo-removal-undo-check.cjs
+          node qa/android-back-check.cjs
           npm run test:ocr
+          node qa/label-accuracy-check.cjs
+          node qa/label-correction-check.cjs
+          node qa/label-photo-quality-check.cjs
+          node qa/ocr-benchmark-check.cjs
+          node qa/local-photo-benchmark-check.cjs
+          node qa/label-fields-check.cjs
+          node qa/smart-label-ocr-check.cjs
+          node qa/label-auto-script-check.cjs
+          node qa/scan-ocr-retry-review-check.cjs
+          node qa/label-front-back-check.cjs
+          node qa/scan-paired-ocr-check.cjs
+          node qa/saved-label-match-check.cjs
           npm run test:pairing
           npm run test:management
+          node qa/review-fixes-check.cjs
+          node qa/extended-check.cjs
+          node qa/stability-check.cjs
+          node qa/inventory-check.cjs
+          node qa/my-check.cjs
+          node qa/backup-restore-guard-check.cjs
+          node qa/backup-result-preview-check.cjs
+          node qa/native-photo-check.cjs
+          node qa/native-photo-mime-mismatch-check.cjs
+          node qa/native-bridge-priority-check.cjs
+          node qa/native-photo-store-check.cjs
+          node qa/native-photo-quota-boundary-check.cjs
+          node qa/native-photo-stage-atomic-check.cjs
+          node qa/native-photo-single-quota-check.cjs
+          node qa/native-photo-malformed-batch-check.cjs
+          node qa/native-backup-share-check.cjs
+          node qa/backup-export-concurrency-check.cjs
+          node qa/recovery-download-mime-check.cjs
+          node qa/native-store-check.cjs
+          node qa/native-backup-size-guard-check.cjs
+          node qa/native-legacy-previous-protection-check.cjs
+          node qa/native-blocked-mutation-check.cjs
+          node qa/native-missing-current-check.cjs
+          node qa/native-previous-guard-check.cjs
+          node qa/native-archived-write-guard-check.cjs
+          node qa/native-archived-initialization-check.cjs
+          node qa/native-unknown-record-check.cjs
+          node qa/legacy-recovery-check.cjs
+          node qa/legacy-oversize-check.cjs
+          node qa/wishlist-check.cjs
+          node qa/wishlist-volume-check.cjs
+          node qa/barcode-check.cjs
+          node qa/external-product-check.cjs
+          node qa/catalog-check.cjs
+          node qa/cutout-check.cjs
+          node qa/smart-pairing-check.cjs
+          node qa/preferences-expiry-check.cjs
 
       - name: Check production build under repository path
         run: node qa/production-check.cjs
+
+      - name: Upload OCR benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocr-benchmark
+          path: /tmp/cabinet-ocr-benchmark.json
+          if-no-files-found: warn
 
       - name: Upload mobile screenshots
         uses: actions/upload-artifact@v4
@@ -72,7 +158,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write

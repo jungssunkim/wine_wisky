@@ -1,0 +1,11 @@
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+const source = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
+const tail = source.slice(source.lastIndexOf("}catch(e){"));
+assert.match(tail, /USER_CANCELLED/);
+assert.match(tail, /OS-PLUG-CANC/);
+assert.match(tail, /취소했/);
+assert.match(tail, /throw e;/);
+assert.match(tail, /return undefined;/);
+assert.ok(!/\/cancel\|cancelled\|canceled\/i/.test(tail), "avoid broad cancel substring matching");
+console.log("Native picker cancellation and error propagation checks passed");
