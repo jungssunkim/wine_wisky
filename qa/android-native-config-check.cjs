@@ -40,6 +40,9 @@ try{
  const labelPlugin=fs.readFileSync(path.join(path.dirname(activity),'LabelTextPlugin.java'),'utf8');
  assert.match(labelPlugin,/@CapacitorPlugin\(name = "LabelText"\)/);
  assert.match(labelPlugin,/InputImage\.fromBitmap/);
+ assert.match(labelPlugin,/MODEL_IDLE_MS = 30000L/);
+ assert.match(labelPlugin,/protected void handleOnDestroy\(\)/);
+ assert.match(labelPlugin,/finishRecognition\(result != null\);[\s\S]*call.resolve\(result\)/);
  for(const name of ['text-recognition','text-recognition-korean','text-recognition-japanese','text-recognition-chinese']){
   const dependency="com.google.mlkit:"+name+":16.0.1";
   assert.equal(fs.readFileSync(gradle,'utf8').split(dependency).length-1,1);

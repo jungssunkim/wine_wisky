@@ -16,7 +16,7 @@ function resultScore(result: OcrResult, side: LabelSide): number {
   // Avoid selecting a high-confidence one-word fragment over the full label.
   return labelQuality(result.text,side) + confidence * Math.min(1, usefulCharacters(result.text) / 35) * 0.15;
 }
-export function readLabel(photo: string, onProgress: (message: string) => void, language: OcrLanguage = "eng", retryPhoto?: string, side: LabelSide = "front") {
+export function readLabel(photo: string, onProgress: (message: string) => void, language: OcrLanguage = "eng", retryPhoto?: string | (()=>string), side: LabelSide = "front") {
   const langs = language === "eng" ? "eng" : language + "+eng";
   let stopped = false;
   let worker: Worker | undefined;
@@ -92,7 +92,8 @@ export function readLabel(photo: string, onProgress: (message: string) => void, 
         if (!stopped && retryPhoto && ((result.confidence ?? 0) < 75 || !labelIsAdequate(result.text,side))) {
           onProgress("글자 대비를 높여 다시 읽고 있어요…");
           try {
-            const retry = await recognize(retryPhoto, "6");
+            const retrySource=typeof retryPhoto==="function"?retryPhoto():retryPhoto;
+            const retry = await recognize(retrySource, "6");
             const previous=result;
             if (resultScore(retry,side) > resultScore(result,side) || (!result.text.trim() && retry.text.trim())) result = retry;
             result={...result,text:reconcileLabelEvidence(result.text,result===retry?previous.text:retry.text,side)};

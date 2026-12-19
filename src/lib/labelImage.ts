@@ -12,7 +12,7 @@ export function normalizeLabelCrop(crop: boolean | LabelCrop): LabelCrop {
   return {left:edge(crop.left,35),right:edge(crop.right,35),top,bottom};
 }
 /** Keep recognition pixels separate from the persisted bottle thumbnail. */
-export async function prepareLabelImages(source: string, crop: boolean | LabelCrop = false, correction:Partial<LabelCorrection> = {}): Promise<{primary: string; retry: string}> {
+export async function prepareLabelInput(source: string, crop: boolean | LabelCrop = false, correction:Partial<LabelCorrection> = {}): Promise<{primary: string; getRetry:()=>string}> {
   const image = new Image();
   image.src = source;
   await image.decode();
@@ -57,16 +57,19 @@ export async function prepareLabelImages(source: string, crop: boolean | LabelCr
   // On a portrait photo with no user crop, a second pass ignores a modest
   // amount of background. Never override a manually selected recognition area.
   const autoCenter=width/height<0.85 && Object.values(edges).every(v=>v===0);
+  let cachedRetry:string|undefined;
+  const getRetry=()=>{
+  if(cachedRetry!==undefined)return cachedRetry;
   const {canvas,ctx,cropWidth,cropHeight}=autoCenter?render({left:10,right:10,top:0,bottom:0}):first;
   const pixels = ctx.getImageData(border, border, cropWidth, cropHeight);
   const histogram = new Uint32Array(256);
-  const gray = new Uint8Array(cropWidth * cropHeight);
-  for (let i = 0, j = 0; i < pixels.data.length; i += 4, j++) {
+  const pixelCount=cropWidth*cropHeight;
+  for (let i = 0; i < pixels.data.length; i += 4) {
     const value = Math.round(0.299 * pixels.data[i] + 0.587 * pixels.data[i+1] + 0.114 * pixels.data[i+2]);
-    gray[j] = value; histogram[value]++;
+    pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=value; histogram[value]++;
   }
   const quantile = (fraction: number) => {
-    const target = gray.length * fraction;
+    const target = pixelCount * fraction;
     let cumulative = 0;
     for (let value = 0; value < 256; value++) {
       cumulative += histogram[value];
@@ -76,10 +79,18 @@ export async function prepareLabelImages(source: string, crop: boolean | LabelCr
   };
   const low = quantile(0.03), high = quantile(0.97);
   const span = Math.max(40, high - low);
-  for (let i = 0, j = 0; i < pixels.data.length; i += 4, j++) {
-    const value = Math.max(0, Math.min(255, Math.round((gray[j] - low) * 255 / span)));
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const value = Math.max(0, Math.min(255, Math.round((pixels.data[i] - low) * 255 / span)));
     pixels.data[i] = pixels.data[i+1] = pixels.data[i+2] = value;
   }
   ctx.putImageData(pixels, border, border);
-  return { primary, retry: canvas.toDataURL("image/png") };
+  cachedRetry=canvas.toDataURL("image/png");
+  return cachedRetry;
+  };
+  return {primary,getRetry};
+}
+/** Eager compatibility helper for existing diagnostics and benchmark tools. */
+export async function prepareLabelImages(source:string,crop:boolean|LabelCrop=false,correction:Partial<LabelCorrection>={}){
+  const input=await prepareLabelInput(source,crop,correction);
+  return {primary:input.primary,retry:input.getRetry()};
 }

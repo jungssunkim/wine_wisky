@@ -82,7 +82,7 @@ async function openCdp(){
   console.log('Bundled on-device ML Kit wine label recognition PASS');
   const nativeResults=[];
   for(const fixture of [...cases,...stressCases]){
-   const expression='(async()=>{const source=('+renderLabel.toString()+')('+JSON.stringify(fixture)+');const started=performance.now();const result=await window.Capacitor.nativePromise("LabelText","recognize",{image:source,language:"eng"});return {text:result.text,elapsedMs:Math.round(performance.now()-started)};})()';
+   const expression='(async()=>{const source=('+renderLabel.toString()+')('+JSON.stringify(fixture)+');const started=performance.now();const result=await window.Capacitor.nativePromise("LabelText","recognize",{image:source,language:"eng"});return {text:result.text,modelReused:result.modelReused,nativeElapsedMs:result.elapsedMs,elapsedMs:Math.round(performance.now()-started)};})()';
    const result=await cdp.evaluate(expression,90000);
    // Native raw text is checked separately from the web field extractor.
    // Ignore only whitespace and spacing before the percent symbol.
@@ -92,6 +92,10 @@ async function openCdp(){
    console.log('Native OCR benchmark '+fixture.id+': '+result.text.replace(/\s+/g,' ')+' ('+result.elapsedMs+'ms)');
   }
   fs.writeFileSync('android-smoke-report/native-ocr-benchmark.json',JSON.stringify({synthetic:true,cases:nativeResults},null,2));
+  assert.equal(nativeResults[0].modelReused,true,'initial Latin warmup must be reused');
+  assert(nativeResults.every(row=>row.modelReused===true),'sequential Latin passes must reuse one native model');
+  assert(nativeResults.every(row=>Number.isFinite(row.nativeElapsedMs)&&row.nativeElapsedMs>=0));
+  console.log('Native single-model reuse and inference timing PASS');
   assert.match(nativeResults[0].text,/CABERNET\s+SAUVIGNON/i);assert.match(nativeResults[0].text,/2024/);assert.match(nativeResults[0].text,/MAULE\s+VALLEY/i);
   assert.match(nativeResults[1].text,/13[.,]5\s*%/);assert.match(nativeResults[1].text,/750\s*ML/i);
   assert.match(nativeResults[2].text,/12\s+YEARS/i);assert.match(nativeResults[2].text,/43\s*%/);

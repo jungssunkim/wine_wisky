@@ -6,7 +6,7 @@ import type { Bottle } from "../types";
 import { categories } from "../data/categories";
 import { hasNativeCameraBridge, hasInstalledNativeCamera, isNativeAndroid, nativePhoto } from "../lib/nativeBridge";
 import { prepareLabelPhoto } from "../lib/bottlePhoto";
-import { prepareLabelImages, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, brandLabelCrop, lowerLabelCrop, type LabelCrop } from "../lib/labelImage";
+import { prepareLabelInput, normalizeLabelCrop, fullLabelCrop, centerLabelCrop, brandLabelCrop, lowerLabelCrop, type LabelCrop } from "../lib/labelImage";
 import { defaultLabelCorrection, normalizeLabelCorrection, type LabelCorrection } from "../lib/labelCorrection";
 import type { OcrSelection } from "../lib/labelScript";
 import { readSmartLabel, hasNativeLabelOcr, formatLabelOcrReport } from "../lib/smartLabelOcr";
@@ -373,7 +373,7 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     const token=++generation.current;
     setBusy(true);setError("");
     try{
-      const result=await prepareLabelImages(ocrSource.current??photo,crop,correction);
+      const result=await prepareLabelInput(ocrSource.current??photo,crop,correction);
       if(generation.current===token)setCorrectionPreview({photo,value:correction,crop,image:result.primary});
     }catch(e){if(generation.current===token)setError(e instanceof Error?e.message:"보정 미리보기에 실패했어요.");}
     finally{if(generation.current===token)setBusy(false);}
@@ -386,9 +386,9 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     try {
       setMessage("고해상도 라벨을 준비하고 있어요…");
       const source = side === "front" ? ocrSource.current : backOcrSource.current;
-      const inputs = await prepareLabelImages(source ?? chosen, side === "front" ? crop : false, side==="front"?correction:{});
+      const inputs = await prepareLabelInput(source ?? chosen, side === "front" ? crop : false, side==="front"?correction:{});
       if (generation.current !== token) return;
-      const job = readSmartLabel(inputs.primary, inputs.retry, value => { if (generation.current === token) setMessage(value); }, language, preferNative, side);
+      const job = readSmartLabel(inputs.primary, inputs.getRetry, value => { if (generation.current === token) setMessage(value); }, language, preferNative, side);
       task.current = job;
       const result = await job.promise;
       if (generation.current !== token) return;
@@ -432,9 +432,9 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         try{
           setMessage(label+" 라벨을 준비하고 있어요…");
           const source=side==="front"?(ocrSource.current??photo):(backOcrSource.current??backPhoto);
-          const inputs=await prepareLabelImages(source,side==="front"?crop:false,side==="front"?correction:{});
+          const inputs=await prepareLabelInput(source,side==="front"?crop:false,side==="front"?correction:{});
           if(generation.current!==token)return;
-          const job=readSmartLabel(inputs.primary,inputs.retry,value=>{if(generation.current===token)setMessage(label+" · "+value);},language,true,side);
+          const job=readSmartLabel(inputs.primary,inputs.getRetry,value=>{if(generation.current===token)setMessage(label+" · "+value);},language,true,side);
           task.current=job;
           const result=await job.promise;
           if(generation.current!==token)return;

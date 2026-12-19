@@ -3,6 +3,9 @@ package com.jungssunkim.whiskycabinet;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.Base64;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -21,6 +24,68 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @CapacitorPlugin(name = "LabelText")
 public class LabelTextPlugin extends Plugin {
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private final Object modelLock = new Object();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private static final long MODEL_IDLE_MS = 30000L;
+    private TextRecognizer cachedClient;
+    private String cachedModel;
+    private boolean destroyed;
+    private final Runnable releaseIdle = () -> {
+        synchronized (modelLock) {
+            if (!running.get()) closeCachedModel();
+        }
+    };
+
+    private String modelKey(String language) {
+        switch (language) {
+            case "kor": case "jpn": case "chi_sim": return language;
+            default: return "latin";
+        }
+    }
+
+    // Called only with modelLock held. Retain at most one script model.
+    private void closeCachedModel() {
+        TextRecognizer previous = cachedClient;
+        cachedClient = null;
+        cachedModel = null;
+        if (previous != null) previous.close();
+    }
+
+    private TextRecognizer acquireModel(String language) {
+        synchronized (modelLock) {
+            if (destroyed) throw new IllegalStateException("OCR plugin destroyed");
+            mainHandler.removeCallbacks(releaseIdle);
+            String model = modelKey(language);
+            if (cachedClient != null && !model.equals(cachedModel)) closeCachedModel();
+            if (cachedClient == null) {
+                cachedClient = recognizer(language);
+                cachedModel = model;
+            }
+            return cachedClient;
+        }
+    }
+
+    private void finishRecognition(boolean success) {
+        synchronized (modelLock) {
+            try {
+                if (!success || destroyed) closeCachedModel();
+            } finally {
+                running.set(false);
+                if (success && !destroyed) mainHandler.postDelayed(releaseIdle, MODEL_IDLE_MS);
+            }
+        }
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        synchronized (modelLock) {
+            destroyed = true;
+            mainHandler.removeCallbacks(releaseIdle);
+            if (!running.get()) closeCachedModel();
+            // Active inference owns its bitmap until its completion callback.
+        }
+        super.handleOnDestroy();
+    }
 
     private TextRecognizer recognizer(String language) {
         switch (language) {
@@ -44,9 +109,12 @@ public class LabelTextPlugin extends Plugin {
               "ita".equals(language) || "deu".equals(language) || "por".equals(language))) {
             call.reject("Unsupported OCR language"); return;
         }
-        if (!running.compareAndSet(false, true)) { call.reject("OCR is already running"); return; }
+        synchronized (modelLock) {
+            if (destroyed || !running.compareAndSet(false, true)) { call.reject("OCR is unavailable or already running"); return; }
+            mainHandler.removeCallbacks(releaseIdle);
+        }
+        final long started = SystemClock.elapsedRealtime();
         Bitmap bitmap = null;
-        TextRecognizer client = null;
         try {
             byte[] bytes = Base64.decode(image.substring(image.indexOf(',') + 1), Base64.DEFAULT);
             BitmapFactory.Options bounds = new BitmapFactory.Options();
@@ -59,29 +127,35 @@ public class LabelTextPlugin extends Plugin {
             }
             bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
             if (bitmap == null) throw new IllegalArgumentException("Unreadable OCR image");
-            client = recognizer(language);
+            final boolean reused;
+            final TextRecognizer client;
+            synchronized (modelLock) {
+                reused = cachedClient != null && modelKey(language).equals(cachedModel);
+                client = acquireModel(language);
+            }
             final Bitmap ownedBitmap = bitmap;
-            final TextRecognizer ownedClient = client;
             client.process(InputImage.fromBitmap(bitmap, 0)).addOnCompleteListener(task -> {
+                JSObject result = null;
                 try {
-                    if (!task.isSuccessful() || task.getResult() == null) {
-                        call.reject("On-device label recognition failed");
-                    } else {
+                    if (task.isSuccessful() && task.getResult() != null) {
                         String text = task.getResult().getText().trim();
-                        JSObject result = new JSObject();
+                        result = new JSObject();
                         result.put("text", text.substring(0, Math.min(2000, text.length())));
-                        call.resolve(result);
+                        result.put("modelReused", reused);
+                        result.put("elapsedMs", SystemClock.elapsedRealtime() - started);
                     }
                 } finally {
-                    ownedClient.close();
                     ownedBitmap.recycle();
-                    running.set(false);
+                    // Release the single-flight guard BEFORE resolving JS, so
+                    // sequential front/rear or script passes can start safely.
+                    finishRecognition(result != null);
                 }
+                if (result == null) call.reject("On-device label recognition failed");
+                else call.resolve(result);
             });
         } catch (Exception error) {
-            if (client != null) client.close();
             if (bitmap != null) bitmap.recycle();
-            running.set(false);
+            finishRecognition(false);
             call.reject("Unable to prepare on-device label recognition");
         }
     }

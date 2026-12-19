@@ -14,6 +14,7 @@ export function hasNativeLabelOcr():boolean {
 export type LabelOcrReport = {
  engine: "ML Kit" | "Tesseract" | "ML Kit + Tesseract" | "none";
  nativeAttempts: number;
+ nativeModelReuses?:number;
  nativeStatus: "not-attempted" | "ok" | "weak" | "error" | "timeout";
  webAttempted: boolean;
  elapsedMs: number;
@@ -25,6 +26,7 @@ export function formatLabelOcrReport(report:LabelOcrReport):string {
  const engine=report.engine==="ML Kit"?"기기 내장 OCR (ML Kit)":report.engine==="Tesseract"?"보조 OCR (Tesseract)":report.engine==="ML Kit + Tesseract"?"내장 + 보조 OCR 보완":"인식 결과 없음";
  const details=[engine,elapsed];
  if(report.autoModels?.length)details.push("자동 문자 모델: "+(report.selectedModel??"eng")+" ("+report.autoModels.length+"개 비교)");
+ if(report.nativeModelReuses)details.push("내장 모델 재사용 "+report.nativeModelReuses+"회");
  if(report.nativeAttempts>1)details.push("내장 재인식 "+report.nativeAttempts+"회");
  if(report.webAttempted&&report.nativeAttempts)details.push("보조 엔진 비교");
  if(report.nativeStatus==="timeout")details.push("내장 인식 시간 초과");
@@ -42,7 +44,7 @@ function uniqueEvidenceLines(value:string):string {
   seen.add(key);return true;
  }).join("\n");
 }
-export function readSmartLabel(primary:string,retry:string,onProgress:(message:string)=>void,language:OcrSelection,preferNative=true,side:LabelSide="front") {
+export function readSmartLabel(primary:string,retry:string|(()=>string),onProgress:(message:string)=>void,language:OcrSelection,preferNative=true,side:LabelSide="front") {
  const started=performance.now();
  const auto=language==="auto";
  let selectedModel:OcrLanguage=auto?"eng":language as OcrLanguage;
@@ -71,7 +73,8 @@ export function readSmartLabel(primary:string,retry:string,onProgress:(message:s
      const args={image,language:model};
      const native=cap.nativePromise?cap.nativePromise("LabelText","recognize",args):cap.Plugins!.LabelText!.recognize(args);
      try{
-      const response=await Promise.race([native,cancelSignal,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error("native OCR timeout")),auto?Math.max(1,Math.min(15000,nativeDeadline-performance.now())):15000)})]) as {text?:unknown};
+      const response=await Promise.race([native,cancelSignal,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error("native OCR timeout")),auto?Math.max(1,Math.min(15000,nativeDeadline-performance.now())):15000)})]) as {text?:unknown;modelReused?:boolean};
+      if(response?.modelReused===true)report.nativeModelReuses=(report.nativeModelReuses??0)+1;
       check();
       return typeof response?.text==="string"?response.text.slice(0,2000).trim():"";
      }finally{clearTimeout(timer);}
@@ -93,7 +96,8 @@ export function readSmartLabel(primary:string,retry:string,onProgress:(message:s
     if(report.nativeStatus==="ok")return finish(nativeText,"ML Kit");
     if(retry!==primary){
      onProgress("기기에서 라벨 대비를 높여 다시 읽고 있어요…");
-     const enhanced=await nativePass(retry);
+     const retrySource=typeof retry==="function"?retry():retry;
+     const enhanced=retrySource===primary?nativeText:await nativePass(retrySource);
      const previous=nativeText;
      if(labelQuality(enhanced,side)>labelQuality(nativeText,side))nativeText=enhanced;
      nativeText=reconcileLabelEvidence(nativeText,nativeText===enhanced?previous:enhanced,side);

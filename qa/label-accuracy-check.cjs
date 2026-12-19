@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
   await page.goto('http://127.0.0.1:5173');
   const result=await page.evaluate(async()=>{
    const {prepareLabelPhoto}=await import('/src/lib/bottlePhoto.ts');
-   const {prepareLabelImages}=await import('/src/lib/labelImage.ts');
+   const {prepareLabelImages,prepareLabelInput}=await import('/src/lib/labelImage.ts');
    const canvas=document.createElement('canvas');canvas.width=1600;canvas.height=2400;
    const ctx=canvas.getContext('2d');ctx.fillStyle='#57534e';ctx.fillRect(0,0,1600,2400);
    ctx.fillStyle='#e9d8b1';ctx.fillRect(360,210,880,1980);
@@ -20,7 +20,9 @@ const assert = require('node:assert/strict');
    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
    const pair=await prepareLabelPhoto(new File([blob],'synthetic-wine-label.png',{type:'image/png'}));
    const dimensions=async source=>{const i=new Image();i.src=source;await i.decode();return [i.naturalWidth,i.naturalHeight]};
+   const lazy=await prepareLabelInput(pair.ocrSource,false);
    const full=await prepareLabelImages(pair.ocrSource,false);
+   if(lazy.primary!==full.primary||lazy.getRetry()!==full.retry||lazy.getRetry()!==full.retry)throw Error('Lazy retry must be equivalent and memoized');
    const center=await prepareLabelImages(pair.ocrSource,true);
    const custom=await prepareLabelImages(pair.ocrSource,{left:20,right:25,top:10,bottom:15});
    const tiny=document.createElement("canvas");tiny.width=170;tiny.height=340;tiny.getContext("2d").drawImage(canvas,0,0,170,340);
