@@ -106,7 +106,7 @@ assert.doesNotMatch(source, /Number\.isFinite\(reportedSize\)&&reportedSize>/);
 assert.doesNotMatch(source, /\/\/[^\r\n]*\\n[^\r\n]*chunks\.push/);
 // Galaxy HEIF containers may declare a generic major brand and HEIC as a
 // compatible brand; reject unrelated ISO BMFF and truncated brand tables.
-assert.match(readFileSync("src/lib/bottlePhoto.ts", "utf8"), /export function hasHeicBrand/);
+assert.match(fs.readFileSync("src/lib/bottlePhoto.ts", "utf8"), /export function hasHeicBrand/);
 (async () => {
  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
  try {
