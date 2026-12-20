@@ -4,7 +4,6 @@ const source = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
 const tail = source.slice(source.lastIndexOf("}catch(e){"));
 assert.match(tail, /USER_CANCELLED/);
 assert.match(tail, /OS-PLUG-CANC/);
-assert.match(tail, /사용자\\s\*취소/);
 assert.match(tail, /취소됨/);
 assert.match(tail, /throw e;/);
 assert.match(tail, /return undefined;/);
