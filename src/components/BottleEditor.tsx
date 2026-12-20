@@ -91,8 +91,17 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     if(!input){setError("사진 선택기를 열지 못했어요. 다시 시도해 주세요.");return;}
     // Reset before opening: selecting the same photo after cancelling or
     // a failed decode must still emit change in Android's document picker.
-    input.value="";
-    input.click();
+    try {
+      input.value="";
+      input.click();
+    } catch {
+      // Some Android WebViews reject programmatic file picker activation.
+      // Keep the current photo and expose an explicit alternative picker.
+      setFallbackSource(source);
+      setError(source === "CAMERA"
+        ? "카메라 선택기를 열지 못했어요. 갤러리에서 선택하거나 다른 촬영 방법을 이용해 주세요."
+        : "사진 선택기를 열지 못했어요. 다른 사진 선택 방법을 이용해 주세요.");
+    }
   }
   async function selectPhoto(file?: File) {
     // Cancelling the system picker is not a photo failure. Preserve the preview
