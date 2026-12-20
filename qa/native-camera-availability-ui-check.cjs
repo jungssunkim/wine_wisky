@@ -1,0 +1,11 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const editor = fs.readFileSync("src/components/BottleEditor.tsx", "utf8");
+const bridge = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
+assert.match(editor, /import\s*\{[^}]*hasInstalledNativeCamera[^}]*\}\s*from\s*["']\.\.\/lib\/nativeBridge["']/);
+assert.match(editor, /\{isNativeAndroid\(\)\s*&&\s*hasInstalledNativeCamera\(\)\s*&&\s*<>/);
+assert.doesNotMatch(editor, /hasNativeCameraBridge\(\)/);
+assert.match(bridge, /export function hasInstalledNativeCamera\(\)\{return isNativeAndroid\(\) && cap\(\)\?\.isPluginAvailable\?\.\("Camera"\)===true;\}/);
+assert.match(editor, /onClick=\{\(\) => pickPhoto\("CAMERA"\)\}/);
+assert.match(editor, /onClick=\{\(\) => pickPhoto\("PHOTOS"\)\}/);
+console.log("Android camera native availability and system picker fallback PASS");
