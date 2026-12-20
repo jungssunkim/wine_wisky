@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 // visible editor, not only via the Android hardware back button. The request
 // generation invalidates any late result, preserving the old photo and draft.
 const editorSource=require("node:fs").readFileSync("src/components/BottleEditor.tsx","utf8");
-assert.match(editorSource, /\{busy && <button type="button" className="secondary-button" onClick=\{\(\) => \{ request\.current \+= 1; setBusy\(false\); setFallbackSource\(undefined\); setError\("사진 처리를 취소했어요\. 이전 사진과 입력 내용은 그대로 유지됩니다\."\); \}\}>사진 처리 취소<\/button>\}/);
+// Cancellation is exercised through the rendered button in photo-removal-undo-check.cjs.\n// Keep the request-generation checks here; do not pin duplicate JSX markup.\nassert.match(editorSource, /request\.current \+= 1/);
 assert.match(editorSource, /if \(request\.current === token\) \{setReplacedPhoto\(photo \? \{photo,original:originalPhoto\} : undefined\);setPhoto\(result\)/);
 assert.match(editorSource, /if \(request\.current === token\) setBusy\(false\)/);
 
