@@ -96,26 +96,15 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  const candidates=[usableLocalPath(photo?.webPath),usableLocalPath(photo?.path && cap()?.convertFileSrc?.(photo.path)),usableLocalPath(photo?.webPath && cap()?.convertFileSrc?.(photo.webPath))]
   .filter((value):value is string=>!!value);
  if(!candidates.length)throw new Error("카메라에서 사진 경로를 전달하지 않았어요. 기본 사진 선택 버튼을 이용해 주세요.");
- let response:Response|undefined;
  let fetchError:unknown;
+ // A successful HTTP status is not enough: providers can serve truncated or
+ // corrupt bytes. Validate each local candidate fully before accepting it.
  for(const candidate of new Set(candidates)){
   try{
-   const result=await fetch(candidate,{redirect:"error"});
-   if(result.redirected)throw new Error("카메라 사진의 리디렉션 경로를 확인하지 못했어요.");
-   if(!result.ok)throw new Error("사진을 읽지 못했어요.");
-   if(result.url&&!usableLocalPath(result.url))throw new Error("카메라 사진 경로가 올바르지 않습니다.");
-   // A provider can return an HTML error page or a partial response with HTTP 200/206.
-   // Try the converted native file URL before giving up on the photo entirely.
-   if(result.status===206)throw new Error("사진 데이터가 일부만 전송되었습니다.");
-   const candidateType=result.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
-   if(candidateType && candidateType!=="application/octet-stream" && !["image/jpeg","image/png","image/webp","image/heic","image/heif"].includes(candidateType))
-    throw new Error("사진 파일 형식이 올바르지 않습니다.");
-   response=result;
-   break;
-  }catch(error){fetchError=error;}
- }
- if(!response)throw fetchError instanceof Error?fetchError:new Error("사진을 읽지 못했어요.");
- if(!response.ok)throw new Error("사진을 읽지 못했어요.");
+   const response=await fetch(candidate,{redirect:"error"});
+   if(response.redirected)throw new Error("카메라 사진의 리디렉션 경로를 확인하지 못했어요.");
+   if(!response.ok)throw new Error("사진을 읽지 못했어요.");
+   if(response.url&&!usableLocalPath(response.url))throw new Error("카메라 사진 경로가 올바르지 않습니다.");
  // fetch follows redirects by default; reject a redirected remote destination.
  if(response.redirected)throw new Error("카메라 사진의 리디렉션 경로를 확인하지 못했어요.");
  if(response.url){
@@ -193,6 +182,9 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
   // Metadata disagrees; the magic bytes determine the safe file extension.
  }
  return new File([blob],"bottle."+ (normalizedMime==="image/jpeg"?"jpg":normalizedMime.split("/")[1]),{type:normalizedMime});
+  }catch(error){fetchError=error;}
+ }
+ throw fetchError instanceof Error?fetchError:new Error("사진을 읽지 못했어요.");
  }catch(e){
   // Android Camera reports a user-dismissed picker as a rejected promise.
   // Treat only explicit cancellation codes/messages as cancellation; real
