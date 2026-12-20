@@ -226,7 +226,7 @@ assert.match(fs.readFileSync("src/lib/bottlePhoto.ts", "utf8"), /export function
     recoveredFromTruncated = recoveredTruncated?.size === jpegBytes.length;
     window.fetch = normalFetch;
     window.Capacitor = { getPlatform: () => "android", Plugins: { Camera: { getPhoto: async () => ({ webPath: photoPath, format: photoFormat }) } } };
-    assert.ok(recoveredFromCorrupt && recoveredFromTruncated, "native camera must retry converted path after invalid HTTP 200 bytes");
+    if (!recoveredFromCorrupt || !recoveredFromTruncated) throw new Error("native camera must retry converted path after invalid HTTP 200 bytes");
     photoPath = "/mock-photo";
     photoFormat = "gif";
     // A stale format label must not reject valid JPEG bytes from a gallery provider.
