@@ -200,7 +200,7 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
   const error=e as {code?:unknown;message?:unknown}|null;
   const code=typeof error?.code==="string"?error.code:"";
   const message=typeof error?.message==="string"?error.message:"";
-  if(/^(?:OS-PLUG-CAMR-0006|OS-PLUG-CANC|USER_CANCELLED|CANCELED|CANCELLED)$/i.test(code)||/^(?:user\s+cancel(?:led|ed)?|cancel(?:led|ed)?|(?:사용자\s*취소(?:했어요|됨)?|취소됨))\.?$/i.test(message.trim()))return undefined;
+  if(/^(?:OS-PLUG-CAMR-0006|OS-PLUG-CANC|USER_CANCELLED|CANCELED|CANCELLED)$/i.test(code)||/^(?:user\s+cancel(?:led|ed)?(?:\s+the\s+(?:picker|camera|photo\s+picker))?|cancel(?:led|ed)?|(?:사용자\s*취소(?:했어요|됨)?|취소됨))\.?$/i.test(message.trim()))return undefined;
   throw e;
  }
 }
