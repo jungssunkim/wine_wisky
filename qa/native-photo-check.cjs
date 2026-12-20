@@ -213,6 +213,20 @@ assert.match(fs.readFileSync("src/lib/bottlePhoto.ts", "utf8"), /export function
     let remoteRejected = false;
     try { await nativePhoto("PHOTOS"); } catch (e) { remoteRejected = /경로/.test(String(e)); }
     const remoteNotFetched = fetchCount === beforeRemote;
+    // A provider may return HTTP 200 with corrupt bytes at webPath, while
+    // Capacitor's converted native path still contains the real image.
+    let recoveredFromCorrupt = false;
+    let recoveredFromTruncated = false;
+    window.Capacitor = { getPlatform: () => "android", convertFileSrc: () => window.location.origin + "/valid-converted", Plugins: { Camera: { getPhoto: async () => ({webPath:"/corrupt-first",path:"file:///camera.jpg",format:"jpeg"}) } } };
+    window.fetch = async url => new Response(String(url).includes("valid-converted") ? jpegBytes : new Uint8Array([1,2,3,4]), {headers: {"content-type":"image/jpeg"}});
+    const recovered = await nativePhoto("CAMERA");
+    recoveredFromCorrupt = recovered?.size === jpegBytes.length && recovered?.type === "image/jpeg";
+    window.fetch = async url => new Response(String(url).includes("valid-converted") ? jpegBytes : new Uint8Array([0xff,0xd8]), {headers: {"content-type":"image/jpeg","content-length":String(String(url).includes("valid-converted") ? jpegBytes.length : 5)}});
+    const recoveredTruncated = await nativePhoto("PHOTOS");
+    recoveredFromTruncated = recoveredTruncated?.size === jpegBytes.length;
+    window.fetch = normalFetch;
+    window.Capacitor = { getPlatform: () => "android", Plugins: { Camera: { getPhoto: async () => ({ webPath: photoPath, format: photoFormat }) } } };
+    assert.ok(recoveredFromCorrupt && recoveredFromTruncated, "native camera must retry converted path after invalid HTTP 200 bytes");
     photoPath = "/mock-photo";
     photoFormat = "gif";
     // A stale format label must not reject valid JPEG bytes from a gallery provider.
