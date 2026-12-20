@@ -157,7 +157,7 @@ assert.match(fs.readFileSync("src/lib/bottlePhoto.ts", "utf8"), /export function
    const jpegBytes = new Uint8Array([0xff,0xd8,0xff,0xd9]);
    const pngBytes = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]);
    const webpBytes = new Uint8Array([82,73,70,70,0,0,0,0,87,69,66,80]);
-   const heicBytes = new Uint8Array([0,0,0,24,102,116,121,112,104,101,105,99,0,0,0,0]);
+   const heicBytes = new Uint8Array([0,0,0,24,102,116,121,112,104,101,105,99,0,0,0,0,104,101,105,99,0,0,0,0]);
    let payload = jpegBytes;
    let declared = null;
    let responseType = null;
@@ -215,6 +215,7 @@ assert.match(fs.readFileSync("src/lib/bottlePhoto.ts", "utf8"), /export function
     let unsupportedRejected = false;
     try { const file = await nativePhoto("PHOTOS"); unsupportedRejected = file?.type === "image/jpeg" && file?.size === jpegBytes.length; } catch (e) { unsupportedRejected = false; }
     photoFormat = "heic"; payload = heicBytes; responseType = "image/heic";
+    // Valid 24-byte ftyp box: reject truncated HEIC instead of weakening production validation.
     const nativeHeic = await nativePhoto("PHOTOS");
     const heicAccepted = nativeHeic?.type === "image/heic" && nativeHeic?.size === heicBytes.length;
     responseType = "image/heif"; photoFormat = "heif";
