@@ -95,7 +95,9 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     input.click();
   }
   async function selectPhoto(file?: File) {
-    if (!file) return;
+    // Cancelling the system picker is not a photo failure. Preserve the preview
+    // and clear stale native-plugin errors without changing the saved bottle.
+    if (!file) { setError(""); setFallbackSource(undefined); return; }
     const token = ++request.current;
     setBusy(true); setError("");
     try {
