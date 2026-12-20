@@ -1,0 +1,13 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const editor = fs.readFileSync("src/components/BottleEditor.tsx", "utf8");
+const select = editor.slice(editor.indexOf("async function selectPhoto("), editor.indexOf("async function retryNativePhoto("));
+assert.ok(select.startsWith("async function selectPhoto(file?: File)"), "photo selection handler must exist");
+const cancelled = select.match(/if \(!file\) \{([^}]+)\}/);
+assert.ok(cancelled, "cancelled picker must have a dedicated branch");
+assert.match(cancelled[1], /setError\(" "\)|setError\(""\)/, "cancel must clear stale error");
+assert.match(cancelled[1], /setFallbackSource\(undefined\)/, "cancel must clear stale fallback prompt");
+assert.match(cancelled[1], /return;/, "cancel must stop before image preparation");
+assert.doesNotMatch(cancelled[1], /setPhoto|setOriginalPhoto|setRemovedPhoto|setReplacedPhoto/, "cancel must preserve the existing photo");
+assert.ok(select.indexOf("if (!file)") < select.indexOf("prepareBottlePhoto(file)"), "cancel must never decode a missing file");
+console.log("Photo picker cancellation preservation PASS");
