@@ -24,20 +24,20 @@ assert.match(source, /if\(!hasNativeCameraBridge\(\)\)throw new Error/);
 // Native plugin failure offers a direct, user-gesture-driven system picker retry.
 assert.match(editor, /const \[fallbackSource, setFallbackSource\] = useState<"CAMERA"\|"PHOTOS">\(\)/);
 assert.match(editor, /setFallbackSource\(source\);\s*setError\(reason\+\(source==="CAMERA"/);
-assert.match(editor, /fallbackSource && !busy && <div role="group"[^>]*><button type="button"[^>]*onClick=\{\(\) => pickPhoto\(fallbackSource\)\}/);
+assert.match(editor, /fallbackSource && !busy && <div role="group" aria-label="사진 불러오기 대체 방법">[\s\S]*?<label[^>]*>기본 [\s\S]*?<input type="file" aria-label="복구용 사진 파일 선택"[^>]*onChange=\{e=>\{void selectPhoto\(e\.target\.files\?\.\[0\]\)/);
 assert.match(editor, /setFallbackSource\(undefined\);\s*const input=/);
 
 // Camera failure must offer a distinct gallery recovery action in the same
 // error area, using the synchronous system picker rather than another plugin call.
 assert.match(editor, /fallbackSource && !busy && <div role="group" aria-label="사진 불러오기 대체 방법">/);
-assert.match(editor, /fallbackSource==="CAMERA" && <button type="button" className="secondary-button" onClick=\{\(\) => pickPhoto\("PHOTOS"\)\}>촬영이 안 되면 갤러리에서 선택<\/button>/);
-assert.match(editor, /onClick=\{\(\) => pickPhoto\(fallbackSource\)\}>기본/);
+assert.match(editor, /fallbackSource==="CAMERA" && <label[^>]*>촬영이 안 되면 갤러리에서 선택<input type="file" aria-label="복구용 갤러리 사진 선택"[^>]*onChange=/);
+assert.match(editor, /<input type="file" aria-label="복구용 사진 파일 선택"[^>]*onChange=\{e=>\{void selectPhoto\(e\.target\.files\?\.\[0\]\)/);
 
 // A failed photo decode must preserve the existing preview and offer a direct
 // user-gesture-driven system gallery retry (not a second native plugin call).
 assert.match(editor, /if \(request\.current === token\) \{\s*setFallbackSource\("PHOTOS"\);\s*setError\(\(e instanceof Error/);
 assert.match(editor, /다른 사진으로 다시 선택할 수 있어요/);
-assert.match(editor, /fallbackSource && !busy && <div role="group"[^>]*><button type="button"[^>]*onClick=\{\(\) => pickPhoto\(fallbackSource\)\}/);
+assert.match(editor, /fallbackSource && !busy && <div role="group" aria-label="사진 불러오기 대체 방법">[\s\S]*?<label[^>]*>기본 [\s\S]*?<input type="file" aria-label="복구용 사진 파일 선택"[^>]*onChange=\{e=>\{void selectPhoto\(e\.target\.files\?\.\[0\]\)/);
 // Android document providers may advertise only a generic image MIME.
 assert.ok(editor.includes('aria-label="술병 사진 파일" accept="image/*,image/jpeg'), "Gallery must accept generic image providers");
 // Native button keyboard activation already synthesizes a click. A second
