@@ -131,14 +131,18 @@ const assert = require('node:assert/strict');
    await page.getByRole('button',{name:'안드로이드 술병 앨범 재시도'}).click();
    await page.getByRole('alert').filter({hasText:/Plugin not implemented.*기본 사진 선택 버튼으로 다시 시도해 주세요/}).waitFor();
    // Exercise the recovery button itself, not only the always-visible picker.
-   const chooserPromise=page.waitForEvent('filechooser');
-   await page.getByRole('button',{name:'기본 사진 선택으로 계속',exact:true}).click();
-   const chooser=await chooserPromise;
-   assert.equal(await page.getByRole('alert').count(),0,'Recovery should clear the native plugin error');
-   assert.equal(await chooser.element().getAttribute('aria-label'),'술병 사진 파일');
+   // The recovery control deliberately uses a visible native file input inside
+   // a label, rather than a synthetic click on the hidden primary picker.
+   // Playwright can select its file directly, just as Android's picker returns it.
+   const recovery=page.getByRole('group',{name:'사진 불러오기 대체 방법'});
+   const fallbackInput=recovery.locator('input[type="file"][aria-label="복구용 사진 파일 선택"]');
+   await fallbackInput.waitFor({state:'attached'});
+   assert.equal(await fallbackInput.getAttribute('accept')?.then(value=>value.includes('.heic')),true);
+   assert.equal(await page.getByRole('textbox',{name:'제품명 *',exact:true}).count(),1);
    const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=96;const x=c.getContext('2d');x.fillStyle='#ac7348';x.fillRect(0,0,64,96);return c.toDataURL('image/png').split(',')[1]});
-   await chooser.setFiles({name:'bottle.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+   await fallbackInput.setInputFiles({name:'bottle.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
    await page.locator('.editor-preview img').waitFor();
+   assert.equal(await page.getByRole('alert').count(),0,'Successful fallback must clear native plugin error');
    // Manual registration must allow correcting camera orientation and undoing
    // the rotation without losing the selected photo.
    const originalDimensions=await page.locator('.editor-preview img').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});
