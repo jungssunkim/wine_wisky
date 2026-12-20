@@ -163,7 +163,9 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       if (request.current !== token) return;
       setReplacedPhoto({photo, original: originalPhoto});
       setPhoto(rotated);
-      setOriginalPhoto(undefined);
+      // Keep the unrotated original available for a one-tap restore, including
+      // after multiple rotations or a previously applied background cutout.
+      setOriginalPhoto(originalPhoto ?? photo);
       setRemovedPhoto(undefined);
       setCutout(undefined);
     } catch (e) {
