@@ -98,6 +98,7 @@ jobs:
           node qa/native-photo-check.cjs
           node qa/native-camera-cancellation-check.cjs
           node qa/photo-picker-cancel-check.cjs
+          node qa/photo-rotation-restore-check.cjs
           node qa/native-heic-brand-parity-check.cjs
           node qa/photo-save-guidance-check.cjs
           node qa/native-photo-mime-mismatch-check.cjs
