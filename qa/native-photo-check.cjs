@@ -72,8 +72,8 @@ assert.match(editor, /accept="[^"]*image\/heic[^"]*image\/heif[^"]*" capture="en
 assert.match(editor, /ref=\{albumRef\}[^>]*accept="[^"]*\.heic[^"]*\.heif[^"]*"[^>]*onChange=/, "Galaxy HEIC/HEIF gallery files must reach photo processing");
 // A missing native camera plugin must not expose buttons that always fail.
 // Android still offers the synchronous system camera and gallery file inputs.
-assert.match(editor, /isNativeAndroid\(\) && hasNativeCameraBridge\(\)/);
-assert.match(editor, /import \{ isNativeAndroid, hasNativeCameraBridge, nativePhoto \}/);
+// Gate optional native retry buttons on actual Android plugin installation, not\n// the presence of a JavaScript proxy: a proxy alone caused unusable buttons.\nassert.match(editor, /isNativeAndroid\(\) && hasInstalledNativeCamera\(\)/);
+assert.match(editor, /import \{ isNativeAndroid, hasInstalledNativeCamera, nativePhoto \}/);\nassert.match(source, /export function hasInstalledNativeCamera\(\)/);\nassert.match(source, /isPluginAvailable\?\.\("Camera"\)===true/);
 assert.match(source, /export function hasNativeCameraBridge\(\)/);
 assert.match(editor, /async function selectPhoto\(file\?: File\)/);
 assert.match(source, /const chunks:ArrayBuffer\[\]=\[\]/);
