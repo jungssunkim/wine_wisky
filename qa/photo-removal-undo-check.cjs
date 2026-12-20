@@ -51,6 +51,7 @@ const assert=require('node:assert/strict');
   });
   const photoBeforeCancel=await page.locator('.editor-preview img').first().getAttribute('src');
   await input.setInputFiles({name:'slow-gallery.png',mimeType:'image/png',buffer:Buffer.from(png2,'base64')});
+  assert.equal(await page.getByRole('button',{name:'사진 처리 취소',exact:true}).count(),1, 'Only one cancel action must be visible during photo processing');
   await page.getByRole('button',{name:'사진 처리 취소',exact:true}).click();
   await page.getByText('사진 처리를 취소했어요. 기존 사진은 그대로 유지됩니다.').waitFor();
   await page.waitForTimeout(1100);
