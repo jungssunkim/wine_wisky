@@ -9,12 +9,12 @@ const editor = fs.readFileSync("src/components/BottleEditor.tsx", "utf8");
 assert.match(source, /const candidates=\[usableLocalPath\(photo\?\.webPath\),usableLocalPath\(photo\?\.path && cap\(\)\?\.convertFileSrc\?\.\(photo\.path\)\),usableLocalPath\(photo\?\.webPath && cap\(\)\?\.convertFileSrc\?\.\(photo\.webPath\)\)\]/);
 assert.match(source, /for\(const candidate of new Set\(candidates\)\)/);
 assert.match(source, /catch\(error\)\{fetchError=error;\}/);
-assert.match(source, /if\(!response\)throw fetchError/);
+assert.match(source, /throw fetchError instanceof Error\?fetchError:new Error/);
 // Broken provider URLs must fall through to the converted native path even when
 // fetch returns an HTML error document or an incomplete 206 response.
-assert.match(source, /if\(result\.status===206\)throw new Error/);
-assert.match(source, /const candidateType=result\.headers\.get\("content-type"\)/);
-assert.match(source, /candidateType!==\"application\/octet-stream\"/);
+assert.match(source, /if\(response\.status===206\)throw new Error/);
+assert.match(source, /const responseType=response\.headers\.get\("content-type"\)/);
+assert.match(source, /const genericType=responseType===\"application\/octet-stream\"/);
 assert.match(source, /throw new Error\("사진 파일 형식이 올바르지 않습니다\."\)/);
 
 // Android may expose a JS bridge while the Camera native plugin is absent.
@@ -97,8 +97,8 @@ assert.match(source, /if\(!candidates\.length\)throw new Error\("카메라에서
 assert.match(source, /fetch\(candidate,\{redirect:"error"\}\)/);
 // A redirected provider response must report the redirect-specific failure,
 // not a generic read error; users can then retry through the system picker.
-assert.match(source, /if\(result\.redirected\)throw new Error\("카메라 사진의 리디렉션 경로를 확인하지 못했어요\."\)/);
-assert.match(source, /if\(!result\.ok\)throw new Error\("사진을 읽지 못했어요\."\)/);
+assert.match(source, /if\(response\.redirected\)throw new Error\("카메라 사진의 리디렉션 경로를 확인하지 못했어요\."\)/);
+assert.match(source, /if\(!response\.ok\)throw new Error\("사진을 읽지 못했어요\."\)/);
 assert.doesNotMatch(source, /fetch\(photo\.path/);
 // Native Capacitor 7 plugins need a JS proxy; the bridge alone is not sufficient.
 assert.match(source, /registerPlugin\?:/);
