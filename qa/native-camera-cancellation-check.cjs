@@ -6,7 +6,7 @@ assert.ok(match, "Native Camera cancellation must use explicit code and anchored
 const codes = Function("return " + match[1])();
 const messages = Function("return " + match[2])();
 for (const value of ["CANCELLED", "USER_CANCELLED", "OS-PLUG-CAMR-0006"]) assert.equal(codes.test(value), true);
-for (const value of ["Cancelled", "User cancelled", "User cancelled the picker", "User canceled the camera", "사용자 취소", "취소됨"]) assert.equal(messages.test(value), true);
+for (const value of ["Cancelled", "User cancelled", "User cancelled the picker", "User cancelled camera", "User canceled picker", "User canceled the camera", "사용자 취소", "취소됨"]) assert.equal(messages.test(value), true);
 for (const value of [
   "Camera cancelled due to permission denied",
   "Cancelled because the camera plugin is missing",
