@@ -1,4 +1,5 @@
 import { parseBackup } from "./cabinetData";
+import { hasHeicBrand } from "./bottlePhoto";
 type Plugin = {writeFile:(args:Record<string,unknown>)=>Promise<{uri:string}>;share:(args:Record<string,unknown>)=>Promise<unknown>};
 type CameraPlugin = {getPhoto:(args:Record<string,unknown>)=>Promise<{webPath?:string;path?:string;format?:string}>};
 type Native = {isPluginAvailable?:(name:string)=>boolean;getPlatform?:()=>string;convertFileSrc?:(path:string)=>string;registerPlugin?:<T>(name:string)=>T;nativePromise?:(plugin:string,method:string,options:Record<string,unknown>)=>Promise<unknown>;Plugins?:{Filesystem?:Plugin;Share?:Plugin;Camera?:CameraPlugin}};
@@ -167,12 +168,12 @@ export async function nativePhoto(source:"CAMERA"|"PHOTOS"):Promise<File|undefin
  if(!blob.size||blob.size>limit)throw new Error("20MB 이하의 사진을 선택해 주세요.");
  // Some Android content providers return HTML or damaged bytes with an image MIME.
  // Check the actual file signature before the photo reaches the bottle editor.
- const header=new Uint8Array(await blob.slice(0,12).arrayBuffer());
+ const header=new Uint8Array(await blob.slice(0,4096).arrayBuffer());
  const jpeg=header.length>=3&&header[0]===0xff&&header[1]===0xd8&&header[2]===0xff;
  const png=header.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>header[i]===v);
  const webp=header.length>=12&&String.fromCharCode(...header.slice(0,4))==="RIFF"&&String.fromCharCode(...header.slice(8,12))==="WEBP";
- const brand=header.length>=12?String.fromCharCode(...header.slice(8,12)):"";
- const heic=header.length>=12&&String.fromCharCode(...header.slice(4,8))==="ftyp"&&["heic","heix","hevc","hevx","mif1","msf1"].includes(brand);
+ // Share the strict HEIC brand check with gallery/file selection: generic HEIF is not HEIC.
+ const heic=hasHeicBrand(header);
 
  // A truncated camera response must never be accepted as a complete photo.
  if(reportedSize!==undefined&&blob.size!==reportedSize)throw new Error("사진 데이터가 일부만 전송되었습니다.");
