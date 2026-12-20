@@ -96,6 +96,7 @@ jobs:
           node qa/backup-restore-guard-check.cjs
           node qa/backup-result-preview-check.cjs
           node qa/native-photo-check.cjs
+          node qa/native-heic-brand-parity-check.cjs
           node qa/photo-save-guidance-check.cjs
           node qa/native-photo-mime-mismatch-check.cjs
           node qa/native-bridge-priority-check.cjs
