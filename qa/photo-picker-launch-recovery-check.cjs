@@ -33,9 +33,17 @@ const assert = require("node:assert/strict");
    });
    await page.getByRole("button",{name:"사진 촬영",exact:true}).click();
    await page.getByText("카메라 선택기를 열지 못했어요.",{exact:false}).waitFor();
-   await page.getByRole("button",{name:"촬영이 안 되면 갤러리에서 선택"}).waitFor();
+   await page.getByText("촬영이 안 되면 갤러리에서 선택",{exact:true}).waitFor();
    assert.equal(await page.locator(".editor-preview .bottle-photo").getAttribute("src"),before);
    assert.equal(await page.getByRole("textbox",{name:"제품명 *",exact:true}).inputValue(),"카메라 복구 테스트");
+   // The recovery control is a directly tappable file input, not another
+   // scripted input.click() that would fail under the same WebView restriction.
+   const recovery=page.getByRole("group",{name:"사진 불러오기 대체 방법"});
+   const recoveryInput=recovery.locator('input[aria-label="복구용 갤러리 사진 선택"]');
+   await recoveryInput.setInputFiles({name:"recovered.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
+   await page.getByText("사진 준비 완료!",{exact:false}).waitFor();
+   assert.equal(await page.getByRole("textbox",{name:"제품명 *",exact:true}).inputValue(),"카메라 복구 테스트");
+   assert.ok((await page.locator(".editor-preview .bottle-photo").getAttribute("src"))?.startsWith("data:image/"));
    await page.evaluate(()=>window.__restorePickerClick());
    await page.close();
   }
