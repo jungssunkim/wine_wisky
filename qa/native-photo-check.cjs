@@ -54,7 +54,7 @@ assert.doesNotMatch(editor, /async function pickPhoto/);
 // Android file input must remain synchronous and usable without the plugin.
 const picker = editor.slice(editor.indexOf('function pickPhoto('), editor.indexOf('async function selectPhoto('));
 assert.doesNotMatch(picker, /nativePhoto\(/);
-assert.match(editor, /async function retryNativePhoto\(source:"CAMERA"\|"PHOTOS"\)/);
+assert.match(editor, /async function retryNativePhoto\(source:"CAMERA"\|"PHOTOS", forceNative = false\)/);
 assert.match(editor, /const file=await nativePhoto\(source\)/);
 assert.match(editor, /if\(!file\)return; \/\/ Android picker cancelled/);
 assert.match(editor, /기본 사진 촬영 또는 사진 선택 버튼으로 다시 시도해 주세요/);
