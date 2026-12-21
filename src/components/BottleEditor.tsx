@@ -222,8 +222,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       <input hidden ref={cameraRef} type="file" aria-label="술병 사진 촬영 파일" accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" capture="environment" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
       <input hidden ref={albumRef} type="file" aria-label="술병 사진 파일" accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" onChange={e => { void selectPhoto(e.target.files?.[0]); e.target.value = ""; }} />
       {busy && <button type="button" className="secondary-button" onClick={() => { request.current += 1; setBusy(false); setFallbackSource(undefined); setError("사진 처리를 취소했어요. 기존 사진은 그대로 유지됩니다."); }}>사진 처리 취소</button>}
-      <button type="button" className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}>사진 촬영</button>
-      <button type="button" className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}>사진 선택</button>
+      <button type="button" className="secondary-button" disabled={busy} onClick={() => { if (isNativeAndroid() && hasInstalledNativeCamera()) void retryNativePhoto("CAMERA"); else pickPhoto("CAMERA"); }}>사진 촬영</button>
+      <button type="button" className="secondary-button" disabled={busy} onClick={() => { if (isNativeAndroid() && hasInstalledNativeCamera()) void retryNativePhoto("PHOTOS"); else pickPhoto("PHOTOS"); }}>사진 선택</button>
       <div className="photo-drop-target" role="group" aria-label="술병 사진 붙여넣기 또는 끌어놓기"
         onDragOver={e=>{if(!busy){e.preventDefault();e.dataTransfer.dropEffect="copy";}}}
         onDrop={e=>{e.preventDefault();if(busy)return;const files=Array.from(e.dataTransfer.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name))??files.find(f=>!f.type||f.type==="application/octet-stream");if(file)void selectPhoto(file);else setError("JPG·PNG·WebP·HEIC/HEIF 사진 파일을 끌어놓아 주세요.");}}
@@ -231,8 +231,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
         tabIndex={0}>PC에서는 사진을 끌어놓거나, 이 영역을 선택한 뒤 Ctrl+V로 붙여넣을 수 있어요.</div>
       {isNativeAndroid() && hasInstalledNativeCamera() && <>
         <p className="photo-native-help">안드로이드 카메라가 열리지 않으면 위의 기본 사진 촬영·사진 선택을 이용할 수 있어요. 선택한 사진과 작성 중인 내용은 유지됩니다.</p>
-        <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("CAMERA")}>안드로이드 술병 촬영 재시도</button>
-        <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("PHOTOS")}>안드로이드 술병 앨범 재시도</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("CAMERA")}>네이티브 촬영 다시 시도</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("PHOTOS")}>네이티브 앨범 다시 시도</button>
       </>}
       {photo && <><button type="button" className="secondary-button" disabled={busy} onClick={() => void rotateBottlePhoto("counterclockwise")}>술병 사진 왼쪽 90도 회전</button><button type="button" className="secondary-button" disabled={busy} onClick={() => void rotateBottlePhoto("clockwise")}>술병 사진 오른쪽 90도 회전</button></>}
       {photo && replacedPhoto && <button type="button" className="secondary-button" disabled={busy} onClick={() => {setPhoto(replacedPhoto.photo);setOriginalPhoto(replacedPhoto.original);setReplacedPhoto(undefined);setRemovedPhoto(undefined);setCutout(undefined);setError("");}}>이전 사진으로 되돌리기</button>}
