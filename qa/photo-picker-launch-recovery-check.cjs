@@ -53,6 +53,30 @@ assert.match(editorSource, /if \(request\.current === token\) setBusy\(false\)/)
    assert.equal(await page.getByRole("textbox",{name:"제품명 *",exact:true}).inputValue(),"카메라 복구 테스트");
    assert.ok((await page.locator(".editor-preview .bottle-photo").getAttribute("src"))?.startsWith("data:image/"));
    await page.evaluate(()=>window.__restorePickerClick());
+   // Complete the real registration after recovering from a blocked Android
+   // picker. A preview alone is not enough: the chosen image and draft must
+   // survive saving and a fresh app load without replacing older records.
+   await page.getByRole("spinbutton",{name:"도수 (%) *",exact:true}).fill("40");
+   await page.getByRole("spinbutton",{name:"용량 (ml) *",exact:true}).fill("700");
+   await page.getByRole("button",{name:"내 술장에 저장",exact:true}).click();
+   await page.getByRole("heading",{name:"나의 술장",exact:true}).waitFor();
+   const saved=await page.evaluate(()=>{
+    const raw=localStorage.getItem("wine-wisky:cabinet:v1");
+    if(!raw)throw Error("Recovered photo registration was not persisted");
+    const data=JSON.parse(raw);
+    return {version:data.version, bottle:data.bottles.find(b=>b.name==="카메라 복구 테스트"), count:data.bottles.length};
+   });
+   assert.equal(saved.version,1);
+   assert.ok(saved.bottle?.bottleImageUrl?.startsWith("data:image/jpeg;base64,"));
+   assert.equal(saved.bottle.abv,40);
+   assert.ok(saved.count>0);
+   await page.reload();
+   const reloaded=await page.evaluate(()=>{
+    const data=JSON.parse(localStorage.getItem("wine-wisky:cabinet:v1"));
+    return data.bottles.find(b=>b.name==="카메라 복구 테스트");
+   });
+   assert.equal(reloaded?.bottleImageUrl,saved.bottle.bottleImageUrl);
+   assert.equal(reloaded?.volumeMl,700);
    await page.close();
   }
   console.log("Android picker launch recovery PASS");
