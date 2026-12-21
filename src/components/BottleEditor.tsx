@@ -121,8 +121,12 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       if (request.current === token) setBusy(false);
     }
   }
-  async function retryNativePhoto(source:"CAMERA"|"PHOTOS") {
+  async function retryNativePhoto(source:"CAMERA"|"PHOTOS", forceNative = false) {
     if(busy)return;
+    // After a failed native attempt, the next tap on the primary button must
+    // actually open the system picker instead of retrying the broken bridge.
+    // The separately labelled native retry controls remain explicit opt-ins.
+    if (!forceNative && fallbackSource === source) { pickPhoto(source); return; }
     const token=++request.current;
     setBusy(true);setError("");setFallbackSource(undefined);
     try {
@@ -231,8 +235,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
         tabIndex={0}>PC에서는 사진을 끌어놓거나, 이 영역을 선택한 뒤 Ctrl+V로 붙여넣을 수 있어요.</div>
       {isNativeAndroid() && hasInstalledNativeCamera() && <>
         <p className="photo-native-help">안드로이드 카메라가 열리지 않으면 위의 기본 사진 촬영·사진 선택을 이용할 수 있어요. 선택한 사진과 작성 중인 내용은 유지됩니다.</p>
-        <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("CAMERA")}>네이티브 촬영 다시 시도</button>
-        <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("PHOTOS")}>네이티브 앨범 다시 시도</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("CAMERA", true)}>네이티브 촬영 다시 시도</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("PHOTOS", true)}>네이티브 앨범 다시 시도</button>
       </>}
       {photo && <><button type="button" className="secondary-button" disabled={busy} onClick={() => void rotateBottlePhoto("counterclockwise")}>술병 사진 왼쪽 90도 회전</button><button type="button" className="secondary-button" disabled={busy} onClick={() => void rotateBottlePhoto("clockwise")}>술병 사진 오른쪽 90도 회전</button></>}
       {photo && replacedPhoto && <button type="button" className="secondary-button" disabled={busy} onClick={() => {setPhoto(replacedPhoto.photo);setOriginalPhoto(replacedPhoto.original);setReplacedPhoto(undefined);setRemovedPhoto(undefined);setCutout(undefined);setError("");}}>이전 사진으로 되돌리기</button>}
