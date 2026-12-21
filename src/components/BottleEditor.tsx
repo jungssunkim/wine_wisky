@@ -230,6 +230,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
         onPaste={e=>{if(busy)return;const files=Array.from(e.clipboardData.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name))??files.find(f=>!f.type||f.type==="application/octet-stream");if(file){e.preventDefault();void selectPhoto(file);}}}
         tabIndex={0}>PC에서는 사진을 끌어놓거나, 이 영역을 선택한 뒤 Ctrl+V로 붙여넣을 수 있어요.</div>
       {isNativeAndroid() && hasInstalledNativeCamera() && <>
+        <p className="photo-native-help">안드로이드 카메라가 열리지 않으면 위의 기본 사진 촬영·사진 선택을 이용할 수 있어요. 선택한 사진과 작성 중인 내용은 유지됩니다.</p>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("CAMERA")}>안드로이드 술병 촬영 재시도</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("PHOTOS")}>안드로이드 술병 앨범 재시도</button>
       </>}
