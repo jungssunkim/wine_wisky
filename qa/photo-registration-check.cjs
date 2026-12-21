@@ -331,6 +331,46 @@ const assert = require('node:assert/strict');
    assert.equal(await page.locator('.scan-photo').getAttribute('src'),front,'Rear photo must not replace front photo');
    await page.close();
   }
+  // Exercise the successful native Camera bridge, not just its failure fallback.
+  // The mock supplies real PNG bytes through an app-local WebView URL; registration
+  // must retain the converted image after a full Android IndexedDB reload.
+  {
+   const page=await browser.newPage({viewport:{width:412,height:844}});
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.addInitScript(()=>{
+    window.Capacitor={
+     getPlatform:()=> 'android',
+     isPluginAvailable:name=>name==='Camera',
+     nativePromise:async(plugin,method,options)=>{
+      if(plugin!=='Camera'||method!=='getPhoto'||options.source!=='CAMERA')throw Error('Unexpected native bridge invocation');
+      return {webPath:'http://127.0.0.1:5173/native-camera-fixture.png',format:'png'};
+     }
+    };
+   });
+   await page.goto('http://127.0.0.1:5173');
+   const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=90;c.height=120;c.getContext('2d').fillRect(0,0,90,120);return c.toDataURL('image/png').split(',')[1]});
+   await page.route('**/native-camera-fixture.png',route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from(png,'base64')}));
+   await page.getByRole('button',{name:'술 추가',exact:true}).click();
+   await page.getByRole('button',{name:'내 술 직접 등록 · 사진 첨부',exact:true}).click();
+   await page.getByRole('button',{name:'사진 촬영',exact:true}).click();
+   await page.locator('.editor-preview img').waitFor();
+   const preview=await page.locator('.editor-preview img').getAttribute('src');
+   assert(preview.startsWith('data:image/jpeg;base64,'),'Native photo must be decoded and normalized for persistent storage');
+   await page.getByRole('textbox',{name:'제품명 *',exact:true}).fill('네이티브 촬영 성공 병');
+   await page.getByRole('spinbutton',{name:'도수 (%) *',exact:true}).fill('40');
+   await page.getByRole('spinbutton',{name:'용량 (ml) *',exact:true}).fill('700');
+   await page.getByRole('button',{name:'내 술장에 저장',exact:true}).click();
+   await page.getByRole('heading',{name:'나의 술장',exact:true}).waitFor();
+   await page.reload();
+   await page.getByRole('button',{name:'네이티브 촬영 성공 병',exact:true}).waitFor();
+   const saved=await page.evaluate(async()=>{
+    const {readNativeSnapshot}=await import('/src/lib/nativeStore.ts');
+    return (await readNativeSnapshot())?.bottles.find(b=>b.name==='네이티브 촬영 성공 병');
+   });
+   assert.equal(saved?.bottleImageUrl,preview,'Native capture must survive restart without image loss');
+   assert.deepEqual(errors,[]);
+   await page.close();
+  }
   console.log('Android bridge simulation: camera/gallery chooser, invalid-image recovery, rotation, photo registration and IndexedDB reload PASS');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
