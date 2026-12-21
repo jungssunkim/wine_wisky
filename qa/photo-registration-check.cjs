@@ -132,6 +132,14 @@ const assert = require('node:assert/strict');
    await page.getByRole('alert').filter({hasText:/Plugin not implemented.*기본 사진 촬영 또는 사진 선택 버튼으로 다시 시도해 주세요/}).waitFor();
    await page.getByRole('button',{name:'사진 선택',exact:true}).click();
    await page.getByRole('alert').filter({hasText:/Plugin not implemented.*기본 사진 선택 버튼으로 다시 시도해 주세요/}).waitFor();
+   // After a native gallery failure, tapping the primary button again must
+   // open the system picker, not loop into the broken Camera bridge.
+   const primaryRecoveryChooser=page.waitForEvent('filechooser');
+   await page.getByRole('button',{name:'사진 선택',exact:true}).click();
+   const primaryRecovery=await primaryRecoveryChooser;
+   assert.equal(await primaryRecovery.element().getAttribute('aria-label'),'술병 사진 파일');
+   await primaryRecovery.setFiles({name:'broken.png',mimeType:'image/png',buffer:Buffer.from('invalid image')});
+   await page.getByRole('alert').waitFor();
    // Exercise the recovery button itself, not only the always-visible picker.
    // The recovery control deliberately uses a visible native file input inside
    // a label, rather than a synthetic click on the hidden primary picker.
