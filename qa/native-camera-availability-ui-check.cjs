@@ -6,6 +6,6 @@ assert.match(editor, /import\s*\{[^}]*hasInstalledNativeCamera[^}]*\}\s*from\s*[
 assert.match(editor, /\{isNativeAndroid\(\)\s*&&\s*hasInstalledNativeCamera\(\)\s*&&\s*<>/);
 assert.doesNotMatch(editor, /hasNativeCameraBridge\(\)/);
 assert.match(bridge, /export function hasInstalledNativeCamera\(\)\{return isNativeAndroid\(\) && cap\(\)\?\.isPluginAvailable\?\.\("Camera"\)===true;\}/);
-assert.match(editor, /onClick=\{\(\) => pickPhoto\("CAMERA"\)\}/);
-assert.match(editor, /onClick=\{\(\) => pickPhoto\("PHOTOS"\)\}/);
+assert.match(editor, /onClick=\{\(\) => \{ if \(isNativeAndroid\(\) && hasInstalledNativeCamera\(\)\) void retryNativePhoto\("CAMERA"\); else pickPhoto\("CAMERA"\); \}\}/);
+assert.match(editor, /onClick=\{\(\) => \{ if \(isNativeAndroid\(\) && hasInstalledNativeCamera\(\)\) void retryNativePhoto\("PHOTOS"\); else pickPhoto\("PHOTOS"\); \}\}/);
 console.log("Android camera native availability and system picker fallback PASS");
