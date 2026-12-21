@@ -126,9 +126,11 @@ const assert = require('node:assert/strict');
    await page.getByRole('button',{name:'술 추가',exact:true}).click();
    await page.getByRole('button',{name:'내 술 직접 등록 · 사진 첨부',exact:true}).click();
    await page.getByRole('heading',{name:'내 술 직접 등록'}).waitFor();
-   await page.getByRole('button',{name:'안드로이드 술병 촬영 재시도'}).click();
+   // The primary Android capture button now invokes the native plugin first.
+   // A failed native invocation must leave the editor usable and reveal recovery.
+   await page.getByRole('button',{name:'사진 촬영',exact:true}).click();
    await page.getByRole('alert').filter({hasText:/Plugin not implemented.*기본 사진 촬영 또는 사진 선택 버튼으로 다시 시도해 주세요/}).waitFor();
-   await page.getByRole('button',{name:'안드로이드 술병 앨범 재시도'}).click();
+   await page.getByRole('button',{name:'사진 선택',exact:true}).click();
    await page.getByRole('alert').filter({hasText:/Plugin not implemented.*기본 사진 선택 버튼으로 다시 시도해 주세요/}).waitFor();
    // Exercise the recovery button itself, not only the always-visible picker.
    // The recovery control deliberately uses a visible native file input inside
