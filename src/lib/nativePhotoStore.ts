@@ -488,3 +488,147 @@ export async function inspectNativePhotoStorage(): Promise<{ photoCount: number;
     });
   } finally { db.close(); }
 }
+
+/** Stable, content-derived references for live cabinet records. The full SHA-256
+ * is retained in the snapshot, while the UUID-shaped key permits sharing the
+ * existing photo store. A collision or damaged blob is never overwritten. */
+export type NativePhotoReference = { photoId: string; digest: string };
+function photoKey(digest: string, alternate = false): string {
+  const h = alternate ? digest.slice(32) : digest.slice(0, 32);
+  return h.slice(0, 8) + "-" + h.slice(8, 12) + "-4" + h.slice(13, 16) + "-" +
+    ((parseInt(h[16], 16) & 3) | 8).toString(16) + h.slice(17, 20) + "-" + h.slice(20);
+}
+async function digestPhotoUrl(url: string): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(url));
+  return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("");
+}
+export function isNativePhotoReference(value: unknown): value is NativePhotoReference {
+  if (!value || typeof value !== "object") return false;
+  const ref = value as NativePhotoReference;
+  return typeof ref.digest === "string" && /^[0-9a-f]{64}$/.test(ref.digest) &&
+    typeof ref.photoId === "string" && (ref.photoId === photoKey(ref.digest) || ref.photoId === photoKey(ref.digest, true));
+}
+
+function encodePhotoBlob(blob: Blob): Promise<string> {
+  validatePhoto(blob);
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("사진 읽기에 실패했습니다."));
+    reader.onerror = () => reject(reader.error ?? new Error("사진 읽기에 실패했습니다."));
+    reader.onabort = () => reject(new Error("사진 읽기가 중단되었습니다."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** Batch rehydration verifies every full content digest and never returns a
+ * partial result when a referenced image is missing or altered. */
+export async function readReferencedNativePhotos(refs: ReadonlyArray<NativePhotoReference>): Promise<Map<string, string>> {
+  const distinct = new Map<string, NativePhotoReference>();
+  for (const ref of refs) {
+    if (!isNativePhotoReference(ref)) throw new Error("사진 참조가 손상되었습니다.");
+    const existing = distinct.get(ref.photoId);
+    if (existing && existing.digest !== ref.digest) throw new Error("사진 참조가 충돌했습니다.");
+    distinct.set(ref.photoId, { ...ref });
+  }
+  if (!distinct.size) return new Map();
+  const db = await openPhotoDB();
+  let blobs: Map<string, Blob>;
+  try {
+    blobs = await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly");
+      const store = tx.objectStore(STORE);
+      const requests = [...distinct].map(([id]) => ({ id, request: store.get(id) }));
+      tx.oncomplete = () => {
+        try {
+          const result = new Map<string, Blob>();
+          for (const { id, request } of requests) {
+            validatePhoto(request.result);
+            result.set(id, request.result);
+          }
+          resolve(result);
+        } catch { reject(new Error("참조된 사진이 없거나 손상되었습니다. 기존 저장본을 보호합니다.")); }
+      };
+      tx.onerror = () => reject(tx.error ?? new Error("사진 읽기에 실패했습니다."));
+      tx.onabort = () => reject(tx.error ?? new Error("사진 읽기가 중단되었습니다."));
+    });
+  } finally { db.close(); }
+  const result = new Map<string, string>();
+  for (const [id, blob] of blobs) {
+    const url = await encodePhotoBlob(blob);
+    if (await digestPhotoUrl(url) !== distinct.get(id)!.digest)
+      throw new Error("저장된 사진의 내용이 참조와 일치하지 않습니다. 기존 저장본을 보호합니다.");
+    result.set(id, url);
+  }
+  return result;
+}
+
+/** Ensure immutable blobs before publishing a new reference snapshot.
+ * Existing content is reused across bottles, edits, and retries. Failed
+ * snapshot publication may leave an unreferenced copy; nothing is deleted. */
+export async function ensureReferencedNativePhotos(
+  urls: ReadonlyArray<string>, recoverDamaged = false
+): Promise<Map<string, NativePhotoReference>> {
+  const candidates: Array<{ url: string; blob: Blob; digest: string; primary: string; alternate: string }> = [];
+  // Decode every source before writing so one invalid photo cannot cause partial staging.
+  for (const url of new Set(urls)) {
+    const blob = decodeLegacyPhotoDataUrl(url);
+    const digest = await digestPhotoUrl(url);
+    candidates.push({ url, blob, digest, primary: photoKey(digest), alternate: photoKey(digest, true) });
+  }
+  const byUrl = new Map<string, NativePhotoReference>();
+  const byId = new Map<string, { ref: NativePhotoReference; blob: Blob }>();
+  if (!candidates.length) return byUrl;
+  const db = await openPhotoDB();
+  try {
+    // Read both deterministic slots. The second slot is written only during
+    // explicit backup recovery if the primary is damaged; normal edits can
+    // subsequently reuse that verified alternate without overwriting damage.
+    const keys = [...new Set(candidates.flatMap(item => [item.primary, item.alternate]))];
+    const existing = await new Promise<Map<string, unknown>>((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly");
+      const store = tx.objectStore(STORE);
+      const requests = keys.map(id => ({ id, key: store.getKey(id), value: store.get(id) }));
+      tx.oncomplete = () => resolve(new Map(requests.filter(item => item.key.result !== undefined).map(item => [item.id, item.value.result])));
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+    const values = new Map<string, string | undefined>();
+    for (const [key, blob] of existing) {
+      try { values.set(key, await encodePhotoBlob(blob as Blob)); }
+      catch { values.set(key, undefined); }
+    }
+    for (const item of candidates) {
+      let id: string;
+      if (values.get(item.primary) === item.url) id = item.primary;
+      else if (values.get(item.alternate) === item.url) id = item.alternate;
+      else if (!existing.has(item.primary)) id = item.primary;
+      else if (recoverDamaged && !existing.has(item.alternate)) id = item.alternate;
+      else throw new Error("저장된 사진이 손상되었습니다. 외부 백업에서 명시적으로 복구해 주세요.");
+      const ref = { photoId: id, digest: item.digest };
+      const collision = byId.get(id);
+      if (collision && collision.ref.digest !== item.digest) throw new Error("사진 참조가 충돌했습니다.");
+      byId.set(id, { ref, blob: item.blob });
+      byUrl.set(item.url, ref);
+    }
+    const missing = [...byId.keys()].filter(id => !existing.has(id));
+    const capacity = await assessPhotoBytesCapacity(missing.length, missing.reduce((sum, id) => sum + byId.get(id)!.blob.size, 0));
+    if (capacity.capacity === "insufficient") throw new Error("사진 저장공간이 부족합니다. 기존 데이터는 유지됩니다.");
+    if (missing.length) await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      const store = tx.objectStore(STORE);
+      for (const id of missing) {
+        const request = store.getKey(id);
+        // Another tab may have added the same blob while we estimated capacity.
+        // Only insert absent keys; verify all bytes after the transaction.
+        request.onsuccess = () => { if (request.result === undefined) store.add(byId.get(id)!.blob, id); };
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("사진 저장에 실패했습니다."));
+      tx.onabort = () => reject(tx.error ?? new Error("사진 저장이 중단되었습니다."));
+    });
+  } finally { db.close(); }
+  const verified = await readReferencedNativePhotos([...byId.values()].map(item => item.ref));
+  for (const [url, ref] of byUrl) if (verified.get(ref.photoId) !== url)
+    throw new Error("사진 복사 검증에 실패했습니다. 기존 데이터는 유지됩니다.");
+  return byUrl;
+}

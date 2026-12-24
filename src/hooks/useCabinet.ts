@@ -3,7 +3,7 @@ import { isNativeAndroid } from "../lib/nativeBridge";
 import { useState, useEffect, useRef } from "react";
 import { bottles as initialBottles } from "../data/mockBottles";
 import { isBottle, isImportable, mergeBottles, MAX_BACKUP_BOTTLES } from "../lib/cabinetData";
-import { readNativeSnapshot, readPreviousNativeSnapshot, listPreservedNativeRecoveryKeys, restoreBlockedNativeSnapshot, writeNativeSnapshot, validateSnapshot, type StoredCabinet } from "../lib/nativeStore";
+import { readNativeSnapshot, readPreviousNativeSnapshot, listPreservedNativeRecoveryKeys, restoreBlockedNativeSnapshot, writeNativeSnapshot, migrateNativeSnapshotPhotos, validateSnapshot, type StoredCabinet } from "../lib/nativeStore";
 import type { Bottle } from "../types";
 
 export const STORAGE_KEY = "wine-wisky:cabinet:v1";
@@ -69,8 +69,18 @@ export function useCabinet() {
       return false;
     }
   }
+  async function migratePhotos(): Promise<number> {
+    if (!native || loading || locked.current || snapshot.blocked || !ready.current || !current.current)
+      throw new Error("저장소 상태가 변경되었습니다. 앱을 다시 실행한 뒤 시도해 주세요.");
+    locked.current = true; setSaving(true);
+    try {
+      const count = await migrateNativeSnapshotPhotos(current.current);
+      setSnapshot(s => ({ ...s, error: "" }));
+      return count;
+    } finally { locked.current = false; setSaving(false); }
+  }
   return {
-    loading,saving,recoveryBottles,
+    loading,saving,recoveryBottles,migratePhotos,
     bottles: snapshot.bottles,
     storageError: snapshot.error,
     storageBlocked: snapshot.blocked,

@@ -1,93 +1,280 @@
-import type { Bottle } from "../types";
-import { isImportable, MAX_BACKUP_BOTTLES, serializeBackup } from "./cabinetData";
-export type StoredCabinet={version:1;bottles:Bottle[]};
-const NAME="cabinet-native-v2", STORE="snapshots";
-function openDB():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const req=indexedDB.open(NAME,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE);};req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error("저장소 사용 중"));req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db);};});}
-export function validateSnapshot(value:unknown):value is StoredCabinet{if(!value||typeof value!=="object")return false;const s=value as StoredCabinet;return s.version===1&&Array.isArray(s.bottles)&&s.bottles.length<=MAX_BACKUP_BOTTLES&&Array.from(s.bottles).every(isImportable)&&new Set(s.bottles.map(b=>b.id)).size===s.bottles.length;}
-export async function readNativeSnapshot():Promise<StoredCabinet|undefined>{const db=await openDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,"readonly");const req=tx.objectStore(STORE).get("current");tx.oncomplete=()=>{if(req.result===undefined)resolve(undefined);else if(validateSnapshot(req.result))resolve(req.result);else reject(new Error("저장된 데이터가 올바르지 않습니다."));};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
-export async function writeNativeSnapshot(next:StoredCabinet,expected:StoredCabinet|undefined):Promise<void>{if(!validateSnapshot(next))throw new Error("저장할 데이터가 올바르지 않습니다.");try{serializeBackup(next.bottles);}catch{throw new Error("JSON 백업으로 내보낼 수 없는 데이터입니다. 저장하지 않았으며 기존 기록은 유지됩니다.");}const db=await openDB();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE,"readwrite");const store=tx.objectStore(STORE);const req=store.get("current");let conflict=false,damagedCurrent=false,damagedPrevious=false,unexportableCurrent=false;req.onsuccess=()=>{if(req.result!==undefined&&!validateSnapshot(req.result)){damagedCurrent=true;tx.abort();return;}if(JSON.stringify(req.result)!==JSON.stringify(expected)){conflict=true;tx.abort();return;}if(req.result!==undefined){const previous=store.get("previous");previous.onsuccess=()=>{if(previous.result!==undefined&&!validateSnapshot(previous.result)){damagedPrevious=true;tx.abort();return;}if(previous.result!==undefined){try{serializeBackup(previous.result.bottles);}catch{damagedPrevious=true;tx.abort();return;}}try{serializeBackup(req.result.bottles);}catch{unexportableCurrent=true;tx.abort();return;}store.put(req.result,"previous");store.put(next,"current");};}else{const previous=store.get("previous");previous.onsuccess=()=>{if(previous.result!==undefined){conflict=true;tx.abort();return;}const keys=store.getAllKeys();keys.onsuccess=()=>{if(keys.result.length>0){conflict=true;tx.abort();return;}store.add(next,"current");};};}};tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(damagedCurrent?new Error("현재 저장본이 손상되어 저장을 중단했습니다. 원본을 보호하고 있습니다."):damagedPrevious?new Error("이전 저장본이 손상되어 저장을 중단했습니다. 원본을 보호하고 있습니다."):unexportableCurrent?new Error("현재 저장본이 JSON 백업 제한을 초과하여 이전 정상 백업을 보호합니다. 원본을 먼저 별도 보관해 주세요."):conflict?new Error("다른 화면에서 데이터가 변경됐습니다. 앱을 다시 실행해 주세요."):tx.error??new Error("저장 실패"));});}finally{db.close();}}
+import { serializeBackup } from "./cabinetData";
+import { countInlinePhotos, decodeNativeSnapshot, encodeNativeSnapshot, validateSnapshot, validateSplitSnapshot, type StoredCabinet, type CabinetDiskRecord } from "./nativeSnapshotCodec";
+export { validateSnapshot, type StoredCabinet } from "./nativeSnapshotCodec";
+
+const NAME = "cabinet-native-v2", STORE = "snapshots";
+const RECOVERY_KEY_PATTERN = /^unreadable-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MIGRATION_KEY_PATTERN = /^photo-migration-original-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CONFLICT = "다른 화면에서 데이터가 변경됐습니다. 앱을 다시 실행해 주세요.";
+const INVALID_CURRENT = "현재 저장본이 손상되어 저장을 중단했습니다. 원본을 보호하고 있습니다.";
+const INVALID_PREVIOUS = "이전 저장본이 손상되어 저장을 중단했습니다. 원본을 보호하고 있습니다.";
+
+function openDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(NAME, 1);
+    let blocked = false;
+    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE); };
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => { blocked = true; reject(new Error("저장소 사용 중")); };
+    req.onsuccess = () => {
+      const db = req.result;
+      if (blocked) { db.close(); return; }
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+  });
+}
+
+type RawState = { current: unknown; previous: unknown; keys: IDBValidKey[] };
+
+async function readState(): Promise<RawState> {
+  const db = await openDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly"), store = tx.objectStore(STORE);
+      const current = store.get("current"), previous = store.get("previous"), keys = store.getAllKeys();
+      tx.oncomplete = () => resolve({ current: current.result, previous: previous.result, keys: keys.result });
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+}
+
+async function readRecord(key: string): Promise<unknown> {
+  const db = await openDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly"), req = tx.objectStore(STORE).get(key);
+      tx.oncomplete = () => resolve(req.result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+}
+
+/** Compare plain structured-clone data without depending on property order.
+ * An unexpected object type or cyclic/deep damaged record fails closed. The
+ * domain comparison tolerates omitted optional fields after photo hydration. */
+function sameData(a: unknown, b: unknown, optional = false, depth = 0): boolean {
+  if (Object.is(a, b)) return true;
+  if (depth > 100 || !a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a) && (a.length !== (b as unknown[]).length)) return false;
+  if (!Array.isArray(a) && (Object.getPrototypeOf(a) !== Object.prototype || Object.getPrototypeOf(b) !== Object.prototype)) return false;
+  const x = a as Record<string, unknown>, y = b as Record<string, unknown>;
+  const keys = (o: Record<string, unknown>) => Object.keys(o).filter(k => !optional || o[k] !== undefined).sort();
+  const kx = keys(x), ky = keys(y);
+  return kx.length === ky.length && kx.every((k, i) => k === ky[i] && sameData(x[k], y[k], optional, depth + 1));
+}
+
+async function decodeOptional(raw: unknown): Promise<StoredCabinet | undefined> {
+  return raw === undefined ? undefined : decodeNativeSnapshot(raw);
+}
+
+function assertBackupReady(snapshot: StoredCabinet, message: string) {
+  try { serializeBackup(snapshot.bottles); }
+  catch { throw new Error(message); }
+}
+
+async function validateExisting(state: RawState, expected: StoredCabinet | undefined) {
+  let current: StoredCabinet | undefined;
+  try { current = await decodeOptional(state.current); }
+  catch { throw new Error(INVALID_CURRENT); }
+  if (!sameData(current, expected, true)) throw new Error(CONFLICT);
+  if (!current) {
+    // No current record may be initialized while any prior/unknown recovery
+    // data exists, including a record explicitly stored as undefined.
+    if (state.keys.length) throw new Error(CONFLICT);
+    return;
+  }
+  if (state.keys.includes("previous")) {
+    try {
+      const previous = await decodeOptional(state.previous);
+      if (!previous) throw new Error("Missing previous");
+      assertBackupReady(previous, INVALID_PREVIOUS);
+    } catch { throw new Error(INVALID_PREVIOUS); }
+  }
+  assertBackupReady(current, "현재 저장본이 JSON 백업 제한을 초과하여 이전 정상 백업을 보호합니다. 원본을 먼저 별도 보관해 주세요.");
+}
+
+/** All metadata publication and archive rotation happen in one transaction.
+ * The independent immutable photos have already been written and verified.
+ * We recheck original records in the write transaction, so a concurrent
+ * update while photos were copied cannot be silently overwritten. */
+async function publish(
+  before: RawState, next: CabinetDiskRecord, options: { rotatePrevious?: boolean; archive?: { key: string; value: unknown }; archivePrevious?: { key: string; value: unknown } } = {}
+): Promise<void> {
+  const db = await openDB();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite"), store = tx.objectStore(STORE);
+      const current = store.get("current"), previous = store.get("previous"), keys = store.getAllKeys();
+      let conflict = false;
+      keys.onsuccess = () => {
+        try {
+          if (!sameData(current.result, before.current) || !sameData(previous.result, before.previous) || !sameData(keys.result, before.keys)) {
+            conflict = true; tx.abort(); return;
+          }
+          if (options.archive) store.add(options.archive.value, options.archive.key);
+          if (options.archivePrevious) {
+            store.add(options.archivePrevious.value, options.archivePrevious.key);
+            // Explicit recovery archives a damaged previous record verbatim
+            // before establishing a usable previous checkpoint.
+            store.put(next, "previous");
+          }
+          if (options.rotatePrevious && before.current !== undefined) store.put(before.current, "previous");
+          if (before.current === undefined) store.add(next, "current");
+          else store.put(next, "current");
+        } catch { tx.abort(); }
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("저장 실패"));
+      tx.onabort = () => reject(conflict ? new Error(CONFLICT) : tx.error ?? new Error("저장을 중단했습니다. 기존 데이터는 유지됩니다."));
+    });
+  } finally { db.close(); }
+}
+
+export async function readNativeSnapshot(): Promise<StoredCabinet | undefined> {
+  return decodeOptional(await readRecord("current"));
+}
 
 /** Read-only recovery candidate. Never silently replace a corrupt current snapshot. */
-export async function readPreviousNativeSnapshot():Promise<StoredCabinet|undefined>{
- const db=await openDB();
- try{return await new Promise((resolve,reject)=>{
-  const tx=db.transaction(STORE,"readonly");
-  const req=tx.objectStore(STORE).get("previous");
-  tx.oncomplete=()=>{if(req.result===undefined)resolve(undefined);else if(validateSnapshot(req.result))resolve(req.result);else reject(new Error("이전 저장 데이터도 올바르지 않습니다."));};
-  tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
- });}finally{db.close();}
+export async function readPreviousNativeSnapshot(): Promise<StoredCabinet | undefined> {
+  return decodeOptional(await readRecord("previous"));
 }
 
-/** Explicit user-confirmed restore only. Keep the unreadable current record intact
- * in a separate slot before replacing it; never overwrite the previous snapshot. */
-export async function restoreBlockedNativeSnapshot(next:StoredCabinet):Promise<void>{
- if(!validateSnapshot(next))throw new Error("복원 파일이 올바르지 않습니다.");
- try{serializeBackup(next.bottles);}catch{throw new Error("JSON 백업으로 내보낼 수 없는 복원 데이터입니다. 원본은 유지됩니다.");}
- const db=await openDB();
- try{await new Promise<void>((resolve,reject)=>{
-  const tx=db.transaction(STORE,"readwrite");
-  const store=tx.objectStore(STORE);
-  const req=store.get("current");
-  req.onsuccess=()=>{
-   const old=req.result;
-   // Only the damaged state may use this path; never overwrite valid data.
-   if(old!==undefined && validateSnapshot(old)){tx.abort();return;}
-   if(old===undefined){
+function migrationArchive(value: StoredCabinet) {
+  return { key: "photo-migration-original-" + crypto.randomUUID(), value };
+}
+
+export async function writeNativeSnapshot(next: StoredCabinet, expected: StoredCabinet | undefined): Promise<void> {
+  if (!validateSnapshot(next)) throw new Error("저장할 데이터가 올바르지 않습니다.");
+  // Freeze caller-owned objects before any asynchronous storage operation.
+  next = structuredClone(next);
+  expected = expected === undefined ? undefined : structuredClone(expected);
+  assertBackupReady(next, "JSON 백업으로 내보낼 수 없는 데이터입니다. 저장하지 않았으며 기존 기록은 유지됩니다.");
+  const before = await readState();
+  await validateExisting(before, expected);
+  const encoded = await encodeNativeSnapshot(next);
+  const archive = encoded.version === 2 && validateSnapshot(before.current) && countInlinePhotos(before.current) > 0
+    ? migrationArchive(before.current) : undefined;
+  await publish(before, encoded, { rotatePrevious: true, archive });
+}
+
+/** User-confirmed conversion of a legacy inline current record, without
+ * changing its content or rotating its previous recovery record. */
+export async function migrateNativeSnapshotPhotos(expected: StoredCabinet): Promise<number> {
+  if (!validateSnapshot(expected)) throw new Error("이전할 데이터가 올바르지 않습니다.");
+  expected = structuredClone(expected);
+  const before = await readState();
+  await validateExisting(before, expected);
+  if (!validateSnapshot(before.current)) return 0;
+  const count = countInlinePhotos(before.current);
+  if (!count) return 0;
+  const encoded = await encodeNativeSnapshot(before.current);
+  if (encoded.version !== 2) throw new Error("사진 분리 저장 검증에 실패했습니다.");
+  await publish(before, encoded, { archive: migrationArchive(before.current) });
+  return count;
+}
+
+/** Explicit user-confirmed restore only. Keep the unreadable current record
+ * intact in a separate slot; if referenced photos are missing, also preserve
+ * their metadata and any surviving immutable photo blobs. */
+export async function restoreBlockedNativeSnapshot(next: StoredCabinet): Promise<void> {
+  if (!validateSnapshot(next)) throw new Error("복원 파일이 올바르지 않습니다.");
+  next = structuredClone(next);
+  assertBackupReady(next, "JSON 백업으로 내보낼 수 없는 복원 데이터입니다. 원본은 유지됩니다.");
+  const before = await readState();
+  if (before.current !== undefined) {
+    const current = await decodeNativeSnapshot(before.current).catch(() => undefined);
+    if (current) throw new Error("복원을 중단했습니다. 현재 저장본이 정상입니다.");
+  } else {
     // Explicit restore is allowed only when a valid previous snapshot survives.
-    // add() refuses to overwrite a concurrently created current record.
-    const previous=store.get("previous");
-    previous.onsuccess=()=>{
-     if(!validateSnapshot(previous.result)){tx.abort();return;}
-     store.add(next,"current");
-    };
-    return;
-   }
-   if(old!==undefined){
-    const key="unreadable-"+crypto.randomUUID();
-    // add() fails atomically on a UUID collision instead of overwriting an archived original.
-    store.add(old,key);
-   }
-   store.put(next,"current");
-  };
-  tx.oncomplete=()=>resolve();
-  tx.onerror=()=>reject(tx.error);
-  tx.onabort=()=>reject(new Error("복원을 중단했습니다. 저장소 상태가 바뀌었거나 원본 보존에 실패했습니다."));
- });}finally{db.close();}
+    const previous = await decodeOptional(before.previous).catch(() => undefined);
+    if (before.keys.includes("current")) throw new Error("복원을 중단했습니다. 현재 저장본 상태를 확인할 수 없습니다.");
+    if (!previous) {
+      // The pre-migration copy is a second independently readable recovery source.
+      const originals = await listNativeMigrationOriginals();
+      if (!originals.some(item => item.backupReady)) throw new Error("복원을 중단했습니다. 정상 직전 저장본을 찾을 수 없습니다.");
+    }
+  }
+  // Only the explicitly confirmed restore path may use a fresh alternate
+  // immutable photo slot when a deterministic primary blob is damaged.
+  const encoded = await encodeNativeSnapshot(next, true);
+  const archive = before.current === undefined ? undefined : { key: "unreadable-" + crypto.randomUUID(), value: before.current };
+  let archivePrevious: { key: string; value: unknown } | undefined;
+  if (before.keys.includes("previous")) {
+    try {
+      const previous = await decodeOptional(before.previous);
+      if (!previous) throw new Error("Missing previous");
+      assertBackupReady(previous, INVALID_PREVIOUS);
+    } catch {
+      archivePrevious = { key: "unreadable-" + crypto.randomUUID(), value: before.previous };
+    }
+  }
+  await publish(before, encoded, { archive, archivePrevious });
 }
-
 
 /** List protected damaged snapshots without mutating the database. */
-export async function listPreservedNativeRecoveryKeys():Promise<string[]>{
- const db=await openDB();
- try{return await new Promise((resolve,reject)=>{
-  const tx=db.transaction(STORE,"readonly");
-  const req=tx.objectStore(STORE).getAllKeys();
-  tx.oncomplete=()=>resolve(req.result.filter((key):key is string=>typeof key==="string"&&/^unreadable-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)).sort());
-  tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
- });}finally{db.close();}
+export async function listPreservedNativeRecoveryKeys(): Promise<string[]> {
+  const { keys } = await readState();
+  return keys.filter((key): key is string => typeof key === "string" && RECOVERY_KEY_PATTERN.test(key)).sort();
 }
 
 /** Read an archived damaged record for a manual export; never auto-restore it. */
-export async function readPreservedNativeRecoveryRecord(key:string):Promise<unknown>{
- if(!/^unreadable-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key))throw new Error("복구 원본 키가 올바르지 않습니다.");
- const db=await openDB();
- try{return await new Promise((resolve,reject)=>{
-  const tx=db.transaction(STORE,"readonly");
-  const req=tx.objectStore(STORE).get(key);
-  tx.oncomplete=()=>req.result===undefined?reject(new Error("보관된 복구 원본을 찾을 수 없습니다.")):resolve(req.result);
-  tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
- });}finally{db.close();}
+export async function readPreservedNativeRecoveryRecord(key: string): Promise<unknown> {
+  if (!RECOVERY_KEY_PATTERN.test(key)) throw new Error("복구 원본 키가 올바르지 않습니다.");
+  const result = await readRecord(key);
+  if (result === undefined) throw new Error("보관된 복구 원본을 찾을 수 없습니다.");
+  return result;
+}
+
+/** Original copies are individually exportable, never auto-restored. */
+export async function listNativeMigrationOriginals(): Promise<Array<{ key: string; bottleCount: number; photoCount: number; backupReady: boolean }>> {
+  const { keys } = await readState();
+  const originals = [];
+  for (const key of keys) {
+    if (typeof key !== "string" || !MIGRATION_KEY_PATTERN.test(key)) continue;
+    const raw = await readRecord(key);
+    if (!validateSnapshot(raw)) { originals.push({ key, bottleCount: 0, photoCount: 0, backupReady: false }); continue; }
+    let backupReady = true;
+    try { serializeBackup(raw.bottles); } catch { backupReady = false; }
+    originals.push({ key, bottleCount: raw.bottles.length, photoCount: countInlinePhotos(raw), backupReady });
+  }
+  return originals;
+}
+export async function readNativeMigrationOriginal(key: string): Promise<StoredCabinet> {
+  if (!MIGRATION_KEY_PATTERN.test(key)) throw new Error("사진 이전 원본 키가 올바르지 않습니다.");
+  const raw = await readRecord(key);
+  if (!validateSnapshot(raw)) throw new Error("사진 이전 원본을 읽을 수 없습니다.");
+  assertBackupReady(raw, "사진 이전 원본을 JSON 백업으로 내보낼 수 없습니다.");
+  return raw;
+}
+
+/** Read-only layout summary, distinct from verified storage health. */
+export async function inspectNativePhotoLayout(): Promise<{ inlinePhotos: number; linkedPhotos: number; originalCount: number }> {
+  const { current, keys } = await readState();
+  return {
+    inlinePhotos: validateSnapshot(current) ? countInlinePhotos(current) : 0,
+    linkedPhotos: validateSplitSnapshot(current) ? current.photos.length : 0,
+    originalCount: keys.filter(key => typeof key === "string" && MIGRATION_KEY_PATTERN.test(key)).length
+  };
 }
 
 /** Read-only health summary for a recovery screen; never repairs or deletes records. */
-export async function inspectNativeStorageHealth():Promise<{current:"missing"|"valid"|"damaged";previous:"missing"|"valid"|"damaged";currentBackupReady:boolean;previousBackupReady:boolean;preservedCount:number}>{
- const db=await openDB();
- try{return await new Promise((resolve,reject)=>{
-  const tx=db.transaction(STORE,"readonly");const store=tx.objectStore(STORE);
-  const current=store.get("current"),previous=store.get("previous"),keys=store.getAllKeys();
-  const status=(value:unknown)=>value===undefined?"missing":validateSnapshot(value)?"valid":"damaged";
-  const backupReady=(value:unknown)=>{if(!validateSnapshot(value))return false;try{serializeBackup(value.bottles);return true;}catch{return false;}};
-  tx.oncomplete=()=>resolve({current:status(current.result),previous:status(previous.result),currentBackupReady:backupReady(current.result),previousBackupReady:backupReady(previous.result),preservedCount:keys.result.filter(key=>typeof key==="string"&&/^unreadable-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)).length});
-  tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
- });}finally{db.close();}
+export async function inspectNativeStorageHealth(): Promise<{current:"missing"|"valid"|"damaged";previous:"missing"|"valid"|"damaged";currentBackupReady:boolean;previousBackupReady:boolean;preservedCount:number}> {
+  const state = await readState();
+  async function assess(raw: unknown, key: string): Promise<{ status: "missing" | "valid" | "damaged"; ready: boolean }> {
+    if (raw === undefined) return { status: state.keys.includes(key) ? "damaged" : "missing", ready: false };
+    let decoded: StoredCabinet;
+    try { decoded = await decodeNativeSnapshot(raw); }
+    catch { return { status: "damaged", ready: false }; }
+    try { serializeBackup(decoded.bottles); return { status: "valid", ready: true }; }
+    catch { return { status: "valid", ready: false }; }
+  }
+  const [current, previous] = await Promise.all([assess(state.current, "current"), assess(state.previous, "previous")]);
+  return {
+    current: current.status, previous: previous.status, currentBackupReady: current.ready, previousBackupReady: previous.ready,
+    preservedCount: state.keys.filter(key => typeof key === "string" && RECOVERY_KEY_PATTERN.test(key)).length
+  };
 }

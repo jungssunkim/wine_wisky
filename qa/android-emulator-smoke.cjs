@@ -164,12 +164,23 @@ async function openCdp(){
   await cdp.tap('내 술장에 저장');await cdp.heading('나의 술장');
   const imageExpression='[...document.querySelectorAll("button.bottle-item")].find(b=>b.getAttribute("aria-label")==='+JSON.stringify(name)+')?.querySelector("img")?.getAttribute("src")';
   assert.equal(await until(()=>cdp.evaluate(imageExpression),'saved bottle photo'),photo);
+  // Inspect persisted format within the actual Android WebView, not a web mock.
+  // Return only booleans; the generated photo bytes remain inside the emulator.
+  const splitExpression='(async()=>{const name='+JSON.stringify(name)+';'+
+   'const read=async(dbName,storeName,key)=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(dbName,1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});try{return await new Promise((resolve,reject)=>{const tx=db.transaction(storeName,"readonly"),r=tx.objectStore(storeName).get(key);tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);});}finally{db.close();}};'+
+   'const current=await read("cabinet-native-v2","snapshots","current");const b=current?.bottles?.find(x=>x.name===name);const ref=current?.photos?.find(x=>x.bottleId===b?.id&&x.field==="bottleImageUrl");if(!ref)return {version:current?.version,linked:false};'+
+   'const blob=await read("cabinet-photo-v1","photos",ref.photoId);const encoded=await new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(f.result);f.onerror=()=>reject(f.error);f.readAsDataURL(blob);});const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(encoded))),n=>n.toString(16).padStart(2,"0")).join("");'+
+   'return {version:current.version,linked:!!ref,inlineAbsent:!b.bottleImageUrl&&!b.originalBottleImageUrl,hasBytes:blob instanceof Blob&&blob.size>0,digestVerified:hash===ref.digest,previewMatches:encoded===('+imageExpression+')};})()';
+  const splitExpected={version:2,linked:true,inlineAbsent:true,hasBytes:true,digestVerified:true,previewMatches:true};
+  assert.deepEqual(await cdp.evaluate(splitExpression),splitExpected);
+  console.log('Android WebView independent photo blob and reference digest PASS');
   cdp.close();cdp=undefined;
   adb('shell','am','force-stop',PKG);
   // Same signed debug APK replacement, never uninstall or clear data.
   adb('install','-r',APK);
   launch();await foregroundApp();cdp=await openCdp();await cdp.heading('나의 술장');
   assert.equal(await until(()=>cdp.evaluate(imageExpression),'retained photo after reinstall'),photo);
+  assert.deepEqual(await cdp.evaluate(splitExpression),splitExpected);
   console.log('Android WebView photo registration, actual system Back, force-stop and same-version APK replacement PASS.');
   console.log('Physical S24 Ultra capture and owner-signed version upgrade remain separate device tests.');
  }finally{cdp?.close();try{adb('forward','--remove','tcp:9222');}catch{}}

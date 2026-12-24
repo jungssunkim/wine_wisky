@@ -115,6 +115,7 @@ jobs:
           node qa/backup-export-concurrency-check.cjs
           node qa/recovery-download-mime-check.cjs
           node qa/native-store-check.cjs
+          node qa/native-split-snapshot-check.cjs
           node qa/native-backup-size-guard-check.cjs
           node qa/native-legacy-previous-protection-check.cjs
           node qa/native-blocked-mutation-check.cjs

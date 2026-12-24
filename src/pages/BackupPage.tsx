@@ -1,3 +1,4 @@
+import { readNativeMigrationOriginal } from "../lib/nativeStore";
 import { StorageHealthPanel } from "../components/StorageHealthPanel";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { shareBackup, shareUnreadableRecovery } from "../lib/nativeBridge";
@@ -6,9 +7,9 @@ import { ChevronLeft, Download, Upload } from "lucide-react";
 import type { Bottle } from "../types";
 import { downloadText, serializeBackup, parseBackup, MAX_BACKUP_BYTES, MAX_BACKUP_BOTTLES } from "../lib/cabinetData";
 
-export function BackupPage({ bottles, blocked, originalData, recoveryBottles, onRestore, onBack }: {
+export function BackupPage({ bottles, blocked, originalData, recoveryBottles, onRestore, onMigratePhotos, onBack }: {
   bottles: Bottle[]; blocked: boolean; originalData?: string | null; recoveryBottles?: Bottle[];
-  onRestore: (incoming: Bottle[], mode: "merge" | "replace") => Promise<boolean>; onBack: () => void;
+  onRestore: (incoming: Bottle[], mode: "merge" | "replace") => Promise<boolean>; onMigratePhotos: () => Promise<number>; onBack: () => void;
 }) {
   const [pending, setPending] = useState<{ bottles: Bottle[]; filename: string } | null>(null);
   const [mode, setMode] = useState<"merge" | "replace">(blocked ? "replace" : "merge");
@@ -87,7 +88,23 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
       {blocked && recoveryBottles && <p className="backup-help">이전 저장본은 확인용으로만 내보냅니다. 손상된 최신 데이터는 자동 교체하거나 삭제하지 않습니다.</p>}
       <p className="backup-help">파일에는 내 사진과 메모가 포함돼요. 브라우저 데이터를 지우기 전에 파일을 보관해 주세요. 자동 동기화는 아닙니다.</p>
     </section>
-    <StorageHealthPanel bottles={bottles} blocked={blocked} disabled={busy} />
+    <StorageHealthPanel bottles={bottles} blocked={blocked} disabled={busy}
+      onMigrate={async () => {
+        if (importInFlight.current || exportInFlight.current || restoreInFlight.current) throw new Error("다른 작업이 진행 중입니다.");
+        restoreInFlight.current = true; setBusy(true);
+        try { return await onMigratePhotos(); }
+        finally { restoreInFlight.current = false; setBusy(false); }
+      }}
+      onExportOriginal={async (key) => {
+        if (importInFlight.current || exportInFlight.current || restoreInFlight.current) throw new Error("다른 작업이 진행 중입니다.");
+        exportInFlight.current = true; setBusy(true);
+        try {
+          const data = serializeBackup((await readNativeMigrationOriginal(key)).bottles);
+          const name = "wine-wisky-photo-migration-original-" + key.slice(-36) + ".json";
+          if (await shareBackup(name, data)) setMessage("사진 이전 전 원본을 공유 메뉴에서 외부에 보관해 주세요.");
+          else { downloadText(name, data); setMessage("사진 이전 전 원본 다운로드를 요청했어요."); }
+        } finally { exportInFlight.current = false; setBusy(false); }
+      }} />
     <section className="backup-section">
       <h2>파일에서 술장 가져오기</h2>
       <input hidden type="file" accept=".json,application/json" aria-label="술장 백업 파일" ref={fileRef} onChange={e => { void chooseFile(e.target.files?.[0]); e.target.value = ""; }} />

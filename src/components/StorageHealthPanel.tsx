@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { inspectBackup, MAX_BACKUP_BYTES } from "../lib/cabinetData";
 import { isNativeAndroid } from "../lib/nativeBridge";
-import { inspectNativeStorageHealth } from "../lib/nativeStore";
+import { inspectNativeStorageHealth, inspectNativePhotoLayout, listNativeMigrationOriginals } from "../lib/nativeStore";
 import { assessLegacyPhotoMigrationCapacity, inspectNativePhotoStorage } from "../lib/nativePhotoStore";
 import type { Bottle } from "../types";
 
@@ -9,6 +9,8 @@ type Report = {
   backup?: ReturnType<typeof inspectBackup>;
   snapshots?: Awaited<ReturnType<typeof inspectNativeStorageHealth>>;
   photos?: Awaited<ReturnType<typeof inspectNativePhotoStorage>>;
+  layout?: Awaited<ReturnType<typeof inspectNativePhotoLayout>>;
+  originals?: Awaited<ReturnType<typeof listNativeMigrationOriginals>>;
   migration?: Awaited<ReturnType<typeof assessLegacyPhotoMigrationCapacity>>;
   errors: string[];
 };
@@ -16,44 +18,80 @@ type Report = {
 const formatBytes = (bytes: number) => bytes < 1024 ? bytes + " B" :
   bytes < 1024 * 1024 ? (bytes / 1024).toFixed(1) + " KB" : (bytes / 1024 / 1024).toFixed(2) + " MB";
 const statusLabel = { valid: "정상 형식", damaged: "손상 의심", missing: "없음" } as const;
+type Props = {
+  bottles: Bottle[]; blocked: boolean; disabled: boolean;
+  onMigrate: () => Promise<number>; onExportOriginal: (key: string) => Promise<void>;
+};
 
-export function StorageHealthPanel({ bottles, blocked, disabled }: { bottles: Bottle[]; blocked: boolean; disabled: boolean }) {
+export function StorageHealthPanel({ bottles, blocked, disabled, onMigrate, onExportOriginal }: Props) {
   const [report, setReport] = useState<Report>();
   const [checking, setChecking] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [operationMessage, setOperationMessage] = useState("");
+  const [operationError, setOperationError] = useState("");
   const run = useRef(0);
   const inFlight = useRef(false);
+  const operation = useRef(false);
   // Never display a completed report for a different collection (e.g. after import).
-  useEffect(() => { run.current += 1; inFlight.current = false; setReport(undefined); setChecking(false); return () => { run.current += 1; }; }, [bottles, blocked]);
+  useEffect(() => {
+    run.current += 1; inFlight.current = false; setReport(undefined); setChecking(false); setConfirmed(false);
+    setOperationMessage(""); setOperationError("");
+    return () => { run.current += 1; };
+  }, [bottles, blocked]);
+
   async function check() {
-    if (disabled || inFlight.current) return;
+    if (disabled || inFlight.current || operation.current) return;
     inFlight.current = true;
     const token = ++run.current;
-    setChecking(true); setReport(undefined);
+    setChecking(true); setReport(undefined); setConfirmed(false);
     const result: Report = { errors: [] };
     if (!blocked) {
       try { result.backup = inspectBackup(bottles); }
       catch { result.errors.push("현재 술장의 백업 용량을 확인하지 못했어요."); }
     }
     if (isNativeAndroid()) {
-      // Separate diagnostics: a failure in one must not obscure a healthy result in another.
-      const [snapshots, photos, migration] = await Promise.allSettled([
-        inspectNativeStorageHealth(), inspectNativePhotoStorage(),
-        blocked ? Promise.resolve(undefined) : assessLegacyPhotoMigrationCapacity(bottles)
+      // Independent diagnostics: one failure must not obscure the remaining results.
+      const [snapshots, photos, layout, originals] = await Promise.allSettled([
+        inspectNativeStorageHealth(), inspectNativePhotoStorage(), inspectNativePhotoLayout(), listNativeMigrationOriginals()
       ]);
       if (snapshots.status === "fulfilled") result.snapshots = snapshots.value;
       else result.errors.push("현재·직전 저장본 상태를 확인하지 못했어요.");
       if (photos.status === "fulfilled") result.photos = photos.value;
       else result.errors.push("분리 사진 저장소를 확인하지 못했어요.");
-      if (migration.status === "fulfilled") result.migration = migration.value;
-      else result.errors.push("사진 분리 예상 용량을 확인하지 못했어요.");
+      if (layout.status === "fulfilled") result.layout = layout.value;
+      else result.errors.push("사진 저장 방식을 확인하지 못했어요.");
+      if (originals.status === "fulfilled") result.originals = originals.value;
+      else result.errors.push("사진 이전 원본을 확인하지 못했어요.");
+      // Hydrated split photos appear inline to the UI, but are not migration candidates.
+      if (!blocked && result.layout?.inlinePhotos) {
+        try { result.migration = await assessLegacyPhotoMigrationCapacity(bottles); }
+        catch { result.errors.push("사진 분리 예상 용량을 확인하지 못했어요."); }
+      }
     }
     if (run.current === token) { setReport(result); setChecking(false); inFlight.current = false; }
   }
+
+  const canMigrate = !blocked && !!report?.layout?.inlinePhotos &&
+    report.snapshots?.current === "valid" && report.backup?.ready === true &&
+    !!report.migration && report.migration.capacity !== "insufficient";
+  async function migrate() {
+    if (!canMigrate || !confirmed || disabled || operation.current) return;
+    operation.current = true; setOperationMessage(""); setOperationError("");
+    try {
+      const count = await onMigrate();
+      setOperationMessage(count ? count + "장의 사진을 분리 저장했어요. 이전 원본도 보존했습니다." : "이미 분리 저장했거나 이전할 사진이 없어요.");
+    } catch (e) { setOperationError(e instanceof Error ? e.message : "사진 이전을 마치지 못했어요. 기존 저장본은 유지됩니다."); }
+    finally { operation.current = false; setConfirmed(false); }
+    await check();
+  }
+
   return <section className="backup-section storage-health">
     <h2>저장공간 점검</h2>
-    <p className="backup-help">백업 가능 여부와 사진 용량을 확인합니다. 등록된 술이나 사진은 변경하지 않아요.</p>
-    <button className="secondary-button" type="button" disabled={disabled || checking} onClick={() => void check()}>{checking ? "점검 중…" : "저장 상태 확인"}</button>
+    <p className="backup-help">백업 가능 여부와 사진 용량을 확인합니다. 점검만으로 등록된 술이나 사진이 변경되지는 않아요.</p>
+    <button className="secondary-button" type="button" disabled={disabled || checking} onClick={() => { setOperationMessage(""); setOperationError(""); void check(); }}>{checking ? "점검 중…" : "저장 상태 확인"}</button>
     {checking && <p role="status">저장 상태를 확인하고 있어요.</p>}
+    {operationMessage && <p role="status">{operationMessage}</p>}
+    {operationError && <p className="form-error" role="alert">{operationError}</p>}
     {report && <div className="storage-report" aria-live="polite">
       {report.backup && <>
         <dl className="purchase-details"><div><dt>백업 예상 크기</dt><dd>{formatBytes(report.backup.bytes)} / 10 MB</dd></div>
@@ -70,11 +108,35 @@ export function StorageHealthPanel({ bottles, blocked, disabled }: { bottles: Bo
         <div><dt>직전 저장본</dt><dd>{statusLabel[report.snapshots.previous]}{report.snapshots.previous === "valid" && !report.snapshots.previousBackupReady ? " · 백업 불가" : ""}</dd></div>
         <div><dt>보존된 복구 원본</dt><dd>{report.snapshots.preservedCount}건</dd></div>
       </dl>}
+      {report.layout && <dl className="purchase-details">
+        <div><dt>기존 형식 사진</dt><dd>{report.layout.inlinePhotos}장</dd></div>
+        <div><dt>분리 저장 참조</dt><dd>{report.layout.linkedPhotos}장</dd></div>
+        <div><dt>이전 전 원본</dt><dd>{report.layout.originalCount}건</dd></div>
+      </dl>}
       {report.migration && <dl className="purchase-details">
         <div><dt>분리 대상 사진</dt><dd>{report.migration.photoCount}장 · {formatBytes(report.migration.totalBytes)}</dd></div>
         <div><dt>복사 공간 추정</dt><dd>{report.migration.capacity === "sufficient" ? "여유 있음" : report.migration.capacity === "insufficient" ? "부족" : "확인 불가"}</dd></div>
       </dl>}
-      {report.photos && <p className="backup-help">별도 사진 저장소: {report.photos.photoCount}장 · {formatBytes(report.photos.totalBytes)}. 아직 자동 이전을 실행하지 않습니다.</p>}
+      {canMigrate && <div className="restore-options">
+        <p className="backup-help">사진을 별도 저장소에 복사하고 검증한 뒤 연결합니다. 이전 전 원본은 남겨 두며, 정상 백업 파일도 직접 보관해 주세요.</p>
+        <label className="restore-confirm"><input type="checkbox" checked={confirmed} disabled={disabled} onChange={e => setConfirmed(e.target.checked)} /><span>외부 백업을 보관했고 사진 분리 이전에 동의합니다</span></label>
+        <button className="secondary-button" type="button" disabled={disabled || !confirmed} onClick={() => void migrate()}>사진 분리 저장 적용</button>
+      </div>}
+      {report.photos && <p className="backup-help">별도 사진 저장소: {report.photos.photoCount}장 · {formatBytes(report.photos.totalBytes)}. 이전 원본과 참조되지 않는 사진도 삭제하지 않습니다.</p>}
+      {!!report.originals?.length && <div className="backup-preview">
+        <h3>사진 이전 전 보존 원본</h3>
+        {report.originals.map((original, index) => <div key={original.key}>
+          <p>원본 {index+1} · {original.bottleCount}병 · 사진 {original.photoCount}장{!original.backupReady && " · 내보내기 불가"}</p>
+          <button className="secondary-button" type="button" disabled={disabled || !original.backupReady} onClick={async () => {
+            if (operation.current || disabled) return;
+            operation.current = true; setOperationError(""); setOperationMessage("");
+            try { await onExportOriginal(original.key); }
+            catch (e) { setOperationError(e instanceof Error ? e.message : "원본을 내보내지 못했어요."); }
+            finally { operation.current = false; }
+          }}>이전 전 원본 {index+1} 백업</button>
+        </div>)}
+        <p className="backup-help">원본은 확인·내보내기 전용입니다. 자동 복원이나 삭제는 하지 않습니다.</p>
+      </div>}
       {report.errors.map(error => <p className="form-error" role="alert" key={error}>{error}</p>)}
     </div>}
   </section>;
