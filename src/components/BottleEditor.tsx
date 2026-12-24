@@ -81,6 +81,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     return false;
   });
   function pickPhoto(source:"CAMERA"|"PHOTOS") {
+    if (savingRef.current) return;
     // Android WebView file inputs open the system camera/picker synchronously.
     // Do not wait for a native plugin promise before opening the picker: that
     // loses the user gesture and some devices silently refuse the fallback.
@@ -104,6 +105,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     }
   }
   async function selectPhoto(file?: File) {
+    if (savingRef.current) return;
     // Cancelling the system picker is not a photo failure. Preserve the preview
     // and clear stale native-plugin errors without changing the saved bottle.
     if (!file) { setError(""); setFallbackSource(undefined); return; }
@@ -111,7 +113,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     setBusy(true); setError("");
     try {
       const result = await prepareBottlePhoto(file);
-      if (request.current === token) {setReplacedPhoto(photo ? {photo,original:originalPhoto} : undefined);setPhoto(result);setOriginalPhoto(undefined);setRemovedPhoto(undefined);setCutout(undefined);}
+      if (request.current === token) {setReplacedPhoto(photo ? {photo,original:originalPhoto} : undefined);setPhoto(result);setOriginalPhoto(undefined);setRemovedPhoto(undefined);setCutout(undefined);setFallbackSource(undefined);}
     } catch (e) {
       if (request.current === token) {
         setFallbackSource("PHOTOS");
@@ -122,7 +124,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     }
   }
   async function retryNativePhoto(source:"CAMERA"|"PHOTOS", forceNative = false) {
-    if(busy)return;
+    if(busy || savingRef.current)return;
     // After a failed native attempt, the next tap on the primary button must
     // actually open the system picker instead of retrying the broken bridge.
     // The separately labelled native retry controls remain explicit opt-ins.
@@ -228,7 +230,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       {busy && <button type="button" className="secondary-button" onClick={() => { request.current += 1; setBusy(false); setFallbackSource(undefined); setError("사진 처리를 취소했어요. 기존 사진은 그대로 유지됩니다."); }}>사진 처리 취소</button>}
       <button type="button" className="secondary-button" disabled={busy} onClick={() => { if (isNativeAndroid() && hasInstalledNativeCamera()) void retryNativePhoto("CAMERA"); else pickPhoto("CAMERA"); }}>사진 촬영</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={() => { if (isNativeAndroid() && hasInstalledNativeCamera()) void retryNativePhoto("PHOTOS"); else pickPhoto("PHOTOS"); }}>사진 선택</button>
-      {isNativeAndroid() && <label className="secondary-button" style={{display:"inline-block",position:"relative",overflow:"hidden",cursor:"pointer"}}>기본 갤러리에서 직접 선택<input type="file" aria-label="안드로이드 기본 갤러리 사진 선택" accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}} onChange={e=>{void selectPhoto(e.target.files?.[0]);e.target.value="";}} /></label>}
+      {isNativeAndroid() && <label className="secondary-button" style={{display:"inline-block",position:"relative",overflow:"hidden",cursor:"pointer"}}>기본 갤러리에서 직접 선택<input type="file" aria-label="안드로이드 기본 갤러리 사진 선택" disabled={busy || saving} accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}} onChange={e=>{void selectPhoto(e.target.files?.[0]);e.target.value="";}} /></label>}
       <div className="photo-drop-target" role="group" aria-label="술병 사진 붙여넣기 또는 끌어놓기"
         onDragOver={e=>{if(!busy){e.preventDefault();e.dataTransfer.dropEffect="copy";}}}
         onDrop={e=>{e.preventDefault();if(busy)return;const files=Array.from(e.dataTransfer.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name))??files.find(f=>!f.type||f.type==="application/octet-stream");if(file)void selectPhoto(file);else setError("JPG·PNG·WebP·HEIC/HEIF 사진 파일을 끌어놓아 주세요.");}}
@@ -248,7 +250,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     <p className="intro-copy" role="status">{busy ? "사진 크기를 줄이고 있어요…" : photo ? "사진 준비 완료! 위 미리보기를 확인하고 아래 저장 버튼을 눌러 술과 함께 등록해 주세요. 사진을 바꾸거나 제거해도 저장 전까지 기존 술 정보는 변경되지 않아요." : "사진 촬영 또는 사진 선택 버튼으로 술병 사진을 추가할 수 있어요. JPG·PNG·WebP·HEIC/HEIF (기기 지원 시), 원본 최대 20MB (저장 시 자동 압축)."}</p>
     
     {error && <p className="form-error" role="alert">{error}</p>}
-    {fallbackSource && !busy && <div role="group" aria-label="사진 불러오기 대체 방법"><p className="intro-copy">시스템 선택기가 열리지 않으면 아래 파일 선택 영역을 직접 눌러 주세요. 기존 사진과 작성 중인 내용은 유지됩니다.</p><label className="secondary-button" style={{display:"inline-block",position:"relative",overflow:"hidden",cursor:"pointer"}}>기본 {fallbackSource==="CAMERA"?"사진 촬영":"사진 선택"}으로 계속<input type="file" aria-label="복구용 사진 파일 선택" accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" {...(fallbackSource==="CAMERA"?{capture:"environment" as const}:{})} style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}} onChange={e=>{void selectPhoto(e.target.files?.[0]);e.target.value="";}} /></label>{fallbackSource==="CAMERA" && <label className="secondary-button" style={{display:"inline-block",position:"relative",overflow:"hidden",cursor:"pointer"}}>촬영이 안 되면 갤러리에서 선택<input type="file" aria-label="복구용 갤러리 사진 선택" accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}} onChange={e=>{void selectPhoto(e.target.files?.[0]);e.target.value="";}} /></label>}</div>}
+    {fallbackSource && !busy && <div role="group" aria-label="사진 불러오기 대체 방법"><p className="intro-copy">시스템 선택기가 열리지 않으면 아래 파일 선택 영역을 직접 눌러 주세요. 기존 사진과 작성 중인 내용은 유지됩니다.</p><label className="secondary-button" style={{display:"inline-block",position:"relative",overflow:"hidden",cursor:"pointer"}}>기본 {fallbackSource==="CAMERA"?"사진 촬영":"사진 선택"}으로 계속<input type="file" aria-label="복구용 사진 파일 선택" disabled={saving} accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" {...(fallbackSource==="CAMERA"?{capture:"environment" as const}:{})} style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}} onChange={e=>{void selectPhoto(e.target.files?.[0]);e.target.value="";}} /></label>{fallbackSource==="CAMERA" && <label className="secondary-button" style={{display:"inline-block",position:"relative",overflow:"hidden",cursor:"pointer"}}>촬영이 안 되면 갤러리에서 선택<input type="file" aria-label="복구용 갤러리 사진 선택" disabled={saving} accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}} onChange={e=>{void selectPhoto(e.target.files?.[0]);e.target.value="";}} /></label>}</div>}
     <label>제품 바코드<input inputMode="numeric" maxLength={20} value={barcode} onChange={e=>setBarcode(e.target.value)} placeholder="EAN / UPC / GTIN · 선택 입력" /></label>
     <label>제품명 *<input required maxLength={100} value={name} onChange={e => setName(e.target.value)} placeholder="예: 발베니 더블우드 12" /></label>
     <label>술 종류<select value={category} onChange={e => setCategory(e.target.value as Bottle["category"])}>{categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>

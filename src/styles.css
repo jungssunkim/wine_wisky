@@ -334,3 +334,30 @@ button:disabled { opacity: .55; cursor: wait; }
 .scan-retry-result pre { font: inherit; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; background: #1b1511; padding: 10px; border-radius: 8px; }
 
 .scan-corrected-preview { display:block; max-width:100%; max-height:320px; object-fit:contain; margin:12px auto; border-radius:8px; background:#fff; }
+
+/* Compact collection view; the wood shelf remains the default. */
+.inventory-controls { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+.inventory-view-toggle { display:flex; flex:1 1 150px; min-width:0; border:1px solid #715238; border-radius:12px; overflow:hidden; }
+.inventory-view-toggle button { flex:1; min-width:44px; min-height:44px; background:#201811; border:0; padding:8px; font-size:13px; color:#cbb8a5; }
+.inventory-view-toggle button[aria-pressed="true"] { background:#624026; color:#fff0d9; }
+.inventory-view-toggle button:focus-visible { outline-offset:-3px; }
+.inventory-filter { flex:1 1 140px; display:flex; flex-direction:column; gap:4px; min-width:0; color:#cbb8a5; font-size:12px; }
+.inventory-filter select { width:100%; min-height:44px; background:#201811; color:#ead8c2; border:1px solid #715238; border-radius:10px; padding:8px; font:inherit; }
+.inventory-results { min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; font-size:12px; color:#cbb8a5; }
+.inventory-results button { min-height:44px; }
+.inventory-list { padding:0; margin:0; list-style:none; border-top:1px solid #483426; }
+.inventory-list li { border-bottom:1px solid #483426; }
+.inventory-row { display:grid; grid-template-columns:68px minmax(0,1fr) 18px; align-items:center; gap:12px; width:100%; padding:10px 0; text-align:left; color:#ead8c2; background:transparent; border:0; min-height:116px; cursor:pointer; }
+.inventory-thumbnail { display:grid; place-items:center; height:96px; overflow:hidden; border-radius:10px; background:#251a13; }
+.inventory-thumbnail .bottle-item { gap:0; pointer-events:none; }
+.inventory-thumbnail .bottle { transform:scale(.55); transform-origin:center; }
+.inventory-thumbnail .bottle-photo { max-height:90px; width:60px; object-fit:contain; }
+.inventory-thumbnail .bottle-name { display:none; }
+.inventory-info { display:flex; flex-direction:column; min-width:0; gap:5px; color:#baa99a; font-size:12px; overflow-wrap:anywhere; }
+.inventory-info strong { font-size:14px; color:#f4eee7; display:flex; align-items:center; gap:6px; }
+.inventory-info strong svg { flex-shrink:0; color:#d8a25c; }
+.inventory-info progress { width:100%; height:8px; accent-color:#d8a25c; }
+.storage-report { margin-top:16px; }
+.storage-report progress { width:100%; height:10px; accent-color:#d8a25c; }
+.storage-report .purchase-details { margin-top:12px; }
+.storage-report .backup-help { margin-top:12px; }

@@ -92,6 +92,7 @@ jobs:
           node qa/extended-check.cjs
           node qa/stability-check.cjs
           node qa/inventory-check.cjs
+          node qa/inventory-list-storage-check.cjs
           node qa/my-check.cjs
           node qa/backup-restore-guard-check.cjs
           node qa/backup-result-preview-check.cjs

@@ -82,8 +82,21 @@ export function parseBackup(text: string): Bottle[] {
   return bottles.map(cleanBottle);
 }
 
+function backupText(bottles: Bottle[]): string {
+  return JSON.stringify({ format: "wine-wisky-cabinet", version: 1, exportedAt: new Date().toISOString(), bottles: bottles.map(cleanBottle) }, null, 2);
+}
+
+/** Dry run of the exact existing v1 format, without downloading or writing. */
+export function inspectBackup(bottles: Bottle[]): { bytes: number; photoCount: number; ready: boolean; reason?: string } {
+  const photoCount = bottles.reduce((n, b) => n + Number(!!b.bottleImageUrl) + Number(!!b.originalBottleImageUrl), 0);
+  const data = backupText(bottles);
+  const bytes = new Blob([data]).size;
+  try { parseBackup(data); return { bytes, photoCount, ready: true }; }
+  catch (e) { return { bytes, photoCount, ready: false, reason: e instanceof Error ? e.message : "백업 검증 실패" }; }
+}
+
 export function serializeBackup(bottles: Bottle[]): string {
-  const data = JSON.stringify({ format: "wine-wisky-cabinet", version: 1, exportedAt: new Date().toISOString(), bottles: bottles.map(cleanBottle) }, null, 2);
+  const data = backupText(bottles);
   // Never create a backup that this version cannot import again.
   parseBackup(data);
   return data;

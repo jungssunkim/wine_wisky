@@ -4,7 +4,10 @@ import { MyPage } from "./pages/MyPage";
 import { UnsavedChangesProvider, useConfirmLeave } from "./hooks/useUnsavedChanges";
 import { DeleteBottle } from "./components/DeleteBottle";
 import { SortControl } from "./components/SortControl";
-import { matchesBottle, sortBottles, type SortOrder } from "./lib/collection";
+import { matchesBottle, matchesInventory, sortBottles, type SortOrder, type InventoryFilter } from "./lib/collection";
+import { RemainingVolumeEditor } from "./components/RemainingVolumeEditor";
+import { InventoryList } from "./components/InventoryList";
+import { isNativeAndroid } from "./lib/nativeBridge";
 import { PairingPage } from "./pages/PairingPage";
 import { BackupPage } from "./pages/BackupPage";
 import { BottleEditor } from "./components/BottleEditor";
@@ -37,30 +40,40 @@ export function Header({ title, eyebrow, onBack }: { title: string; eyebrow?: st
   );
 }
 
-type CabinetView = {query:string;order:SortOrder;category:string};
+type CabinetView = {query:string;order:SortOrder;category:string;layout:"shelf"|"list";inventory:InventoryFilter};
 type HistoryView = {query:string;order:SortOrder};
 function Cabinet({ onBottle, bottles, onBackup, view, onView }: { onBottle: (bottle: Bottle) => void; bottles: Bottle[]; onBackup: () => void; view:CabinetView;onView:(v:CabinetView)=>void }) {
-  const {query,order,category}=view;
+  const {query,order,category,layout,inventory}=view;
   const setQuery=(query:string)=>onView({...view,query});
   const setOrder=(order:SortOrder)=>onView({...view,order});
   const setCategory=(category:string)=>onView({...view,category});
   const owned = bottles.filter((b) => b.status === "owned");
-  const filtered = sortBottles(owned.filter(b => (category === "all" || b.category === category) && matchesBottle(b, query)), order);
+  const filtered = sortBottles(owned.filter(b => (category === "all" || b.category === category) && matchesInventory(b, inventory) && matchesBottle(b, query)), order);
   const shelves = Array.from({length: Math.ceil(filtered.length / 3)}, (_, i) => filtered.slice(i * 3, i * 3 + 3));
 
   return (
     <main className="page">
       <Header title="나의 술장" eyebrow="PRIVATE COLLECTION" />
-      <div className="cabinet-save-row"><p className="local-save-note">이 브라우저에 저장됩니다</p><button className="text-button" onClick={onBackup}>백업·복원</button></div>
+      <div className="cabinet-save-row"><p className="local-save-note">{isNativeAndroid() ? "이 기기에 저장됩니다" : "이 브라우저에 저장됩니다"}</p><button className="text-button" onClick={onBackup}>백업·복원</button></div>
       <section className="collection-summary">
         <div><span>현재 보유</span><strong>{owned.reduce((sum,b)=>sum+(b.quantity??1),0)}병의 컬렉션</strong></div>
         <div className="summary-badge"><Sparkles size={16} /> 취향을 담은 선반</div>
       </section>
       <label className="cabinet-search"><Search size={18} /><input aria-label="술 검색" placeholder="술 이름, 브랜드, 원산지 검색" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <div className="filter-row" aria-label="술 종류">{[{value: "all", label: "전체"}, ...categories.filter(c => owned.some(b => b.category === c.value))].map(({value, label}) => <button key={value} aria-pressed={category === value} onClick={() => setCategory(value)}>{label}</button>)}</div>
+      <div className="inventory-controls">
+        <div className="inventory-view-toggle" role="group" aria-label="술장 보기">
+          <button type="button" aria-pressed={layout === "shelf"} onClick={() => onView({...view,layout:"shelf"})}>선반 보기</button>
+          <button type="button" aria-pressed={layout === "list"} onClick={() => onView({...view,layout:"list"})}>목록 보기</button>
+        </div>
+        <label className="inventory-filter">재고 상태<select aria-label="재고 상태" value={inventory} onChange={e => onView({...view,inventory:e.target.value as InventoryFilter})}>
+          <option value="all">모든 재고</option><option value="opened">개봉 기록 있음</option><option value="unrecorded">개봉 정보 없음</option><option value="low">잔량 25% 이하</option><option value="favorite">즐겨찾기</option>
+        </select></label>
+      </div>
       <SortControl value={order} onChange={setOrder} />
+      <div className="inventory-results"><span role="status">검색 결과 {filtered.length}종 · {filtered.reduce((n,b)=>n+(b.quantity??1),0)}병</span>{(query || category!=="all" || inventory!=="all" || order!=="default") && <button type="button" className="text-button" onClick={()=>onView({...view,query:"",category:"all",inventory:"all",order:"default"})}>필터 초기화</button>}</div>
       <ExpiryPanel bottles={bottles} onBottle={onBottle}/>
-      <section className="cabinet-shell" aria-label="보유 술 선반">
+      {layout === "list" ? (filtered.length ? <InventoryList bottles={filtered} onBottle={onBottle} /> : <p className="empty-state">조건에 맞는 술이 없어요.<br />다른 이름이나 종류로 찾아보세요.</p>) : <section className="cabinet-shell" aria-label="보유 술 선반">
         {!filtered.length && <p className="empty-state">조건에 맞는 술이 없어요.<br />다른 이름이나 종류로 찾아보세요.</p>}
         <div className="cabinet-top-glow" />
         {shelves.map((shelf, i) => (
@@ -73,7 +86,7 @@ function Cabinet({ onBottle, bottles, onBackup, view, onView }: { onBottle: (bot
             <div className="shelf-board" />
           </div>
         ))}
-      </section>
+      </section>}
       {owned.length > 0 && <section className="section-block">
         <div className="section-title-row">
           <div><span className="eyebrow">QUICK PICK</span><h2>오늘 한 잔</h2></div>
@@ -152,7 +165,7 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
         <div className="detail-bottle-stage"><BottleFigure bottle={bottle} empty={bottle.status === "finished"} /></div>
         <div className="detail-headline">
           <span>{bottle.brand}</span>
-          <p className="bottle-status">{bottle.status === "finished" ? `완병 · ${bottle.finishedAt}` : "보유 중"}</p>
+          <p className="bottle-status">{bottle.status === "finished" ? `완병 · ${bottle.finishedAt ?? "날짜 미입력"}` : bottle.status === "wishlist" ? "구매 예정" : "보유 중"}</p>
           <h2>{bottle.name}</h2>
           <div className="detail-tags">
             <span>{bottle.country || "원산지 미입력"}</span><span>{bottle.region ?? categories.find(c => c.value === bottle.category)?.label ?? bottle.category}</span><span>{bottle.abv}%</span>
@@ -163,7 +176,7 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
         <span className="eyebrow">PROFILE</span>
         <p className="detail-note">{bottle.note}</p>
         <div className="stat-grid">
-          <div><span>보유 수량</span><strong>{bottle.status==="finished"?0:bottle.quantity??1}병</strong></div>
+          <div><span>보유 수량</span><strong>{bottle.status!=="owned"?0:bottle.quantity??1}병</strong></div>
           <div><span>용량</span><strong>{bottle.volumeMl} ml</strong></div>
           <div><span>도수</span><strong>{bottle.abv}%</strong></div>
           <div><span>{bottle.entrySource === "manual" ? "구매 가격" : "예시 구매 가격"}</span><strong>{bottle.priceIsUnknown ? "미입력" : "₩" + bottle.price.toLocaleString()}</strong></div>
@@ -197,12 +210,14 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
       {bottle.status === "owned" && <section className="detail-section" aria-label="빠른 잔량 기록">
         <span className="eyebrow">QUICK POUR</span>
         <h2>한 잔 기록</h2>
-        <p>현재 잔량: {bottle.remainingMl ?? bottle.volumeMl} ml / {bottle.volumeMl} ml</p>
+        <p>현재 잔량: {bottle.remainingMl === undefined ? "미기록" : bottle.remainingMl + " ml"} / {bottle.volumeMl} ml</p>
         <div className="chip-row">
           <button className="secondary-button" disabled={pourSaving || (bottle.remainingMl ?? bottle.volumeMl) <= 0} onClick={() => void recordPour(30)}>30 ml 마심</button>
           <button className="secondary-button" disabled={pourSaving || (bottle.remainingMl ?? bottle.volumeMl) <= 0} onClick={() => void recordPour(50)}>50 ml 마심</button>
         </div>
+        {bottle.remainingMl === undefined && <p className="backup-help">잔량을 기록하지 않은 병의 빠른 차감은 전체 용량을 기준으로 시작합니다.</p>}
         <p className="intro-copy">남은 양이 부족하면 0 ml로 기록합니다. 완병 처리는 별도로 진행하세요.</p>
+        <RemainingVolumeEditor bottle={bottle} disabled={pourSaving} onUpdate={onUpdate} />
       </section>}
       <button className="secondary-button" onClick={()=>onUpdate({...bottle,favorite:!bottle.favorite})}>{bottle.favorite?"즐겨찾기 해제":"즐겨찾기 추가"}</button>
       {bottle.status==="wishlist" && <p className="intro-copy">구매 예정 항목입니다. 도수·용량은 등록용 기본값일 수 있으니 구매 시 실제 라벨을 확인하세요.</p>}
@@ -234,7 +249,7 @@ function BottomNav({ active, onChange }: { active: Tab; onChange: (tab: Tab) => 
 export default function App() { return <UnsavedChangesProvider><AndroidBackProvider><CabinetApp /></AndroidBackProvider></UnsavedChangesProvider>; }
 function CabinetApp() {
   const leave=useConfirmLeave();
-  const [cabinetView,setCabinetView]=useState<CabinetView>({query:"",order:"default",category:"all"});
+  const [cabinetView,setCabinetView]=useState<CabinetView>({query:"",order:"default",category:"all",layout:"shelf",inventory:"all"});
   const [historyView,setHistoryView]=useState<HistoryView>({query:"",order:"default"});
   const [pairingView,setPairingView]=useState({food:"삼겹살",submitted:"삼겹살"});
   const { loading,saving,bottles, recoveryBottles, storageError, storageBlocked, originalData, addBottle, updateBottle, deleteBottle, restoreBottles } = useCabinet();

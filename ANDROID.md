@@ -87,3 +87,10 @@ The Android plugin retains at most one recognizer for 30 seconds of idle time. L
 Focused upper/lower OCR crops use block segmentation first in the browser fallback, with sparse segmentation as the retry. The optional photo quality check samples the selected region to provide size, brightness and contrast guidance; it does not infer actual OCR accuracy, focus or glare from brightness alone.
 
 The crop controls may retain a narrow vertical band of at least 15% of the recognition source. The optional footer preset focuses on small bottom label text; it may miss the desired region on a differently framed photo, so adjust the crop visually. Narrow crops cannot restore detail lost in the original image. Numeric label conflicts are displayed rather than resolved using catalog defaults.
+
+
+## Collection list and storage diagnostics
+
+The default wood shelf remains unchanged. The list view shows the active bottle's recorded remaining ml, quantity, and purchase price; filters combine with category, search and sorting. Missing opening information is not treated as proof that a bottle is sealed. The direct remaining-volume field accepts an integer between zero and bottle capacity, preserves quantity/status/opening date, and does not auto-finish the bottle.
+
+Backup → 저장공간 점검 → 저장 상태 확인 estimates the existing version-1 JSON file size, validates the same format used by export, and reports current/previous Android snapshots, preserved original count and estimated photo migration capacity. These results are a diagnostic, not an external backup. The independent photo store is inspected but no photos are migrated, deleted, or switched to references. The current inline photo storage and 10 MB JSON limit still apply. Export a verified external backup before attempting any storage migration or APK signing change.
