@@ -70,8 +70,11 @@ function Cabinet({ onBottle, bottles, onBackup, view, onView }: { onBottle: (bot
           <option value="all">모든 재고</option><option value="opened">개봉 기록 있음</option><option value="unrecorded">개봉 정보 없음</option><option value="low">잔량 25% 이하</option><option value="favorite">즐겨찾기</option>
         </select></label>
       </div>
-      <SortControl value={order} onChange={setOrder} />
-      <div className="inventory-results"><span role="status">검색 결과 {filtered.length}종 · {filtered.reduce((n,b)=>n+(b.quantity??1),0)}병</span>{(query || category!=="all" || inventory!=="all" || order!=="default") && <button type="button" className="text-button" onClick={()=>onView({...view,query:"",category:"all",inventory:"all",order:"default"})}>필터 초기화</button>}</div>
+      <div className="inventory-results">
+        <span role="status">검색 결과 {filtered.length}종 · {filtered.reduce((n,b)=>n+(b.quantity??1),0)}병</span>
+        <SortControl value={order} onChange={setOrder} />
+        {(query || category!=="all" || inventory!=="all" || order!=="default") && <button type="button" className="text-button" onClick={()=>onView({...view,query:"",category:"all",inventory:"all",order:"default"})}>필터 초기화</button>}
+      </div>
       <ExpiryPanel bottles={bottles} onBottle={onBottle}/>
       {layout === "list" ? (filtered.length ? <InventoryList bottles={filtered} onBottle={onBottle} /> : <p className="empty-state">조건에 맞는 술이 없어요.<br />다른 이름이나 종류로 찾아보세요.</p>) : <section className="cabinet-shell" aria-label="보유 술 선반">
         {!filtered.length && <p className="empty-state">조건에 맞는 술이 없어요.<br />다른 이름이나 종류로 찾아보세요.</p>}
