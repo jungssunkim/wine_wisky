@@ -183,6 +183,33 @@ async function openCdp(){
   assert.equal(await until(()=>cdp.evaluate(imageExpression),'retained photo after reinstall'),photo);
   assert.deepEqual(await cdp.evaluate(splitExpression),splitExpected);
   console.log('Android WebView photo registration, actual system Back, force-stop and same-version APK replacement PASS.');
+  // Exercise the actual WebView lock, verified orphan preview and explicit
+  // cleanup UI on synthetic bytes. Never touch a physical user's collection.
+  const seedUnused=async()=>{
+   if(!navigator.locks?.request)throw Error("Android WebView lacks Web Locks");
+   const canvas=document.createElement("canvas");canvas.width=24;canvas.height=24;
+   const ctx=canvas.getContext("2d");ctx.fillStyle="#e47c19";ctx.fillRect(0,0,24,24);
+   const url=canvas.toDataURL("image/png");
+   const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(url))),v=>v.toString(16).padStart(2,"0")).join("");
+   const h=digest.slice(0,32),id=h.slice(0,8)+"-"+h.slice(8,12)+"-4"+h.slice(13,16)+"-"+((parseInt(h[16],16)&3)|8).toString(16)+h.slice(17,20)+"-"+h.slice(20);
+   const blob=await (await fetch(url)).blob();
+   const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("cabinet-photo-v1",1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+   try{await new Promise((resolve,reject)=>{const tx=db.transaction("photos","readwrite");tx.objectStore("photos").add(blob,id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}finally{db.close();}
+   return id;
+  };
+  const unusedId=await cdp.evaluate('('+seedUnused.toString()+')()');
+  await cdp.tap('백업·복원');await cdp.heading('백업·복원');await cdp.tap('저장 상태 확인');
+  await until(()=>cdp.evaluate('[...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="정리 가능한 사진 확인"&&!b.disabled)'),'photo cleanup available');
+  await cdp.tap('정리 가능한 사진 확인');
+  await until(()=>cdp.evaluate('document.body.innerText.includes("정리 후보 1장")'),'one orphan photo reviewed');
+  await cdp.evaluate('([...document.querySelectorAll("label")].find(e=>e.textContent.includes("미참조 사진 정리에 동의"))?.querySelector("input")).click()');
+  await cdp.tap('확인한 사진만 정리');
+  await until(()=>cdp.evaluate('document.body.innerText.includes("1장의 미참조 사진을 정리했어요")'),'verified photo cleanup completed');
+  const unusedMissing=await cdp.evaluate('(async()=>{const id='+JSON.stringify(unusedId)+';const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("cabinet-photo-v1");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});try{return await new Promise((resolve,reject)=>{const tx=db.transaction("photos","readonly"),q=tx.objectStore("photos").getKey(id);tx.oncomplete=()=>resolve(q.result===undefined);tx.onerror=()=>reject(tx.error);});}finally{db.close();}})()');
+  assert.equal(unusedMissing,true);
+  await cdp.tap('술장으로 돌아가기');await cdp.heading('나의 술장');
+  assert.deepEqual(await cdp.evaluate(splitExpression),splitExpected);
+  console.log('Android WebView reviewed orphan cleanup, real locks and retained photo digest PASS');
   // Large export integration: isolated emulator only, after the photo/reinstall assertions.
   // Populate a synthetic legacy snapshot (real JPEG bytes, no actual user data).
   const seedLarge=async()=>{

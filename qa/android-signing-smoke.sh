@@ -31,5 +31,10 @@ if bash scripts/check-android-upgrade.sh artifacts/cabinet-debug.apk "$work/veri
   echo "Different APK certificate was incorrectly accepted" >&2; exit 1
 fi
 grep -F 'Signing certificate mismatch' "$work/rejection.txt"
+# Same-version test APK must never qualify as a new stable upgrade.
+if bash scripts/check-android-upgrade.sh --stable "$work/verified/cabinet-stable.apk" "$work/verified/cabinet-stable.apk" > "$work/stable-same.txt" 2>&1; then
+  echo "Same version incorrectly accepted as stable upgrade" >&2; exit 1
+fi
+grep -F 'higher versionCode' "$work/stable-same.txt"
 echo "Read-only APK update preflight PASS (same certificate accepted, different certificate rejected)"
 echo "Actual APK signing, wrong-certificate rejection and checksum verification PASS (disposable test key; no uploaded APK)"

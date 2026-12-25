@@ -38,9 +38,11 @@ jobs:
           node qa/android-build-retry-check.cjs
           node qa/android-signing-check.cjs
           node qa/android-upgrade-check.cjs
+          node qa/android-connected-preflight-check.cjs
           node qa/android-native-config-check.cjs
           node qa/android-required-smoke-check.cjs
           node qa/scan-gallery-pair-entry-check.cjs
+          bash -n scripts/check-connected-android.sh scripts/check-android-upgrade.sh qa/android-signing-smoke.sh
           bash -n qa/android-emulator-smoke.sh
           node --check qa/android-emulator-smoke.cjs
       - name: Check optional stable signing configuration

@@ -380,3 +380,18 @@ button:disabled { opacity: .55; cursor: wait; }
 .price-overview-row strong { font-size:15px; max-width:100%; }
 .price-overview-row span { font-size:13px; color:#b7a494; max-width:100%; }
 .price-overview-row span:last-child { color:#d8a25c; }
+
+.tasting-insights .inventory-filter { margin:12px 0; }
+.taste-stat { border-bottom:1px solid rgba(255,255,255,.07); padding:10px 0; color:#ead8c2; }
+.taste-stat > div { display:flex; justify-content:space-between; gap:10px; overflow-wrap:anywhere; font-size:14px; }
+.taste-stat span,.taste-stat small { color:#b7a494; font-size:12px; }
+.taste-stat progress { display:block; width:100%; height:7px; margin:7px 0; accent-color:#d8a25c; }
+.tasting-note-preview { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.duplicate-dialog { width:min( calc(100% - 28px),430px); max-height:85dvh; overflow:auto; background:#231a14; color:#f4eee7; border:1px solid #715238; border-radius:18px; padding:18px; }
+.duplicate-dialog::backdrop { background:#100d0bd9; }
+.duplicate-dialog h2 { margin-top:0; }
+.duplicate-dialog p,.duplicate-dialog strong { overflow-wrap:anywhere; }
+.duplicate-dialog button { width:100%; margin-top:8px; }
+.duplicate-match { border-top:1px solid #483426; padding:12px 0; }
+.duplicate-match p { margin:6px 0; }
+.stock-quantity { margin:18px 0; }

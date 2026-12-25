@@ -104,3 +104,22 @@ Existing version-1 inline snapshots still open without migration on launch. New 
 The metadata change, previous-snapshot rotation (on an ordinary save), and archive write are atomic within IndexedDB. Blob staging happens first; the metadata transaction rechecks unchanged current/previous records, so interrupted or competing writes cannot publish unverified references. Abandoned blobs or archived originals are intentionally retained; there is no automatic garbage collection, and storage usage may initially increase. Missing or altered blobs block normal storage operations. Explicit restore from a verified backup may create an alternate immutable blob while keeping the corrupted one; an unreadable previous snapshot is archived before establishing a usable recovery checkpoint. A healthy previous snapshot is retained. Keep backups before APK updates: older builds cannot read the on-device version-2 format.
 
 This is storage separation, not an increased backup limit. Larger portable backups and safe cleanup of unreferenced blobs still need a separate design and verified physical-device testing.
+
+## Safe unused-photo cleanup
+
+The backup storage screen can preview and explicitly remove only unreferenced, verified primary content-addressed photo blobs. It takes an exclusive origin-wide Web Lock; snapshot reads/writes take shared locks, with metadata compare-and-swap still protecting concurrent writes. Current, previous and all recognized preserved snapshots must be readable and exportable. Unknown records and unreadable recovery archives stop cleanup. Random legacy keys, alternate recovery blobs and unverified bytes are retained. The confirmed candidate set is recalculated under the exclusive lock before one deletion transaction. No automatic deletion runs, and no archived snapshot or linked photo is removed. If Web Locks are unavailable, the app can still save but cleanup is disabled by the safety gate. A separate externally stored backup is required before confirming. The Android emulator smoke test seeds one synthetic orphan and checks actual deletion and preservation of the referenced photo digest.
+
+## S24 Ultra: physical-device release checklist
+
+The CI emulator is not a Galaxy S24 Ultra. No physical-device pass is implied by a successful build. Verify the following with the user's connected phone and a verified external backup.
+
+1. Download the **stable** APK artifact (not a debug APK); verify its provided SHA-256 checksum. If no stable artifact is available, stop instead of uninstalling an older app.
+2. On a PC with Android SDK platform/build tools, enable USB debugging on the phone only if desired, connect it, and run `adb devices`. Select the serial explicitly. Use the owner's pinned *public certificate fingerprint*, never a private key or password in chat.
+3. In this repository run:
+   ```bash
+   CABINET_SIGNER_SHA256=<public-certificate-sha256> bash scripts/check-connected-android.sh <adb-serial> /path/to/cabinet-stable.apk
+   ```
+   This reads model/Android version and pulls only the installed APK into a temporary folder, verifies both APK signatures, app ID, matching pinned certificate, a higher candidate versionCode and a non-debuggable candidate, then removes the temporary APK. No installation or application data access occurs. A missing or split installation, mismatch or downgrade stops the check.
+4. Only after a verified external backup and successful read-only preflight, the owner may install the stable APK as an **update**, not uninstall/reinstall. Check the original bottle count, original photos, purchase history and notes after relaunch.
+5. Physical test cases: camera allow/deny/cancel; front/rear photo gallery, HEIC/JPEG and rotation; English/Korean/Japanese/Chinese label review; scan/save and app force-stop/reopen; duplicate choice (cancel, add quantity, separate bottle), remaining volume and completed bottle; tasting 30/90-day filters; 20 MiB bounded backup, real Android Share chooser and file restore preview; storage diagnostics and confirmed orphan cleanup using a disposable test collection; airplane-mode registration, screen rotation/back, accessibility/touch targets. Do not deliberately corrupt or delete the owner's real data.
+6. Record pass/fail, model, Android and app version, screenshots only where needed without personal information. Stop on data loss, mismatched signer or backup failure. Do not mark the S24 Ultra acceptance test passed until performed on the actual device.

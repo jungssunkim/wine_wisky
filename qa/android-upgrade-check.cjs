@@ -14,3 +14,10 @@ assert.throws(()=>readIdentity(badging(2100000001),signer('a')),/Invalid APK pac
 assert.throws(()=>readIdentity(badging(1),''),/exactly one/);
 assert.throws(()=>readIdentity(badging(1),signer('a')+'Signer #2 certificate SHA-256 digest: '+'b'.repeat(64)),/exactly one/);
 console.log('APK upgrade identity, version, package and multiple signer rejection PASS');
+const stable={stable:true,pin:'a'.repeat(64)};
+assert.equal(checkUpgrade(identity(1),identity(2),stable).updateType,'version upgrade');
+assert.throws(()=>checkUpgrade(identity(2),identity(2),stable),/higher versionCode/);
+assert.throws(()=>checkUpgrade(identity(1),identity(2),{stable:true,pin:'b'.repeat(64)}),/pinned owner/);
+assert.throws(()=>checkUpgrade(identity(1),readIdentity(badging(2)+'application-debuggable\n',signer('a')),stable),/debuggable/);
+assert.throws(()=>checkUpgrade(identity(1),identity(2),{stable:true}),/fingerprint/);
+console.log('Stable-only pinned certificate, non-debuggable and strictly higher version gate PASS');

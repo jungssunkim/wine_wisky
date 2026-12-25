@@ -1,3 +1,6 @@
+import { DuplicateReview, type DuplicateChoice } from "./components/DuplicateReview";
+import { StockQuantity } from "./components/StockQuantity";
+import { duplicateCandidates, mergeAdditionalPurchase } from "./lib/duplicateBottle";
 import { PurchaseHistory } from "./components/PurchaseHistory";
 import { AndroidBackProvider, useAndroidBack } from "./hooks/useAndroidBack";
 import { ExpiryPanel } from "./components/ExpiryPanel";
@@ -15,7 +18,7 @@ import { BottleEditor } from "./components/BottleEditor";
 import { categories } from "./data/categories";
 import { BottleFigure } from "./components/BottleFigure";
 import { AddPage } from "./pages/AddPage";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Camera, ChevronLeft, ChevronRight, GlassWater, History, Home,
   Search, Sparkles, UtensilsCrossed, Wine, UserRound
@@ -212,6 +215,7 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
         </dl>
       </section>}
       {(bottle.openedAt || bottle.remainingMl !== undefined) && <section className="detail-section"><span className="eyebrow">개봉 및 잔량</span><dl className="purchase-details"><div><dt>개봉일</dt><dd>{bottle.openedAt ?? "미입력"}</dd></div><div><dt>남은 용량</dt><dd>{bottle.remainingMl === undefined ? "미입력" : bottle.remainingMl + " ml / " + bottle.volumeMl + " ml"}</dd></div></dl></section>}
+      {bottle.status === "owned" && <StockQuantity bottle={bottle} onUpdate={onUpdate}/>}
       {bottle.status === "owned" && <section className="detail-section" aria-label="빠른 잔량 기록">
         <span className="eyebrow">QUICK POUR</span>
         <h2>한 잔 기록</h2>
@@ -259,6 +263,29 @@ function CabinetApp() {
   const [pairingView,setPairingView]=useState({food:"삼겹살",submitted:"삼겹살"});
   const { loading,saving,bottles, recoveryBottles, storageError, storageBlocked, originalData, addBottle, updateBottle, deleteBottle, restoreBottles, migratePhotos } = useCabinet();
   const [screen, setScreen] = useState<Screen>({ type: "tab", tab: "cabinet" });
+  const [duplicate,setDuplicate]=useState<{incoming:Bottle;matches:Bottle[]}>();
+  const decision=useRef<((choice:DuplicateChoice)=>void)>();
+  const adding=useRef(false);
+  function chooseDuplicate(choice:DuplicateChoice){
+    const resolve=decision.current;if(!resolve)return;
+    decision.current=undefined;setDuplicate(undefined);resolve(choice);
+  }
+  useAndroidBack(110,()=>{if(!decision.current)return false;chooseDuplicate({kind:"cancel"});return true;});
+  async function addWithReview(incoming:Bottle){
+    if(adding.current)return false;
+    adding.current=true;
+    try {
+      const matches=duplicateCandidates(incoming,bottles);
+      let choice:DuplicateChoice={kind:"separate"};
+      if(matches.length)choice=await new Promise<DuplicateChoice>(resolve=>{decision.current=resolve;setDuplicate({incoming,matches});});
+      if(choice.kind==="cancel")return false;
+      const existing=choice.kind==="merge"?matches.find(b=>b.id===choice.id):undefined;
+      const merged=existing?mergeAdditionalPurchase(existing,incoming):undefined;
+      const saved=choice.kind==="merge"?(merged?await updateBottle(merged):false):await addBottle(incoming);
+      if(saved)setScreen({type:"tab",tab:"cabinet"});
+      return saved;
+    }finally{adding.current=false;}
+  }
   const activeTab = screen.type === "tab" ? screen.tab : screen.from;
   const openBottle = (bottle: Bottle) => leave(() => setScreen({ type: "detail", bottle, from: activeTab }));
   useAndroidBack(100, () => loading || saving);
@@ -280,13 +307,14 @@ function CabinetApp() {
       {saving&&<div role="status" style={{position:"fixed",inset:0,zIndex:999,background:"#100d0bd9",display:"grid",placeItems:"center",color:"#f4e3ca"}}>안전하게 저장 중…</div>}
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
       {storageError && <p className="storage-alert" role="alert">{storageError}</p>}
+      {duplicate&&<DuplicateReview incoming={duplicate.incoming} matches={duplicate.matches} onChoice={chooseDuplicate}/>}
       {screen.type === "detail" ? (
         <DetailPage onDelete={async () => { const saved = await deleteBottle(screen.bottle.id); if (saved) setScreen({type: "tab", tab: screen.from}); return saved; }} bottle={bottles.find(b => b.id === screen.bottle.id) ?? screen.bottle} onUpdate={updateBottle} onBack={() => leave(()=>setScreen({ type: "tab", tab: screen.from }))} />
       ) : (
         <>
           {screen.tab === "cabinet" && <Cabinet view={cabinetView} onView={setCabinetView} bottles={bottles} onBottle={openBottle} onBackup={() => setScreen({type: "tab", tab: "backup"})} />}
           {screen.tab === "history" && <HistoryPage view={historyView} onView={setHistoryView} bottles={bottles} onBottle={openBottle} />}
-          {screen.tab === "add" && <AddPage bottles={bottles} onSave={async bottle => { const saved = await addBottle(bottle); if (saved) setScreen({type: "tab", tab: "cabinet"}); return saved; }} />}
+          {screen.tab === "add" && <AddPage bottles={bottles} onSave={addWithReview} />}
           {screen.tab === "pairing" && <PairingPage view={pairingView} onView={setPairingView} bottles={bottles} onBottle={openBottle} />}
           {screen.tab === "my" && <MyPage bottles={bottles} onAddWish={addBottle} onBottle={openBottle} onBackup={()=>leave(()=>setScreen({type:"tab",tab:"backup"}))}/>}
           {screen.tab === "backup" && <BackupPage bottles={bottles} blocked={storageBlocked} originalData={originalData} recoveryBottles={recoveryBottles} onRestore={restoreBottles} onMigratePhotos={migratePhotos} onBack={() => setScreen({type: "tab", tab: "cabinet"})} />}

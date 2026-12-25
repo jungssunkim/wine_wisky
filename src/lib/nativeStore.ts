@@ -1,3 +1,4 @@
+import { findUnusedNativePhotos, removeVerifiedUnusedPhotos, type CleanupCandidate } from "./nativePhotoStore";
 import { serializeBackup } from "./cabinetData";
 import { countInlinePhotos, decodeNativeSnapshot, encodeNativeSnapshot, validateSnapshot, validateSplitSnapshot, type StoredCabinet, type CabinetDiskRecord } from "./nativeSnapshotCodec";
 export { validateSnapshot, type StoredCabinet } from "./nativeSnapshotCodec";
@@ -8,6 +9,21 @@ const MIGRATION_KEY_PATTERN = /^photo-migration-original-[0-9a-f]{8}-[0-9a-f]{4}
 const CONFLICT = "다른 화면에서 데이터가 변경됐습니다. 앱을 다시 실행해 주세요.";
 const INVALID_CURRENT = "현재 저장본이 손상되어 저장을 중단했습니다. 원본을 보호하고 있습니다.";
 const INVALID_PREVIOUS = "이전 저장본이 손상되어 저장을 중단했습니다. 원본을 보호하고 있습니다.";
+
+// Snapshot writers may stage concurrently (existing CAS chooses a winner).
+// Cleanup is exclusive across tabs and covers both databases from scan to delete.
+// A runtime without Web Locks can still save, but cannot delete any photo.
+const PHOTO_LOCK = "cabinet-photo-snapshot-v1";
+async function withPhotoAccess<T>(work: () => Promise<T>): Promise<T> {
+  return navigator.locks?.request ? await navigator.locks.request(PHOTO_LOCK,{mode:"shared"},work) : work();
+}
+async function withPhotoCleanup<T>(work: () => Promise<T>): Promise<T> {
+  if(!navigator.locks?.request) return Promise.reject(new Error("이 기기는 안전한 사진 정리 잠금을 지원하지 않습니다."));
+  return await navigator.locks.request(PHOTO_LOCK,{mode:"exclusive",ifAvailable:true},lock=>{
+    if(!lock) throw new Error("다른 화면에서 술장 데이터를 사용 중입니다. 나중에 다시 점검해 주세요.");
+    return work();
+  });
+}
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -135,12 +151,12 @@ async function publish(
 }
 
 export async function readNativeSnapshot(): Promise<StoredCabinet | undefined> {
-  return decodeOptional(await readRecord("current"));
+  return withPhotoAccess(async()=>decodeOptional(await readRecord("current")));
 }
 
 /** Read-only recovery candidate. Never silently replace a corrupt current snapshot. */
 export async function readPreviousNativeSnapshot(): Promise<StoredCabinet | undefined> {
-  return decodeOptional(await readRecord("previous"));
+  return withPhotoAccess(async()=>decodeOptional(await readRecord("previous")));
 }
 
 function migrationArchive(value: StoredCabinet) {
@@ -153,12 +169,14 @@ export async function writeNativeSnapshot(next: StoredCabinet, expected: StoredC
   next = structuredClone(next);
   expected = expected === undefined ? undefined : structuredClone(expected);
   assertBackupReady(next, "JSON 백업으로 내보낼 수 없는 데이터입니다. 저장하지 않았으며 기존 기록은 유지됩니다.");
+  return withPhotoAccess(async()=>{
   const before = await readState();
   await validateExisting(before, expected);
   const encoded = await encodeNativeSnapshot(next);
   const archive = encoded.version === 2 && validateSnapshot(before.current) && countInlinePhotos(before.current) > 0
     ? migrationArchive(before.current) : undefined;
   await publish(before, encoded, { rotatePrevious: true, archive });
+  });
 }
 
 /** User-confirmed conversion of a legacy inline current record, without
@@ -166,6 +184,7 @@ export async function writeNativeSnapshot(next: StoredCabinet, expected: StoredC
 export async function migrateNativeSnapshotPhotos(expected: StoredCabinet): Promise<number> {
   if (!validateSnapshot(expected)) throw new Error("이전할 데이터가 올바르지 않습니다.");
   expected = structuredClone(expected);
+  return withPhotoAccess(async()=>{
   const before = await readState();
   await validateExisting(before, expected);
   if (!validateSnapshot(before.current)) return 0;
@@ -175,6 +194,7 @@ export async function migrateNativeSnapshotPhotos(expected: StoredCabinet): Prom
   if (encoded.version !== 2) throw new Error("사진 분리 저장 검증에 실패했습니다.");
   await publish(before, encoded, { archive: migrationArchive(before.current) });
   return count;
+  });
 }
 
 /** Explicit user-confirmed restore only. Keep the unreadable current record
@@ -184,6 +204,7 @@ export async function restoreBlockedNativeSnapshot(next: StoredCabinet): Promise
   if (!validateSnapshot(next)) throw new Error("복원 파일이 올바르지 않습니다.");
   next = structuredClone(next);
   assertBackupReady(next, "JSON 백업으로 내보낼 수 없는 복원 데이터입니다. 원본은 유지됩니다.");
+  return withPhotoAccess(async()=>{
   const before = await readState();
   if (before.current !== undefined) {
     const current = await decodeNativeSnapshot(before.current).catch(() => undefined);
@@ -213,6 +234,7 @@ export async function restoreBlockedNativeSnapshot(next: StoredCabinet): Promise
     }
   }
   await publish(before, encoded, { archive, archivePrevious });
+  });
 }
 
 /** List protected damaged snapshots without mutating the database. */
@@ -277,4 +299,55 @@ export async function inspectNativeStorageHealth(): Promise<{current:"missing"|"
     current: current.status, previous: previous.status, currentBackupReady: current.ready, previousBackupReady: previous.ready,
     preservedCount: state.keys.filter(key => typeof key === "string" && RECOVERY_KEY_PATTERN.test(key)).length
   };
+}
+
+
+export type PhotoCleanupPlan = { candidates: CleanupCandidate[]; bytes: number; protectedCount: number };
+
+/** Read every record, including archives, as one snapshot transaction.
+ * An unknown or unreadable record might contain references: fail closed. */
+async function verifiedPhotoReferences(): Promise<Set<string>> {
+  const db=await openDB();
+  let entries: Array<{key: IDBValidKey; value: unknown}>;
+  try {
+    entries=await new Promise((resolve,reject)=>{
+      const tx=db.transaction(STORE,"readonly"),req=tx.objectStore(STORE).openCursor();
+      const result:Array<{key:IDBValidKey;value:unknown}>=[];
+      req.onsuccess=()=>{const c=req.result;if(c){result.push({key:c.key,value:c.value});c.continue();}};
+      tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+    });
+  }finally{db.close();}
+  if(!entries.some(e=>e.key==="current"))throw new Error("현재 저장본이 없어 사진 정리를 중단했습니다.");
+  const refs = new Set<string>();
+  for(const {key,value} of entries){
+    if(typeof key!=="string"||!(key==="current"||key==="previous"||RECOVERY_KEY_PATTERN.test(key)||MIGRATION_KEY_PATTERN.test(key)))
+      throw new Error("알 수 없는 저장본이 있어 사진 정리를 중단했습니다.");
+    if(RECOVERY_KEY_PATTERN.test(key))throw new Error("읽지 못했던 복구 원본이 보존되어 있어 사진 정리를 중단했습니다.");
+    try {
+      const decoded=await decodeNativeSnapshot(value);
+      serializeBackup(decoded.bottles);
+      if(validateSplitSnapshot(value))for(const ref of value.photos)refs.add(ref.photoId);
+    }catch{throw new Error("복구 또는 보존 저장본을 검증할 수 없어 사진 정리를 중단했습니다.");}
+  }
+  return refs;
+}
+
+async function buildPhotoCleanupPlan():Promise<PhotoCleanupPlan> {
+  const refs=await verifiedPhotoReferences();
+  const {candidates,protectedCount}=await findUnusedNativePhotos(refs);
+  return {candidates,protectedCount,bytes:candidates.reduce((n,c)=>n+c.bytes,0)};
+}
+
+export function previewNativePhotoCleanup():Promise<PhotoCleanupPlan> {
+  return withPhotoCleanup(buildPhotoCleanupPlan);
+}
+
+export function applyNativePhotoCleanup(plan:PhotoCleanupPlan):Promise<{count:number;bytes:number}> {
+  const reviewed=structuredClone(plan);
+  return withPhotoCleanup(async()=>{
+    const actual=await buildPhotoCleanupPlan();
+    if(!sameData(actual,reviewed))throw new Error("저장공간이 변경되었습니다. 다시 점검하고 확인해 주세요.");
+    const bytes=await removeVerifiedUnusedPhotos(actual.candidates);
+    return {count:actual.candidates.length,bytes};
+  });
 }

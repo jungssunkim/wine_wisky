@@ -1,4 +1,4 @@
-import { readNativeMigrationOriginal } from "../lib/nativeStore";
+import { readNativeMigrationOriginal, applyNativePhotoCleanup } from "../lib/nativeStore";
 import { StorageHealthPanel } from "../components/StorageHealthPanel";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { shareBackup, shareUnreadableRecovery } from "../lib/nativeBridge";
@@ -97,6 +97,12 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
         if (importInFlight.current || exportInFlight.current || restoreInFlight.current) throw new Error("다른 작업이 진행 중입니다.");
         restoreInFlight.current = true; setBusy(true);
         try { return await onMigratePhotos(); }
+        finally { restoreInFlight.current = false; setBusy(false); }
+      }}
+      onCleanup={async (plan) => {
+        if (blocked || importInFlight.current || exportInFlight.current || restoreInFlight.current) throw new Error("다른 작업이 진행 중입니다.");
+        restoreInFlight.current = true; setBusy(true);
+        try { return await applyNativePhotoCleanup(plan); }
         finally { restoreInFlight.current = false; setBusy(false); }
       }}
       onExportOriginal={async (key) => {

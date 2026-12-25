@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+mode=()
+if [ "${1:-}" = "--stable" ]; then mode=(--stable); shift; fi
 if [ "$#" -ne 2 ]; then
-  echo "Usage: bash scripts/check-android-upgrade.sh current-installed-base.apk candidate.apk" >&2
+  echo "Usage: bash scripts/check-android-upgrade.sh [--stable] current-installed-base.apk candidate.apk" >&2
   exit 2
 fi
 old="$1"
@@ -18,4 +20,4 @@ trap 'rm -rf "$work"' EXIT
 "$tools/apksigner" verify --verbose --print-certs "$new" > "$work/new-signer"
 "$tools/aapt" dump badging "$old" > "$work/old-package"
 "$tools/aapt" dump badging "$new" > "$work/new-package"
-node "$script_dir/android-upgrade-check.cjs" "$work/old-package" "$work/old-signer" "$work/new-package" "$work/new-signer"
+node "$script_dir/android-upgrade-check.cjs" "${mode[@]}" "$work/old-package" "$work/old-signer" "$work/new-package" "$work/new-signer"

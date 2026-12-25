@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { inspectBackup, MAX_BACKUP_BYTES } from "../lib/cabinetData";
 import { isNativeAndroid } from "../lib/nativeBridge";
-import { inspectNativeStorageHealth, inspectNativePhotoLayout, listNativeMigrationOriginals } from "../lib/nativeStore";
+import { inspectNativeStorageHealth, inspectNativePhotoLayout, listNativeMigrationOriginals, previewNativePhotoCleanup, type PhotoCleanupPlan } from "../lib/nativeStore";
 import { assessLegacyPhotoMigrationCapacity, inspectNativePhotoStorage } from "../lib/nativePhotoStore";
 import type { Bottle } from "../types";
 
@@ -20,12 +20,15 @@ const formatBytes = (bytes: number) => bytes < 1024 ? bytes + " B" :
 const statusLabel = { valid: "정상 형식", damaged: "손상 의심", missing: "없음" } as const;
 type Props = {
   bottles: Bottle[]; blocked: boolean; disabled: boolean;
-  onMigrate: () => Promise<number>; onExportOriginal: (key: string) => Promise<void>;
+  onMigrate: () => Promise<number>; onCleanup: (plan: PhotoCleanupPlan) => Promise<{count:number;bytes:number}>; onExportOriginal: (key: string) => Promise<void>;
 };
 
-export function StorageHealthPanel({ bottles, blocked, disabled, onMigrate, onExportOriginal }: Props) {
+export function StorageHealthPanel({ bottles, blocked, disabled, onMigrate, onCleanup, onExportOriginal }: Props) {
   const [report, setReport] = useState<Report>();
   const [checking, setChecking] = useState(false);
+  const [cleanup, setCleanup] = useState<PhotoCleanupPlan>();
+  const [cleanupConfirmed, setCleanupConfirmed] = useState(false);
+  const [cleanupBusy, setCleanupBusy] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [operationMessage, setOperationMessage] = useState("");
   const [operationError, setOperationError] = useState("");
@@ -34,7 +37,7 @@ export function StorageHealthPanel({ bottles, blocked, disabled, onMigrate, onEx
   const operation = useRef(false);
   // Never display a completed report for a different collection (e.g. after import).
   useEffect(() => {
-    run.current += 1; inFlight.current = false; setReport(undefined); setChecking(false); setConfirmed(false);
+    run.current += 1; inFlight.current = false; setReport(undefined); setChecking(false); setConfirmed(false); setCleanup(undefined); setCleanupConfirmed(false);
     setOperationMessage(""); setOperationError("");
     return () => { run.current += 1; };
   }, [bottles, blocked]);
@@ -43,7 +46,7 @@ export function StorageHealthPanel({ bottles, blocked, disabled, onMigrate, onEx
     if (disabled || inFlight.current || operation.current) return;
     inFlight.current = true;
     const token = ++run.current;
-    setChecking(true); setReport(undefined); setConfirmed(false);
+    setChecking(true); setReport(undefined); setConfirmed(false); setCleanup(undefined); setCleanupConfirmed(false);
     const result: Report = { errors: [] };
     if (!blocked) {
       try { result.backup = inspectBackup(bottles); }
@@ -85,10 +88,28 @@ export function StorageHealthPanel({ bottles, blocked, disabled, onMigrate, onEx
     await check();
   }
 
+  async function reviewCleanup() {
+    if (disabled || blocked || operation.current || checking) return;
+    operation.current=true;setCleanupBusy(true);setCleanup(undefined);setCleanupConfirmed(false);setOperationError("");setOperationMessage("");
+    try { setCleanup(await previewNativePhotoCleanup()); }
+    catch(e){setOperationError(e instanceof Error?e.message:"사진 정리 후보를 확인하지 못했어요.");}
+    finally{operation.current=false;setCleanupBusy(false);}
+  }
+  async function confirmCleanup() {
+    if(!cleanup || !cleanup.candidates.length || !cleanupConfirmed || blocked || disabled || operation.current) return;
+    operation.current=true;setCleanupBusy(true);setOperationError("");setOperationMessage("");
+    try{
+      const result=await onCleanup(cleanup);
+      setOperationMessage(result.count+"장의 미참조 사진을 정리했어요. 확보한 사진 용량 "+formatBytes(result.bytes)+".");
+    }catch(e){setOperationError(e instanceof Error?e.message:"사진 정리를 중단했습니다.");}
+    finally{operation.current=false;setCleanupBusy(false);setCleanup(undefined);setCleanupConfirmed(false);}
+    await check();
+  }
+
   return <section className="backup-section storage-health">
     <h2>저장공간 점검</h2>
     <p className="backup-help">백업 가능 여부와 사진 용량을 확인합니다. 점검만으로 등록된 술이나 사진이 변경되지는 않아요.</p>
-    <button className="secondary-button" type="button" disabled={disabled || checking} onClick={() => { setOperationMessage(""); setOperationError(""); void check(); }}>{checking ? "점검 중…" : "저장 상태 확인"}</button>
+    <button className="secondary-button" type="button" disabled={disabled || checking || cleanupBusy} onClick={() => { setOperationMessage(""); setOperationError(""); void check(); }}>{checking ? "점검 중…" : "저장 상태 확인"}</button>
     {checking && <p role="status">저장 상태를 확인하고 있어요.</p>}
     {operationMessage && <p role="status">{operationMessage}</p>}
     {operationError && <p className="form-error" role="alert">{operationError}</p>}
@@ -122,7 +143,19 @@ export function StorageHealthPanel({ bottles, blocked, disabled, onMigrate, onEx
         <label className="restore-confirm"><input type="checkbox" checked={confirmed} disabled={disabled} onChange={e => setConfirmed(e.target.checked)} /><span>외부 백업을 보관했고 사진 분리 이전에 동의합니다</span></label>
         <button className="secondary-button" type="button" disabled={disabled || !confirmed} onClick={() => void migrate()}>사진 분리 저장 적용</button>
       </div>}
-      {report.photos && <p className="backup-help">별도 사진 저장소: {report.photos.photoCount}장 · {formatBytes(report.photos.totalBytes)}. 이전 원본과 참조되지 않는 사진도 삭제하지 않습니다.</p>}
+      {report.photos && <p className="backup-help">별도 사진 저장소: {report.photos.photoCount}장 · {formatBytes(report.photos.totalBytes)}. 별도 정리를 실행하기 전까지 사진을 자동 삭제하지 않습니다.</p>}
+      {!blocked && isNativeAndroid() && report.snapshots?.current==="valid" && <div className="backup-preview">
+        <h3>사용하지 않는 사진 정리</h3>
+        <p className="backup-help">현재·직전 저장본과 모든 보존 원본에서 참조하지 않는 검증된 사진만 정리해요. 복구용·확인 불가 사진은 보존합니다.</p>
+        <button className="secondary-button" type="button" disabled={disabled || cleanupBusy || checking} onClick={()=>void reviewCleanup()}>{cleanupBusy?"사진 확인 중…":"정리 가능한 사진 확인"}</button>
+        {cleanup && <>
+          <p role="status">정리 후보 {cleanup.candidates.length}장 · {formatBytes(cleanup.bytes)} / 보존 {cleanup.protectedCount}장</p>
+          {cleanup.candidates.length>0 ? <>
+            <label className="restore-confirm"><input type="checkbox" checked={cleanupConfirmed} disabled={disabled || cleanupBusy} onChange={e=>setCleanupConfirmed(e.target.checked)}/><span>외부 백업을 보관했고 미참조 사진 정리에 동의합니다</span></label>
+            <button className="secondary-button" type="button" disabled={disabled || cleanupBusy || !cleanupConfirmed} onClick={()=>void confirmCleanup()}>확인한 사진만 정리</button>
+          </> : <p className="backup-help">안전하게 정리할 사진이 없습니다.</p>}
+        </>}
+      </div>}
       {!!report.originals?.length && <div className="backup-preview">
         <h3>사진 이전 전 보존 원본</h3>
         {report.originals.map((original, index) => <div key={original.key}>

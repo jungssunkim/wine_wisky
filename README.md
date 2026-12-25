@@ -102,3 +102,8 @@ This address is not proof of a successful deployment; check the deploy job's env
 The website code and bundled demo bottles are public. Personal bottle photos, notes and purchase information remain in that browser's localStorage and are not included in deployments. Browser/device/domain changes do not transfer the collection: export a backup on the old origin and import it on the new one.
 
 Final physical-phone review: open the successful deployment URL, register a photo, edit purchase information, save a tasting note, mark a bottle finished, search History, verify pairing, then export a backup. Use an expendable test bottle to review permanent deletion. Real photo OCR accuracy and the device camera picker still require physical-phone testing.
+
+
+## Collection maintenance and tasting insights
+
+In Backup → Storage status, review unused photo candidates and explicitly confirm the external backup before removal (Android with Web Locks only). Current/previous and recovery snapshots are preserved. The MY page includes all-time, 30-day and 90-day tasting statistics, equal product-weighted ratings, flavor sample counts and recent notes. Registration checks a manually recorded product's name/barcode and matching volume, ABV, category, age and vintage; no automatic merge occurs. Opting to add quantity preserves the existing open bottle and its records, while a separate registration preserves the new draft's details.

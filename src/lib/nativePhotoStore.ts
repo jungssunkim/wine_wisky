@@ -632,3 +632,53 @@ export async function ensureReferencedNativePhotos(
     throw new Error("사진 복사 검증에 실패했습니다. 기존 데이터는 유지됩니다.");
   return byUrl;
 }
+
+export type CleanupCandidate = { id: string; digest: string; bytes: number };
+
+/** Only the primary content-addressed blobs created by the live snapshot
+ * codec are eligible. Random legacy keys, alternate recovery blobs, invalid
+ * records and damaged bytes are never deletion candidates. Caller must hold
+ * the exclusive cabinet photo lock and supply all verified snapshot refs. */
+export async function findUnusedNativePhotos(referenced: ReadonlySet<string>): Promise<{ candidates: CleanupCandidate[]; protectedCount: number }> {
+  const db = await openPhotoDB();
+  let entries: Array<{id: IDBValidKey; blob: unknown}>;
+  try {
+    entries = await new Promise((resolve, reject) => {
+      const tx=db.transaction(STORE,"readonly"), req=tx.objectStore(STORE).openCursor();
+      const results: Array<{id: IDBValidKey; blob: unknown}>=[];
+      req.onsuccess=()=>{const c=req.result;if(c){results.push({id:c.key,blob:c.value});c.continue();}};
+      tx.oncomplete=()=>resolve(results);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+    });
+  } finally {db.close();}
+  const candidates:CleanupCandidate[]=[];
+  for(const {id,blob} of entries) {
+    if(typeof id!=="string"||referenced.has(id)||!(blob instanceof Blob)||blob.size>270000)continue;
+    try {
+      const digest=await digestPhotoUrl(await encodePhotoBlob(blob));
+      if(id===photoKey(digest))candidates.push({id,digest,bytes:blob.size});
+    } catch { /* Keep unverifiable bytes. */ }
+  }
+  candidates.sort((a,b)=>a.id.localeCompare(b.id));
+  return {candidates,protectedCount:entries.length-candidates.length};
+}
+
+/** Delete only the exact previously validated set in one transaction. No
+ * writes to snapshot metadata, and no partial deletions on transaction abort. */
+export async function removeVerifiedUnusedPhotos(candidates: CleanupCandidate[]):Promise<number> {
+  if(!candidates.length)return 0;
+  const db=await openPhotoDB();
+  try {
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction(STORE,"readwrite"),store=tx.objectStore(STORE);
+      const requests=candidates.map(item=>({item,request:store.get(item.id)}));
+      for(const {item,request} of requests)request.onsuccess=()=>{
+        const blob=request.result;
+        if(!(blob instanceof Blob)||blob.size!==item.bytes){tx.abort();return;}
+        store.delete(item.id);
+      };
+      tx.oncomplete=()=>resolve(candidates.reduce((n,c)=>n+c.bytes,0));
+      tx.onerror=()=>reject(tx.error??new Error("사진 정리에 실패했습니다."));
+      tx.onabort=()=>reject(tx.error??new Error("사진이 변경되어 정리를 중단했습니다."));
+    });
+  }finally{db.close();}
+}
