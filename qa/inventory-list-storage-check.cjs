@@ -78,7 +78,7 @@ const assert = require("node:assert/strict");
       const photo = "data:image/jpeg;base64," + "A".repeat(350000);
       const withPhoto = {...bottles[0],bottleImageUrl:photo,originalBottleImageUrl:photo};
       const normal = inspectBackup([withPhoto]);
-      const oversized = inspectBackup(Array.from({length:20},(_,i)=>({...withPhoto,id:"large-"+i})));
+      const oversized = inspectBackup(Array.from({length:31},(_,i)=>({...withPhoto,id:"large-"+i})));
       const invalid = inspectBackup([withPhoto,withPhoto]);
       return {normal:normal.ready && normal.photoCount===2,oversized:!oversized.ready && oversized.bytes>MAX_BACKUP_BYTES,invalid:!invalid.ready};
     });

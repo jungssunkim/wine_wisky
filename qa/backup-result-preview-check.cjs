@@ -1,8 +1,9 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const source = fs.readFileSync("src/pages/BackupPage.tsx", "utf8");
-assert.match(source, /newBottles = pending\?\.bottles\.filter\(b => !existingIds\.has\(b\.id\)\)/, "merge should exclude duplicate IDs");
-assert.match(source, /mode === "merge" \? \[\.\.\.bottles, \.\.\.newBottles\] : pending\?\.bottles \?\? \[\]/, "preview should use merge or replacement result");
+assert.match(source, /mode === "merge" \? mergeBottles\(bottles, pending\.bottles\) : pending\.bottles/, "preview must use same deduplication as actual restore");
+assert.match(source, /inspectBackup\(afterRestore\)/, "preview must validate merged backup size");
+assert.match(source, /disabled=\{busy \|\| tooMany \|\| restoreInvalid/, "over-capacity merged data must not be submitted");
 for (const status of ["owned", "wishlist", "finished"]) {
   assert.match(source, new RegExp('afterRestore\\.filter\\(b => b\\.status === "' + status + '"\\)\\.length'), "preview must count " + status);
 }

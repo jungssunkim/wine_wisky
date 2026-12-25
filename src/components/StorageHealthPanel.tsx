@@ -94,7 +94,7 @@ export function StorageHealthPanel({ bottles, blocked, disabled, onMigrate, onEx
     {operationError && <p className="form-error" role="alert">{operationError}</p>}
     {report && <div className="storage-report" aria-live="polite">
       {report.backup && <>
-        <dl className="purchase-details"><div><dt>백업 예상 크기</dt><dd>{formatBytes(report.backup.bytes)} / 10 MB</dd></div>
+        <dl className="purchase-details"><div><dt>백업 예상 크기</dt><dd>{formatBytes(report.backup.bytes)} / 20 MB</dd></div>
           <div><dt>보관 사진</dt><dd>{report.backup.photoCount}장 (대표·원본)</dd></div>
           <div><dt>파일 형식 검증</dt><dd>{report.backup.ready ? "통과" : "실패"}</dd></div></dl>
         <progress aria-label="백업 파일 한도 사용량" value={Math.min(report.backup.bytes, MAX_BACKUP_BYTES)} max={MAX_BACKUP_BYTES} />

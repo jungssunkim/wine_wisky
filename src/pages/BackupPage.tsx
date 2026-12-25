@@ -2,10 +2,10 @@ import { readNativeMigrationOriginal } from "../lib/nativeStore";
 import { StorageHealthPanel } from "../components/StorageHealthPanel";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { shareBackup, shareUnreadableRecovery } from "../lib/nativeBridge";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Download, Upload } from "lucide-react";
 import type { Bottle } from "../types";
-import { downloadText, serializeBackup, parseBackup, MAX_BACKUP_BYTES, MAX_BACKUP_BOTTLES } from "../lib/cabinetData";
+import { downloadText, serializeBackup, parseBackup, inspectBackup, mergeBottles, MAX_BACKUP_BYTES, MAX_BACKUP_BOTTLES } from "../lib/cabinetData";
 
 export function BackupPage({ bottles, blocked, originalData, recoveryBottles, onRestore, onMigratePhotos, onBack }: {
   bottles: Bottle[]; blocked: boolean; originalData?: string | null; recoveryBottles?: Bottle[];
@@ -34,8 +34,12 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
   const additions = pending?.bottles.filter(b => !existingIds.has(b.id)).length ?? 0;
   const duplicates = (pending?.bottles.length ?? 0) - additions;
   const tooMany = mode === "merge" && bottles.length + additions > MAX_BACKUP_BOTTLES;
-  const newBottles = pending?.bottles.filter(b => !existingIds.has(b.id)) ?? [];
-  const afterRestore = mode === "merge" ? [...bottles, ...newBottles] : pending?.bottles ?? [];
+  const afterRestore = useMemo(() => {
+    if (!pending) return [];
+    return mode === "merge" ? mergeBottles(bottles, pending.bottles) : pending.bottles;
+  },[bottles,pending,mode]);
+  const restoreCheck = useMemo(() => pending && !tooMany ? inspectBackup(afterRestore) : undefined,[pending,tooMany,afterRestore]);
+  const restoreInvalid = restoreCheck?.ready === false;
   const afterOwned = afterRestore.filter(b => b.status === "owned").length;
   const afterWishlist = afterRestore.filter(b => b.status === "wishlist").length;
   const afterFinished = afterRestore.filter(b => b.status === "finished").length;
@@ -49,7 +53,7 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
     const token = ++request.current;
     setPending(null); setConfirmed(false); setError(""); setMessage(""); setBusy(true);
     try {
-      if (file.size > MAX_BACKUP_BYTES) throw new Error("10MB 이하의 백업 파일을 선택해 주세요.");
+      if (file.size > MAX_BACKUP_BYTES) throw new Error("20MB 이하의 백업 파일을 선택해 주세요.");
       const parsed = parseBackup(await file.text());
       if (request.current === token) { setPending({ bottles: parsed, filename: file.name }); setMode(blocked ? "replace" : "merge"); }
     } catch (e) {
@@ -109,7 +113,7 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
       <h2>파일에서 술장 가져오기</h2>
       <input hidden type="file" accept=".json,application/json" aria-label="술장 백업 파일" ref={fileRef} onChange={e => { void chooseFile(e.target.files?.[0]); e.target.value = ""; }} />
       <button className="secondary-button" disabled={busy} onClick={() => fileRef.current?.click()}><Upload size={18} />백업 파일 선택</button>
-      <p className="backup-help">이 앱의 JSON 백업 파일 · 최대 10MB / 1,000병. 파일은 기기 안에서만 읽습니다.</p>
+      <p className="backup-help">이 앱의 JSON 백업 파일 · 최대 20MB / 1,000병. 파일은 기기 안에서만 읽습니다. 웹에서는 기기 저장 공간에 따라 더 작은 한도가 적용될 수 있어요.</p>
       {busy && <p role="status">파일을 확인하고 있어요…</p>}
       {pending && <div className="backup-preview">
         <h3>복원 미리보기</h3>
@@ -126,7 +130,9 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
         <p role="status">복원 후 예상: 전체 {afterRestore.length}병 · 보유 {afterOwned}병 · 위시리스트 {afterWishlist}병 · 완병 {afterFinished}병</p>
         {mode === "replace" && <label className="restore-confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>현재 데이터가 교체되는 것을 확인했습니다</span></label>}
         {tooMany && <p className="form-error">추가하면 1,000병을 초과합니다. 더 작은 백업 파일을 선택해 주세요.</p>}
-        <button className="camera-button" disabled={busy || tooMany || (mode === "replace" && !confirmed) || (mode === "merge" && additions === 0)} onClick={async () => {
+        {restoreInvalid && <p className="form-error" role="alert">복원 후 전체 술장을 백업할 수 없습니다. {restoreCheck?.reason}</p>}
+        <button className="camera-button" disabled={busy || tooMany || restoreInvalid || (mode === "replace" && !confirmed) || (mode === "merge" && additions === 0)} onClick={async () => {
+          if (restoreInvalid || tooMany) return;
           if (importInFlight.current || restoreInFlight.current || exportInFlight.current || busy) return;
           restoreInFlight.current = true;
           // Invalidate any pending asynchronous file read before changing the cabinet.

@@ -12,7 +12,7 @@ const assert=require("node:assert/strict");
    const second={version:1,bottles:[{...bottles[0],id:"second"}]};
    await store.writeNativeSnapshot(first,undefined);
    await store.writeNativeSnapshot(second,first);
-   const oversized={version:1,bottles:Array.from({length:35},(_,i)=>({...bottles[0],id:"legacy-"+i,bottleImageUrl:"data:image/jpeg;base64,"+"A".repeat(350000)}))};
+   const oversized={version:1,bottles:Array.from({length:61},(_,i)=>({...bottles[0],id:"legacy-"+i,bottleImageUrl:"data:image/jpeg;base64,"+"A".repeat(350000)}))};
    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("cabinet-native-v2");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
    await new Promise((resolve,reject)=>{const tx=db.transaction("snapshots","readwrite");tx.objectStore("snapshots").put(oversized,"current");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();
    const oversizedHealth=await store.inspectNativeStorageHealth();

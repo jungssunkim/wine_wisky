@@ -1,3 +1,4 @@
+import { PurchaseHistory } from "./components/PurchaseHistory";
 import { AndroidBackProvider, useAndroidBack } from "./hooks/useAndroidBack";
 import { ExpiryPanel } from "./components/ExpiryPanel";
 import { MyPage } from "./pages/MyPage";
@@ -199,6 +200,7 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
           <div><dt>빈티지</dt><dd>{bottle.vintage ?? "미입력"}</dd></div>
         </dl>
       </section>
+      {bottle.entrySource === "manual" && bottle.status !== "wishlist" && <PurchaseHistory key={bottle.id} bottle={bottle} onUpdate={onUpdate} />}
       {(bottle.style || bottle.ingredients || bottle.storageMethod || bottle.bestBefore || bottle.pasteurization) && <section className="detail-section">
         <span className="eyebrow">주류별 정보</span>
         <dl className="purchase-details">

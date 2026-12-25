@@ -12,7 +12,7 @@ const assert=require("node:assert/strict");
    const dbName="cabinet-native-v2";
    await store.writeNativeSnapshot(base,undefined);
    const huge={version:1,bottles:[{...bottles[0],id:"huge",bottleImageUrl:"data:image/jpeg;base64,"+"A".repeat(350000),note:"x".repeat(2000)}]};
-   huge.bottles=Array.from({length:35},(_,i)=>({...huge.bottles[0],id:"huge-"+i}));
+   huge.bottles=Array.from({length:61},(_,i)=>({...huge.bottles[0],id:"huge-"+i}));
    let rejected=false;
    try{await store.writeNativeSnapshot(huge,base);}catch(e){rejected=/JSON 백업/.test(String(e));}
    const unchanged=JSON.stringify(await store.readNativeSnapshot())===JSON.stringify(base);
@@ -20,7 +20,7 @@ const assert=require("node:assert/strict");
    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(dbName);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
    await new Promise((resolve,reject)=>{const tx=db.transaction("snapshots","readwrite");tx.objectStore("snapshots").put(huge,"current");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
    db.close();
-   const legacyReadable=(await store.readNativeSnapshot())?.bottles.length===35;
+   const legacyReadable=(await store.readNativeSnapshot())?.bottles.length===61;
    // Explicit recovery must also refuse oversized snapshots, preserving the damaged original.
    const damaged={version:1,bottles:[{id:"unreadable-original"}]};
    const recoveryDb=await new Promise((resolve,reject)=>{const r=indexedDB.open(dbName);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});

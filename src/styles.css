@@ -363,3 +363,20 @@ button:disabled { opacity: .55; cursor: wait; }
 .storage-report progress { width:100%; height:10px; accent-color:#d8a25c; }
 .storage-report .purchase-details { margin-top:12px; }
 .storage-report .backup-help { margin-top:12px; }
+
+/* Compact purchase price journal, consistent with the detail-page walnut palette. */
+.price-record { padding:12px 0; border-bottom:1px solid rgba(255,255,255,.08); overflow-wrap:anywhere; }
+.price-record strong { color:#ead8c2; font-size:15px; }
+.price-record p { color:#b7a494; font-size:13px; margin:5px 0; }
+.price-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+.price-actions .secondary-button { flex:1; min-height:44px; padding:8px; font-size:13px; }
+.price-actions span { flex-basis:100%; color:#ead8c2; }
+.price-add { width:100%; margin-top:12px; }
+.purchase-range { color:#d8a25c; font-size:14px; overflow-wrap:anywhere; }
+.price-form { margin-top:18px; }
+.price-filters { gap:10px; margin:12px 0; }
+.price-filters select { min-height:44px; width:100%; min-width:0; color:#f4eee7; background:#1b1511; border:1px solid #715238; border-radius:10px; padding:9px; font:inherit; }
+.price-overview-row { display:flex; flex-direction:column; align-items:flex-start; text-align:left; width:100%; min-height:64px; gap:4px; padding:12px 0; border:0; border-bottom:1px solid rgba(255,255,255,.08); background:none; color:#ead8c2; overflow-wrap:anywhere; }
+.price-overview-row strong { font-size:15px; max-width:100%; }
+.price-overview-row span { font-size:13px; color:#b7a494; max-width:100%; }
+.price-overview-row span:last-child { color:#d8a25c; }

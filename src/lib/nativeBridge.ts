@@ -1,6 +1,6 @@
 import { parseBackup } from "./cabinetData";
 import { hasHeicBrand } from "./bottlePhoto";
-type Plugin = {writeFile:(args:Record<string,unknown>)=>Promise<{uri:string}>;share:(args:Record<string,unknown>)=>Promise<unknown>};
+type Plugin = {stat?:(args:Record<string,unknown>)=>Promise<{size:number}>;appendFile?:(args:Record<string,unknown>)=>Promise<unknown>;writeFile:(args:Record<string,unknown>)=>Promise<{uri:string}>;share:(args:Record<string,unknown>)=>Promise<unknown>};
 type CameraPlugin = {getPhoto:(args:Record<string,unknown>)=>Promise<{webPath?:string;path?:string;format?:string}>};
 type Native = {isPluginAvailable?:(name:string)=>boolean;getPlatform?:()=>string;convertFileSrc?:(path:string)=>string;registerPlugin?:<T>(name:string)=>T;nativePromise?:(plugin:string,method:string,options:Record<string,unknown>)=>Promise<unknown>;Plugins?:{Filesystem?:Plugin;Share?:Plugin;Camera?:CameraPlugin}};
 function nativePlugin<T>(name:"Camera"|"Filesystem"|"Share"):T|undefined {
@@ -13,14 +13,14 @@ function nativePlugin<T>(name:"Camera"|"Filesystem"|"Share"):T|undefined {
  if(bridge?.getPlatform?.()==="android" && bridge.nativePromise){
   const call=(method:string,args:Record<string,unknown>)=>bridge.nativePromise!(name,method,args);
   if(name==="Camera")return {getPhoto:(args:Record<string,unknown>)=>call("getPhoto",args)} as T;
-  if(name==="Filesystem")return {writeFile:(args:Record<string,unknown>)=>call("writeFile",args)} as T;
+  if(name==="Filesystem")return {writeFile:(args:Record<string,unknown>)=>call("writeFile",args),appendFile:(args:Record<string,unknown>)=>call("appendFile",args),stat:(args:Record<string,unknown>)=>call("stat",args)} as T;
   return {share:(args:Record<string,unknown>)=>call("share",args)} as T;
  }
  if(existing && (name==="Camera" ? typeof (existing as CameraPlugin).getPhoto==="function" : name==="Filesystem" ? typeof (existing as Plugin).writeFile==="function" : typeof (existing as Plugin).share==="function"))return existing as T;
  if(bridge?.nativePromise){
   const call=(method:string,args:Record<string,unknown>)=>bridge.nativePromise!(name,method,args);
   if(name==="Camera")return {getPhoto:(args:Record<string,unknown>)=>call("getPhoto",args)} as T;
-  if(name==="Filesystem")return {writeFile:(args:Record<string,unknown>)=>call("writeFile",args)} as T;
+  if(name==="Filesystem")return {writeFile:(args:Record<string,unknown>)=>call("writeFile",args),appendFile:(args:Record<string,unknown>)=>call("appendFile",args),stat:(args:Record<string,unknown>)=>call("stat",args)} as T;
   return {share:(args:Record<string,unknown>)=>call("share",args)} as T;
  }
  if(bridge?.registerPlugin)return bridge.registerPlugin<T>(name);
@@ -36,9 +36,33 @@ export function hasNativeCameraBridge(){const bridge=cap();if(!bridge)return fal
  // Capacitor can expose a JS proxy even when the Android Camera plugin was not packaged.
  if(typeof bridge.isPluginAvailable==="function")return bridge.isPluginAvailable("Camera");
  return !!(bridge.Plugins?.Camera||bridge.registerPlugin||bridge.nativePromise);}
+// Keep individual WebView bridge messages small, including JSON escaping overhead.
+const CACHE_CHUNK_CHARS = 128 * 1024;
+async function writeCacheText(fs:Plugin,path:string,contents:string):Promise<{uri:string}> {
+ const options={path,directory:"CACHE",encoding:"utf8"};
+ if(contents.length<=CACHE_CHUNK_CHARS)return fs.writeFile({...options,data:contents});
+ if(!fs.appendFile||!fs.stat)throw new Error("대용량 파일을 저장할 수 있는 안드로이드 모듈이 필요합니다.");
+ let offset=0;
+ let saved:{uri:string}|undefined;
+ while(offset<contents.length){
+  let end=Math.min(contents.length,offset+CACHE_CHUNK_CHARS);
+  // Never split a UTF-16 surrogate pair; Android encodes each chunk as UTF-8.
+  if(end<contents.length && contents.charCodeAt(end-1)>=0xD800 && contents.charCodeAt(end-1)<=0xDBFF)end--;
+  const data=contents.slice(offset,end);
+  if(offset===0)saved=await fs.writeFile({...options,data});
+  else await fs.appendFile({...options,data});
+  offset=end;
+ }
+ if(!saved)throw new Error("백업 파일을 만들지 못했어요.");
+ // A completed append call alone does not prove that all bytes were written.
+ const info=await fs.stat({path,directory:"CACHE"});
+ if(info?.size!==new Blob([contents]).size)throw new Error("백업 파일 크기가 일치하지 않습니다. 공유하지 않았어요.");
+ return saved;
+}
+
 export async function shareBackup(filename:string,contents:string):Promise<boolean>{
  if(!isNativeAndroid())return false;
- // A backup must stay inside the cache directory and within the legacy JSON import limit.
+ // A backup must stay inside the cache directory and within the JSON import limit.
  if(!/^[a-zA-Z0-9가-힣._-]{1,120}\.json$/.test(filename)||filename.startsWith("."))throw new Error("백업 파일 이름이 올바르지 않습니다.");
  if(new Blob([contents]).size>20*1024*1024)throw new Error("20MB 이하의 백업 파일만 공유할 수 있어요.");
  // Do not present truncated or malformed JSON as a successful backup export.
@@ -47,7 +71,7 @@ export async function shareBackup(filename:string,contents:string):Promise<boole
  if(!fs||!share)throw new Error("안드로이드 파일 공유 모듈을 사용할 수 없어요.");
  // A repeated export must not overwrite a still-pending share target in the cache.
  const uniqueFilename=filename.replace(/\.json$/, "-"+crypto.randomUUID()+".json");
- const saved=await fs.writeFile({path:uniqueFilename,data:contents,directory:"CACHE",encoding:"utf8"});
+ const saved=await writeCacheText(fs,uniqueFilename,contents);
  // Never pass a remote or executable URL into Android's file sharing intent.
  if(typeof saved?.uri!=="string"||!(/^(?:file:\/\/\/[^\s?#]+|content:\/\/[^\s/?#]+\/[^\s?#]+)$/.test(saved.uri)))throw new Error("백업 파일 경로를 확인하지 못했어요.");
  await share.share({title:"술장 백업",files:[saved.uri],dialogTitle:"백업 파일 보관"});
@@ -62,7 +86,7 @@ export async function shareUnreadableRecovery(contents:string):Promise<boolean>{
  if(new Blob([contents]).size>20*1024*1024)throw new Error("20MB 이하의 복구 원본만 공유할 수 있어요.");
  const fs=nativePlugin<Plugin>("Filesystem"),share=nativePlugin<Plugin>("Share");
  if(!fs||!share)throw new Error("안드로이드 파일 공유 모듈을 사용할 수 없어요.");
- const saved=await fs.writeFile({path:"wine-wisky-unreadable-"+crypto.randomUUID()+".txt",data:contents,directory:"CACHE",encoding:"utf8"});
+ const saved=await writeCacheText(fs,"wine-wisky-unreadable-"+crypto.randomUUID()+".txt",contents);
  if(typeof saved?.uri!=="string"||!(/^(?:file:\/\/\/[^\s?#]+|content:\/\/[^\s/?#]+\/[^\s?#]+)$/.test(saved.uri)))throw new Error("복구 원본 파일 경로를 확인하지 못했어요.");
  await share.share({title:"술장 복구 원본 (정상 백업 아님)",files:[saved.uri],dialogTitle:"복구 원본 별도 보관"});
  return true;

@@ -1,3 +1,4 @@
+import type { PurchasePriceEntry } from "../types";
 import { validBarcode } from "./barcode";
 export function isPurchaseDate(value: unknown): boolean {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -10,6 +11,7 @@ export function validMetadata(value: unknown): boolean {
   return (b.barcode === undefined || validBarcode(b.barcode))
     && (b.purchaseDate === undefined || isPurchaseDate(b.purchaseDate))
     && (b.purchasePlace === undefined || typeof b.purchasePlace === "string" && b.purchasePlace.length <= 100)
+    && (b.purchaseHistory === undefined || (Array.isArray(b.purchaseHistory) && b.purchaseHistory.length <= 100 && Array.from(b.purchaseHistory).every(validPurchasePrice) && new Set(b.purchaseHistory.map(p => p.id)).size === b.purchaseHistory.length))
     && (b.ageYears === undefined || typeof b.ageYears === "number" && Number.isInteger(b.ageYears) && b.ageYears >= 0 && b.ageYears <= 200)
     && (b.quantity === undefined || (typeof b.quantity === "number" && Number.isInteger(b.quantity) && b.quantity >= 0 && b.quantity <= 999))
     && (b.openedAt === undefined || isPurchaseDate(b.openedAt))
@@ -29,4 +31,14 @@ function validTasting(value: unknown): boolean {
     && (t.rating === undefined || (typeof t.rating === "number" && Number.isFinite(t.rating) && t.rating >= 0 && t.rating <= 5))
     && Array.isArray(t.flavors) && t.flavors.length <= 20 && t.flavors.every(v => typeof v === "string" && v.length > 0 && v.length <= 60)
     && (t.serving === undefined || typeof t.serving === "string" && t.serving.length <= 100);
+}
+
+
+export function validPurchasePrice(value: unknown): value is PurchasePriceEntry {
+  if (!value || typeof value !== "object") return false;
+  const p = value as Record<string, unknown>;
+  return typeof p.id === "string" && p.id.length > 0 && p.id.length <= 200 &&
+    isPurchaseDate(p.date) && typeof p.price === "number" && Number.isInteger(p.price) && p.price >= 0 && p.price <= 1000000000 &&
+    typeof p.volumeMl === "number" && Number.isInteger(p.volumeMl) && p.volumeMl >= 1 && p.volumeMl <= 100000 &&
+    (p.place === undefined || typeof p.place === "string" && p.place.length <= 100);
 }

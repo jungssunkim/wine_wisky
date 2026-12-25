@@ -49,7 +49,7 @@ export function countInlinePhotos(s: StoredCabinet): number {
   return s.bottles.reduce((n, b) => n + Number(!!b.bottleImageUrl) + Number(!!b.originalBottleImageUrl), 0);
 }
 
-/** UI/domain data and portable v1 JSON stay unchanged; only the disk format
+/** UI/domain data and portable JSON stay separate; only the disk format
  * stores independent immutable blobs instead of the inline strings. */
 export async function encodeNativeSnapshot(snapshot: StoredCabinet, recoverDamaged = false): Promise<CabinetDiskRecord> {
   if (!validateSnapshot(snapshot)) throw new Error("저장할 데이터가 올바르지 않습니다.");

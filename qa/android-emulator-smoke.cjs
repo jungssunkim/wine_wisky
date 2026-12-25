@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs');
+const {createHash}=require('node:crypto');
 const {cases,stressCases,renderLabel}=require('./ocr-fixtures.cjs');
 const PKG='com.jungssunkim.whiskycabinet';
 const APK='artifacts/cabinet-debug.apk';
@@ -182,6 +183,51 @@ async function openCdp(){
   assert.equal(await until(()=>cdp.evaluate(imageExpression),'retained photo after reinstall'),photo);
   assert.deepEqual(await cdp.evaluate(splitExpression),splitExpected);
   console.log('Android WebView photo registration, actual system Back, force-stop and same-version APK replacement PASS.');
+  // Large export integration: isolated emulator only, after the photo/reinstall assertions.
+  // Populate a synthetic legacy snapshot (real JPEG bytes, no actual user data).
+  const seedLarge=async()=>{
+   const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("cabinet-native-v2",1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+   try {
+    const raw=await new Promise((resolve,reject)=>{const tx=db.transaction("snapshots","readonly");const r=tx.objectStore("snapshots").get("current");tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);});
+    const base=raw.bottles[0];
+    const canvas=document.createElement("canvas");canvas.width=420;canvas.height=420;
+    const ctx=canvas.getContext("2d"),data=ctx.createImageData(420,420);
+    let state=12345;
+    for(let i=0;i<data.data.length;i+=4){
+     state=(Math.imul(state,1664525)+1013904223)>>>0;
+     data.data[i]=state>>>24;data.data[i+1]=state>>>16&255;data.data[i+2]=state>>>8&255;data.data[i+3]=255;
+    }
+    ctx.putImageData(data,0,0);
+    let quality=.92,url=canvas.toDataURL("image/jpeg",quality);
+    while(url.length>360000&&quality>.3){quality-=.05;url=canvas.toDataURL("image/jpeg",quality);}
+    if(url.length>360000||url.length<20000)throw Error("Unexpected synthetic photo size");
+    const count=Math.ceil(12*1024*1024/url.length);
+    const bottles=Array.from({length:count},(_,i)=>({...base,id:"qa-export-"+i,name:"QA 백업 "+i,shortName:"QA 백업 "+i,bottleImageUrl:url,originalBottleImageUrl:undefined,
+     purchaseHistory:[{id:"qa-price-"+i,date:"2026-12-01",price:100000,volumeMl:750,place:"테스트 🥃"}]}));
+    await new Promise((resolve,reject)=>{const tx=db.transaction("snapshots","readwrite");tx.objectStore("snapshots").put({version:1,bottles},"current");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(url))),v=>v.toString(16).padStart(2,"0")).join("");
+    return {count,digest};
+   }finally{db.close();}
+  };
+  const largeSeed=await cdp.evaluate('('+seedLarge.toString()+')()',90000);
+  cdp.close();cdp=undefined;adb('shell','am','force-stop',PKG);
+  launch();await foregroundApp();cdp=await openCdp();await cdp.heading('나의 술장');
+  // Use the real Filesystem plugin for write/append/stat. Intercept only the
+  // external chooser so CI can inspect the exact private cache file.
+  await cdp.evaluate("(()=>{const cap=window.Capacitor,original=cap.nativePromise;cap.nativePromise=function(plugin,method,args){if(plugin==='Share'&&method==='share'){window.qaShareFile=args.files[0];return Promise.resolve({});}return original.call(cap,plugin,method,args);};})()");
+  await cdp.tap('백업·복원');await cdp.heading('백업·복원');
+  await cdp.tap('백업 파일 저장');
+  const uri=await until(()=>cdp.evaluate('window.qaShareFile'),'large native backup staged for share',120000);
+  const filename=uri.match(/\/([A-Za-z0-9._-]+\.json)$/)?.[1];assert(filename,'Expected native cache filename');
+  const exported=execFileSync('adb',['exec-out','run-as',PKG,'cat','cache/'+filename],{maxBuffer:24*1024*1024,timeout:60000});
+  assert(exported.length>10*1024*1024&&exported.length<=20*1024*1024,'Expected large portable JSON size');
+  const restored=JSON.parse(exported.toString('utf8'));
+  assert.equal(restored.version,2);assert.equal(restored.bottles.length,largeSeed.count);
+  for(const b of restored.bottles){
+   assert.equal(createHash('sha256').update(b.bottleImageUrl).digest('hex'),largeSeed.digest);
+   assert.equal(b.purchaseHistory[0].place,'테스트 🥃');assert.equal(b.purchaseHistory[0].price,100000);
+  }
+  console.log('Android real Filesystem large backup write/append/stat and exact photo + purchase history bytes PASS',exported.length);
   console.log('Physical S24 Ultra capture and owner-signed version upgrade remain separate device tests.');
  }finally{cdp?.close();try{adb('forward','--remove','tcp:9222');}catch{}}
 })().catch(error=>{console.error(error);process.exit(1);});

@@ -30,6 +30,15 @@ export interface TastingEntry {
   serving?: string;
 }
 
+/** An independently recorded historical price; does not increase inventory. */
+export interface PurchasePriceEntry {
+  id: string;
+  date: string;
+  price: number;
+  volumeMl: number;
+  place?: string;
+}
+
 export interface Bottle {
   id: string;
   name: string;
@@ -50,6 +59,7 @@ export interface Bottle {
   finishedAt?: string;
   purchaseDate?: string;
   purchasePlace?: string;
+  purchaseHistory?: PurchasePriceEntry[];
   ageYears?: number;
   vintage?: number;
   tastingNote?: string;

@@ -83,8 +83,8 @@ async function select(page,data,name='cabinet.json') {
    assert.equal(await page.locator('.backup-preview').count(),0);
    assert.equal(await page.evaluate(key=>localStorage.getItem(key),KEY),unchanged);
   }
-  await page.locator('input[aria-label="술장 백업 파일"]').setInputFiles({name:'too-large.json',mimeType:'application/json',buffer:Buffer.alloc(10*1024*1024+1)});
-  await page.getByText('10MB 이하의 백업 파일을 선택해 주세요.',{exact:true}).waitFor();
+  await page.locator('input[aria-label="술장 백업 파일"]').setInputFiles({name:'too-large.json',mimeType:'application/json',buffer:Buffer.alloc(20*1024*1024+1)});
+  await page.getByText('20MB 이하의 백업 파일을 선택해 주세요.',{exact:true}).waitFor();
   await select(page,original);
   await page.getByRole('heading',{name:'복원 미리보기'}).waitFor();
   await page.evaluate(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError')};});

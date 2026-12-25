@@ -32,7 +32,7 @@ export function isBottle(value: unknown): value is Bottle {
 }
 
 
-export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
+export const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 export const MAX_BACKUP_BOTTLES = 1000;
 
 export function isImportable(b: unknown): b is Bottle {
@@ -57,7 +57,8 @@ function cleanBottle(b: Bottle): Bottle {
     shape: b.shape, tone: b.tone, rating: b.rating,
     finishedAt: b.finishedAt, tastingNote: b.tastingNote,
     bottleImageUrl: b.bottleImageUrl, originalBottleImageUrl: b.originalBottleImageUrl, priceIsUnknown: b.priceIsUnknown, entrySource: b.entrySource,
-    purchaseDate: b.purchaseDate, purchasePlace: b.purchasePlace, ageYears: b.ageYears, vintage: b.vintage,
+    purchaseDate: b.purchaseDate, purchasePlace: b.purchasePlace,
+    purchaseHistory: b.purchaseHistory?.map(p => ({id:p.id,date:p.date,price:p.price,volumeMl:p.volumeMl,place:p.place})), ageYears: b.ageYears, vintage: b.vintage,
     openedAt: b.openedAt, remainingMl: b.remainingMl, quantity: b.quantity, favorite: b.favorite, barcode: b.barcode,
     tastings: b.tastings?.map(t => ({id:t.id,date:t.date,rating:t.rating,note:t.note,flavors:[...t.flavors],serving:t.serving})),
     style: b.style, ingredients: b.ingredients, storageMethod: b.storageMethod, bestBefore: b.bestBefore, pasteurization: b.pasteurization,
@@ -66,13 +67,14 @@ function cleanBottle(b: Bottle): Bottle {
 }
 
 export function parseBackup(text: string): Bottle[] {
-  if (new Blob([text]).size > MAX_BACKUP_BYTES) throw new Error("10MB 이하의 백업 파일을 선택해 주세요.");
+  if (new Blob([text]).size > MAX_BACKUP_BYTES) throw new Error("20MB 이하의 백업 파일을 선택해 주세요.");
   let data: unknown;
   try { data = JSON.parse(text.replace(/^\uFEFF/, "")); }
   catch { throw new Error("백업 파일을 읽을 수 없어요. 올바른 JSON 파일인지 확인해 주세요."); }
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("술장 백업 파일이 아닙니다.");
   const d = data as Record<string, unknown>;
-  if (d.version !== 1) throw new Error("지원하지 않는 백업 버전입니다. 버전 1 파일을 선택해 주세요.");
+  if (d.version !== 1 && d.version !== 2) throw new Error("지원하지 않는 백업 버전입니다. 버전 1 또는 2 파일을 선택해 주세요.");
+  if (d.version === 2 && d.format !== "wine-wisky-cabinet") throw new Error("술장 백업 파일이 아닙니다.");
   if (d.format !== undefined && d.format !== "wine-wisky-cabinet") throw new Error("다른 앱의 백업 파일입니다.");
   if (!Array.isArray(d.bottles) || d.bottles.length > MAX_BACKUP_BOTTLES || !d.bottles.every(isImportable)) {
     throw new Error("술 정보가 올바르지 않거나 1,000병을 초과한 파일입니다. 기존 술장은 변경하지 않았어요.");
@@ -83,10 +85,13 @@ export function parseBackup(text: string): Bottle[] {
 }
 
 function backupText(bottles: Bottle[]): string {
-  return JSON.stringify({ format: "wine-wisky-cabinet", version: 1, exportedAt: new Date().toISOString(), bottles: bottles.map(cleanBottle) }, null, 2);
+  // Older app builds cannot understand purchaseHistory: fail closed on import
+  // instead of letting them silently discard the new fields.
+  const version = bottles.some(b => b.purchaseHistory?.length) ? 2 : 1;
+  return JSON.stringify({ format: "wine-wisky-cabinet", version, exportedAt: new Date().toISOString(), bottles: bottles.map(cleanBottle) }, null, 2);
 }
 
-/** Dry run of the exact existing v1 format, without downloading or writing. */
+/** Dry run of the exact export format, without downloading or writing. */
 export function inspectBackup(bottles: Bottle[]): { bytes: number; photoCount: number; ready: boolean; reason?: string } {
   const photoCount = bottles.reduce((n, b) => n + Number(!!b.bottleImageUrl) + Number(!!b.originalBottleImageUrl), 0);
   const data = backupText(bottles);

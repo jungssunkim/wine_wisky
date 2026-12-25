@@ -5,10 +5,11 @@ assert.match(source, /const exportInFlight = useRef\(false\)/);
 assert.match(source, /async function exportData\(\) \{\s*if \(importInFlight\.current \|\| exportInFlight\.current \|\| restoreInFlight\.current\) return;\s*exportInFlight\.current = true;/);
 assert.match(source, /finally \{ exportInFlight\.current = false; setBusy\(false\); \}/);
 assert.match(source, /disabled=\{blocked \|\| busy\} onClick=\{exportData\}/);
-// All three export paths share the same synchronous lock and release it on errors.
+// All four export paths share the same synchronous lock and release it on errors.
+assert.match(source, /onExportOriginal=\{async \(key\) => \{\s*if \(importInFlight\.current \|\| exportInFlight\.current \|\| restoreInFlight\.current\) throw new Error/);
 assert.equal((source.match(/if\s*\(importInFlight\.current\s*\|\|\s*exportInFlight\.current\s*\|\|\s*restoreInFlight\.current\)\s*return;/g) || []).length, 3);
-assert.equal((source.match(/exportInFlight\.current\s*=\s*true;/g) || []).length, 3);
-assert.equal((source.match(/exportInFlight\.current\s*=\s*false;/g) || []).length, 3);
+assert.equal((source.match(/exportInFlight\.current\s*=\s*true;/g) || []).length, 4);
+assert.equal((source.match(/exportInFlight\.current\s*=\s*false;/g) || []).length, 4);
 assert.match(source, /recoveryBottles && <button className="secondary-button" disabled=\{busy\}/);
 assert.match(source, /typeof originalData === "string" && <button className="secondary-button" disabled=\{busy\}/);
 // File reads must not complete after a restore begins or overlap active exports.

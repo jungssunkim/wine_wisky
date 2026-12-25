@@ -94,6 +94,7 @@ jobs:
           node qa/inventory-check.cjs
           node qa/inventory-list-storage-check.cjs
           node qa/my-check.cjs
+          node qa/purchase-history-check.cjs
           node qa/backup-restore-guard-check.cjs
           node qa/backup-result-preview-check.cjs
           node qa/native-photo-check.cjs
@@ -112,6 +113,8 @@ jobs:
           node qa/native-photo-single-quota-check.cjs
           node qa/native-photo-malformed-batch-check.cjs
           node qa/native-backup-share-check.cjs
+          node qa/native-share-limit-check.cjs
+          node qa/large-backup-check.cjs
           node qa/backup-export-concurrency-check.cjs
           node qa/recovery-download-mime-check.cjs
           node qa/native-store-check.cjs
