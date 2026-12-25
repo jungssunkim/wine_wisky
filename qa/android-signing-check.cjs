@@ -7,6 +7,8 @@ assert.deepEqual(signingConfig({}),{enabled:false});
 assert.throws(()=>signingConfig({CABINET_SIGNER_SHA256:pin}),/Incomplete/);
 const env={CABINET_SIGNING_KEYSTORE_B64:'fixture',CABINET_SIGNING_STORE_PASSWORD:'fixture',CABINET_SIGNING_KEY_ALIAS:'fixture',CABINET_SIGNING_KEY_PASSWORD:'fixture',CABINET_SIGNER_SHA256:pin};
 assert.deepEqual(signingConfig(env),{enabled:true,fingerprint:pin});
+for(const key of Object.keys(env))assert.throws(()=>signingConfig({...env,[key]:' \t '}),/Incomplete/);
+assert.deepEqual(signingConfig({...env,CABINET_SIGNING_KEY_PASSWORD:' pass with spaces '}),{enabled:true,fingerprint:pin});
 assert.throws(()=>signingConfig({...env,CABINET_SIGNER_SHA256:'not-a-fingerprint'}),/Invalid/);
 verifyCertificate('Signer #1 certificate SHA-256 digest: '+pin+'\n',pin);
 assert.throws(()=>verifyCertificate('Signer #1 certificate SHA-256 digest: '+'cd'.repeat(32),pin),/does not match/);
