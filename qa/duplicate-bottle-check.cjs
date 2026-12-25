@@ -27,7 +27,9 @@ const assert=require("node:assert/strict");
    await page.getByRole("dialog",{name:"이미 기록한 제품이 있어요"}).waitFor();
   }
   await enter();
-  await page.getByRole("button",{name:"등록 계속 수정",exact:true}).click();
+  assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event("cabinet:android-back",{cancelable:true}))),true);
+  await page.getByRole("dialog",{name:"이미 기록한 제품이 있어요"}).waitFor({state:"hidden"});
+  assert.equal(await page.getByRole("textbox",{name:"제품명 *",exact:true}).inputValue(),"중복 테스트");
   await page.getByRole("button",{name:"내 술장에 저장",exact:true}).click();
   await page.getByRole("button",{name:"기존 2병 → 3병으로 추가",exact:true}).click();
   await page.getByRole("heading",{name:"나의 술장",exact:true}).waitFor();

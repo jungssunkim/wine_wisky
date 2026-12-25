@@ -20,6 +20,7 @@ const assert=require('node:assert/strict');
   await page.getByRole('button',{name:'The Balvenie DoubleWood 12',exact:true}).click();
   await page.getByRole('button',{name:'잘못 등록한 병 삭제',exact:true}).click();
   assert.equal(await back(),true);
+  await page.getByRole('group',{name:'병 삭제 확인'}).waitFor({state:'hidden'});
   assert.equal(await page.getByRole('group',{name:'병 삭제 확인'}).count(),0);
   await heading('한 병의 이야기');
   await page.getByRole('button',{name:'술 정보 수정',exact:true}).click();
