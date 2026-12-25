@@ -153,6 +153,12 @@ const assert = require('node:assert/strict');
    await fallbackInput.setInputFiles({name:'bottle.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
    await page.locator('.editor-preview img').waitFor();
    assert.equal(await page.getByRole('alert').count(),0,'Successful fallback must clear native plugin error');
+   // The independent Android gallery input must also work after native failure.
+   const direct=page.getByLabel('안드로이드 기본 갤러리 사진 선택',{exact:true});
+   await direct.setInputFiles({name:'direct.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+   await page.waitForFunction(()=>{const input=document.querySelector('input[aria-label="안드로이드 기본 갤러리 사진 선택"]');return input && !input.disabled;});
+   assert.equal(await page.getByRole('alert').count(),0);
+   assert((await page.locator('.editor-preview img').getAttribute('src')).startsWith('data:image/jpeg;base64,'));
    // Manual registration must allow correcting camera orientation and undoing
    // the rotation without losing the selected photo.
    const originalDimensions=await page.locator('.editor-preview img').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});
