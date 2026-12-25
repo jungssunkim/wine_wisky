@@ -7,6 +7,9 @@ function normalizeFingerprint(value) {
 }
 function signingConfig(env) {
  const count=keys.filter(key=>typeof env[key]==='string'&&env[key].length>0).length;
+ // Whitespace-only credentials are configuration errors, not valid secrets.
+ // Preserve nonblank passwords verbatim because spaces may be intentional.
+ if(keys.some(key=>typeof env[key]==='string'&&env[key].length>0&&!env[key].trim()))throw new Error('Incomplete Android signing configuration; blank credential');
  if(count===0)return {enabled:false};
  if(count!==keys.length)throw new Error('Incomplete Android signing configuration; no stable APK will be published');
  return {enabled:true,fingerprint:normalizeFingerprint(env.CABINET_SIGNER_SHA256)};
