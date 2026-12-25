@@ -91,8 +91,12 @@ export function StorageHealthPanel({ bottles, blocked, disabled, onMigrate, onCl
   async function reviewCleanup() {
     if (disabled || blocked || operation.current || checking) return;
     operation.current=true;setCleanupBusy(true);setCleanup(undefined);setCleanupConfirmed(false);setOperationError("");setOperationMessage("");
-    try { setCleanup(await previewNativePhotoCleanup()); }
-    catch(e){setOperationError(e instanceof Error?e.message:"사진 정리 후보를 확인하지 못했어요.");}
+    const token = run.current;
+    try {
+      const plan = await previewNativePhotoCleanup();
+      if (run.current === token) setCleanup(plan);
+    }
+    catch(e){if (run.current === token) setOperationError(e instanceof Error?e.message:"사진 정리 후보를 확인하지 못했어요.");}
     finally{operation.current=false;setCleanupBusy(false);}
   }
   async function confirmCleanup() {
