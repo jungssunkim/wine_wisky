@@ -1,0 +1,12 @@
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+const scan = fs.readFileSync("src/pages/ScanPage.tsx", "utf8");
+assert.match(scan, /function openFilePicker\(input: HTMLInputElement \| null\)/);
+assert.match(scan, /input\.value = "";\s*input\.click\(\)/, "reset before opening to allow same-file retry");
+assert.match(scan, /openFilePicker\(\(source==="CAMERA"\?camera:album\)\.current\)/, "front capture and gallery use reset");
+assert.match(scan, /openFilePicker\(input\.current\)/, "native fallback uses same reset");
+assert.match(scan, /openFilePicker\(backCamera\.current\)/, "rear camera uses same reset");
+assert.match(scan, /openFilePicker\(backAlbum\.current\)/, "rear gallery uses same reset");
+assert.match(scan, /openFilePicker\(album\.current\)/, "front preview replacement uses reset");
+assert.doesNotMatch(scan, /(?:album|backAlbum|backCamera)\.current\?\.click\(\)/, "no stale direct picker paths");
+console.log("scan photo same-file retry check passed");

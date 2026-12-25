@@ -1,0 +1,14 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const source = fs.readFileSync("src/pages/ScanPage.tsx", "utf8");
+const bridge = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
+assert.match(source, /hasInstalledNativeCamera, isNativeAndroid, nativePhoto/, "scan must import the actual installed plugin check");
+const nativeButtons = source.match(/\{hasInstalledNativeCamera\(\) && <>/g) || [];
+assert.equal(nativeButtons.length, 2, "both front and rear native retries require an installed plugin");
+assert.doesNotMatch(source, /\{isNativeAndroid\(\) && <><button[^\n]*tryNativePhoto/, "do not offer an unavailable native retry");
+assert.match(source, /isNativeAndroid\(\) && !hasInstalledNativeCamera\(\)/, "Android must explain the system picker fallback");
+assert.match(source, /role="status">이 APK에서 네이티브 카메라/, "fallback should be visible to the user");
+assert.match(bridge, /isPluginAvailable\?\.\("Camera"\)===true/, "availability must use the native registry, not JS proxy");
+assert.match(source, /onClick=\{\(\) => pickPhoto\("CAMERA"\)\}/, "system capture must remain available");
+assert.match(source, /onClick=\{\(\) => pickPhoto\("PHOTOS"\)\}/, "system gallery must remain available");
+console.log("Android native Camera availability and system picker fallback checks passed");

@@ -1,0 +1,15 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const source = fs.readFileSync("src/pages/ScanPage.tsx", "utf8");
+const start = source.indexOf('async function tryNativePhoto(');
+const end = source.indexOf('async function selectPhoto(', start);
+assert.ok(start >= 0 && end > start, "native scan handler must exist");
+const handler = source.slice(start, end);
+assert.match(handler, /if \(!hasNativeCameraBridge\(\)\)/, "missing native plugin must use the system picker");
+assert.match(handler, /openFilePicker\(input\.current\)/, "missing plugin must open fallback synchronously");
+assert.match(handler, /catch \(e\) \{[\s\S]*?e instanceof Error \? e\.message\.trim\(\) : ""/, "native failure reason must be retained");
+assert.match(handler, /setError\(detail \|\| "안드로이드 사진 모듈에서 오류가 발생했어요\."\)/, "error must be visible");
+assert.match(handler, /setNativeFallback\(\{source,side\}\)/, "async failures must expose a fresh user-gesture fallback");
+assert.match(source, /nativeFallback && <button type="button"[\s\S]*?openFilePicker\(input\.current\)/, "fallback button must actually open the system picker");
+assert.match(handler, /if \(token !== generation\.current\) return;/, "stale camera errors must not overwrite current selection");
+console.log("scan native error and system picker fallback checks passed");

@@ -7,3 +7,16 @@ dist
 !.env.example
 
 *.tsbuildinfo
+
+# Generated Android platform and local APK outputs
+/android/
+/artifacts/
+*.jks
+*.keystore
+*.p12
+*.pfx
+/stable-artifacts/
+/android-smoke-report/
+
+# Private local photo benchmark inputs and outputs
+/ocr-local-private/
