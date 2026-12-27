@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Header } from "../App";
 import { categories } from "../data/categories";
 import type { Bottle } from "../types";
-export function MyPage({bottles,onBottle,onBackup,onAddWish}:{bottles:Bottle[];onAddWish:(b:Bottle)=>Promise<boolean>;onBottle:(b:Bottle)=>void;onBackup:()=>void}){
+export function MyPage({bottles,onBottle,onBackup,onAddWish,trial=false}:{bottles:Bottle[];onAddWish:(b:Bottle)=>Promise<boolean>;onBottle:(b:Bottle)=>void;onBackup:()=>void;trial?:boolean}){
  const [wishName,setWishName]=useState("");
  const [wishCategory,setWishCategory]=useState<Bottle["category"]>("whisky");
  const [wishError,setWishError]=useState("");
@@ -22,10 +22,10 @@ export function MyPage({bottles,onBottle,onBackup,onAddWish}:{bottles:Bottle[];o
  const value=owned.filter(b=>!b.priceIsUnknown).reduce((n,b)=>n+b.price*(b.quantity??1),0);
  const tastings=real.flatMap(b=>b.tastings??[]);
  return <main className="page"><Header title="MY 술장" eyebrow="MY COLLECTION"/>
- <section className="detail-section"><h2>컬렉션 요약</h2><div className="stat-grid"><div><span>실제 보유</span><strong>{counted}병</strong></div><div><span>보유 구매가 합계 (추정)</span><strong>₩{value.toLocaleString("ko-KR")}</strong></div><div><span>완병 제품</span><strong>{real.filter(b=>b.status==="finished").length}종</strong></div><div><span>시음 기록</span><strong>{tastings.length}건</strong></div></div><p className="intro-copy">직접 등록한 제품만 집계합니다. 가격이 입력된 보유 제품의 병당 구매가 × 수량이며 누적 지출이나 현재 시세가 아닙니다.</p></section>
+ <section className="detail-section"><h2>컬렉션 요약</h2><div className="stat-grid"><div><span>{trial?"예시 보유":"실제 보유"}</span><strong>{counted}병</strong></div><div><span>보유 구매가 합계 (추정)</span><strong>₩{value.toLocaleString("ko-KR")}</strong></div><div><span>완병 제품</span><strong>{real.filter(b=>b.status==="finished").length}종</strong></div><div><span>시음 기록</span><strong>{tastings.length}건</strong></div></div><p className="intro-copy">{trial?"체험용 가상 기록입니다. 가격과 시음 기록은 실제 내역이 아닙니다.":"직접 등록한 제품만 집계합니다. 가격이 입력된 보유 제품의 병당 구매가 × 수량이며 누적 지출이나 현재 시세가 아닙니다."}</p></section>
  <PurchaseOverview bottles={bottles} onBottle={onBottle}/>
  <section className="detail-section"><h2>주류별 보유량</h2><dl className="purchase-details">{categories.map(c=>({label:c.label,n:owned.filter(b=>b.category===c.value).reduce((n,b)=>n+(b.quantity??1),0)})).filter(c=>c.n>0).map(c=><div key={c.label}><dt>{c.label}</dt><dd>{c.n}병</dd></div>)}</dl></section>
- <TastingInsights bottles={bottles} onBottle={onBottle}/>
+ <TastingInsights trial={trial} bottles={bottles} onBottle={onBottle}/>
  <ExpiryPanel bottles={bottles} onBottle={onBottle}/>
  <section className="detail-section"><h2>즐겨찾기</h2>{favorites.map(b=><button className="secondary-button" key={b.id} onClick={()=>onBottle(b)}>{b.name}</button>)}{!favorites.length&&<p className="intro-copy">술 상세에서 즐겨찾기를 추가해 주세요.</p>}</section>
  <section className="detail-section"><h2>구매 예정 위시리스트</h2><p className="intro-copy">보유량이나 페어링에는 포함되지 않습니다. 구매 후 상세에서 실제 정보로 수정해 주세요.</p>

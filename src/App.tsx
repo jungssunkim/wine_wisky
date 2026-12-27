@@ -24,6 +24,7 @@ import {
   Search, Sparkles, UtensilsCrossed, Wine, UserRound
 } from "lucide-react";
 import { useCabinet } from "./hooks/useCabinet";
+import { useDemoCabinet } from "./hooks/useDemoCabinet";
 import { BottleJournal } from "./components/BottleJournal";
 import type { Bottle } from "./types";
 
@@ -46,7 +47,7 @@ export function Header({ title, eyebrow, onBack }: { title: string; eyebrow?: st
 
 type CabinetView = {query:string;order:SortOrder;category:string;layout:"shelf"|"list";inventory:InventoryFilter};
 type HistoryView = {query:string;order:SortOrder};
-function Cabinet({ onBottle, bottles, onBackup, view, onView }: { onBottle: (bottle: Bottle) => void; bottles: Bottle[]; onBackup: () => void; view:CabinetView;onView:(v:CabinetView)=>void }) {
+function Cabinet({ onBottle, bottles, onBackup, view, onView, trial }: { onBottle: (bottle: Bottle) => void; bottles: Bottle[]; onBackup: () => void; view:CabinetView;onView:(v:CabinetView)=>void; trial:boolean }) {
   const {query,order,category,layout,inventory}=view;
   const setQuery=(query:string)=>onView({...view,query});
   const setOrder=(order:SortOrder)=>onView({...view,order});
@@ -58,7 +59,7 @@ function Cabinet({ onBottle, bottles, onBackup, view, onView }: { onBottle: (bot
   return (
     <main className="page">
       <Header title="나의 술장" eyebrow="PRIVATE COLLECTION" />
-      <div className="cabinet-save-row"><p className="local-save-note">{isNativeAndroid() ? "이 기기에 저장됩니다" : "이 브라우저에 저장됩니다"}</p><button className="text-button" onClick={onBackup}>백업·복원</button></div>
+      <div className="cabinet-save-row"><p className="local-save-note">{trial ? "체험용 임시 데이터" : isNativeAndroid() ? "이 기기에 저장됩니다" : "이 브라우저에 저장됩니다"}</p><button className="text-button" onClick={onBackup}>백업·복원</button></div>
       <section className="collection-summary">
         <div><span>현재 보유</span><strong>{owned.reduce((sum,b)=>sum+(b.quantity??1),0)}병의 컬렉션</strong></div>
         <div className="summary-badge"><Sparkles size={16} /> 취향을 담은 선반</div>
@@ -255,13 +256,34 @@ function BottomNav({ active, onChange }: { active: Tab; onChange: (tab: Tab) => 
   );
 }
 
-export default function App() { return <UnsavedChangesProvider><AndroidBackProvider><CabinetApp /></AndroidBackProvider></UnsavedChangesProvider>; }
-function CabinetApp() {
+export default function App() { return <UnsavedChangesProvider><AndroidBackProvider><CabinetWorkspace /></AndroidBackProvider></UnsavedChangesProvider>; }
+const TRIAL_DISMISSED = "wine-wisky:trial-dismissed:v1";
+function CabinetWorkspace() {
+  const actual = useCabinet();
+  const trial = useDemoCabinet();
+  const [mode,setMode] = useState<"actual"|"trial"|undefined>(() => {
+    try { return localStorage.getItem(TRIAL_DISMISSED)==="yes"?"actual":undefined; } catch { return undefined; }
+  });
+  const canTry = isNativeAndroid();
+  const inTrial = canTry && !actual.loading && !actual.saving && !actual.storageBlocked &&
+    (mode==="trial" || (mode===undefined && (false)));
+  function switchMode() {
+    if (inTrial) {
+      try { localStorage.setItem(TRIAL_DISMISSED,"yes"); } catch { /* Selection still works for this session. */ }
+      setMode("actual");
+    } else { trial.reset(); setMode("trial"); }
+  }
+  return <CabinetApp key={inTrial?"trial":"actual"} cabinet={inTrial?trial:actual}
+    trial={inTrial} canTry={canTry && !actual.storageBlocked} onSwitchMode={switchMode} onResetTrial={trial.reset}/>;
+}
+function CabinetApp({cabinet,trial,canTry,onSwitchMode,onResetTrial}:{
+  cabinet:ReturnType<typeof useCabinet>;trial:boolean;canTry:boolean;onSwitchMode:()=>void;onResetTrial:()=>void;
+}) {
   const leave=useConfirmLeave();
   const [cabinetView,setCabinetView]=useState<CabinetView>({query:"",order:"default",category:"all",layout:"shelf",inventory:"all"});
   const [historyView,setHistoryView]=useState<HistoryView>({query:"",order:"default"});
   const [pairingView,setPairingView]=useState({food:"삼겹살",submitted:"삼겹살"});
-  const { loading,saving,bottles, recoveryBottles, storageError, storageBlocked, originalData, addBottle, updateBottle, deleteBottle, restoreBottles, migratePhotos } = useCabinet();
+  const { loading,saving,bottles, recoveryBottles, storageError, storageBlocked, originalData, addBottle, updateBottle, deleteBottle, restoreBottles, migratePhotos } = cabinet;
   const [screen, setScreen] = useState<Screen>({ type: "tab", tab: "cabinet" });
   const [duplicate,setDuplicate]=useState<{incoming:Bottle;matches:Bottle[]}>();
   const decision=useRef<((choice:DuplicateChoice)=>void)>();
@@ -306,18 +328,23 @@ function CabinetApp() {
     <div className="app-shell" aria-busy={saving}>
       {saving&&<div role="status" style={{position:"fixed",inset:0,zIndex:999,background:"#100d0bd9",display:"grid",placeItems:"center",color:"#f4e3ca"}}>안전하게 저장 중…</div>}
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
+      {trial && <aside className="trial-banner" aria-label="예시 술장 체험"><div><strong>예시 술장 · 체험 모드</strong><p>가상의 구매가와 시음 기록입니다. 변경 내용은 실제 술장에 저장되지 않아요.</p></div>
+        <div className="trial-actions"><button type="button" className="secondary-button" disabled={!!duplicate} onClick={()=>leave(onSwitchMode)}>내 실제 술장</button><button type="button" className="secondary-button" disabled={!!duplicate} onClick={()=>leave(()=>{onResetTrial();setScreen({type:"tab",tab:"cabinet"});setCabinetView({query:"",order:"default",category:"all",layout:"shelf",inventory:"all"});})}>예시 초기화</button></div>
+      </aside>}
+      {!trial && canTry && screen.type==="tab" && screen.tab==="cabinet" && <div className="trial-entry"><button type="button" className="secondary-button" onClick={()=>leave(onSwitchMode)}>예시 술장 체험</button></div>}
       {storageError && <p className="storage-alert" role="alert">{storageError}</p>}
       {duplicate&&<DuplicateReview incoming={duplicate.incoming} matches={duplicate.matches} onChoice={chooseDuplicate}/>}
       {screen.type === "detail" ? (
         <DetailPage onDelete={async () => { const saved = await deleteBottle(screen.bottle.id); if (saved) setScreen({type: "tab", tab: screen.from}); return saved; }} bottle={bottles.find(b => b.id === screen.bottle.id) ?? screen.bottle} onUpdate={updateBottle} onBack={() => leave(()=>setScreen({ type: "tab", tab: screen.from }))} />
       ) : (
         <>
-          {screen.tab === "cabinet" && <Cabinet view={cabinetView} onView={setCabinetView} bottles={bottles} onBottle={openBottle} onBackup={() => setScreen({type: "tab", tab: "backup"})} />}
+          {screen.tab === "cabinet" && <Cabinet trial={trial} view={cabinetView} onView={setCabinetView} bottles={bottles} onBottle={openBottle} onBackup={() => setScreen({type: "tab", tab: "backup"})} />}
           {screen.tab === "history" && <HistoryPage view={historyView} onView={setHistoryView} bottles={bottles} onBottle={openBottle} />}
           {screen.tab === "add" && <AddPage bottles={bottles} onSave={addWithReview} />}
           {screen.tab === "pairing" && <PairingPage view={pairingView} onView={setPairingView} bottles={bottles} onBottle={openBottle} />}
-          {screen.tab === "my" && <MyPage bottles={bottles} onAddWish={addBottle} onBottle={openBottle} onBackup={()=>leave(()=>setScreen({type:"tab",tab:"backup"}))}/>}
-          {screen.tab === "backup" && <BackupPage bottles={bottles} blocked={storageBlocked} originalData={originalData} recoveryBottles={recoveryBottles} onRestore={restoreBottles} onMigratePhotos={migratePhotos} onBack={() => setScreen({type: "tab", tab: "cabinet"})} />}
+          {screen.tab === "my" && <MyPage trial={trial} bottles={bottles} onAddWish={addBottle} onBottle={openBottle} onBackup={()=>leave(()=>setScreen({type:"tab",tab:"backup"}))}/>}
+          {screen.tab === "backup" && trial && <main className="page backup-page"><Header title="백업·복원" onBack={()=>setScreen({type:"tab",tab:"cabinet"})}/><section className="backup-section"><h2>실제 술장 보호</h2><p>예시 술과 가상의 시음 기록이 실제 백업에 섞이지 않도록, 파일 백업·복원 및 저장공간 정리는 실제 술장에서만 사용할 수 있습니다.</p><button className="camera-button" onClick={()=>leave(onSwitchMode)}>내 실제 술장으로 이동</button></section></main>}
+          {screen.tab === "backup" && !trial && <BackupPage bottles={bottles} blocked={storageBlocked} originalData={originalData} recoveryBottles={recoveryBottles} onRestore={restoreBottles} onMigratePhotos={migratePhotos} onBack={() => setScreen({type: "tab", tab: "cabinet"})} />}
           <BottomNav active={activeTab} onChange={(tab) => leave(()=>setScreen({ type: "tab", tab }))} />
         </>
       )}

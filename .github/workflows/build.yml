@@ -139,6 +139,7 @@ jobs:
           node qa/smart-pairing-check.cjs
           node qa/preferences-expiry-check.cjs
           node qa/tasting-insights-check.cjs
+          node qa/demo-workspace-check.cjs
           node qa/duplicate-bottle-check.cjs
 
       - name: Check production build under repository path

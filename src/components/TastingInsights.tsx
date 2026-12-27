@@ -3,7 +3,7 @@ import { categories } from "../data/categories";
 import { analyzeTastings, type TastingPeriod } from "../lib/tastingInsights";
 import type { Bottle } from "../types";
 
-export function TastingInsights({bottles,onBottle}:{bottles:Bottle[];onBottle:(b:Bottle)=>void}) {
+export function TastingInsights({bottles,onBottle,trial=false}:{bottles:Bottle[];onBottle:(b:Bottle)=>void;trial?:boolean}) {
   const [period,setPeriod]=useState<TastingPeriod>("all");
   const [category,setCategory]=useState("all");
   const stats=useMemo(()=>analyzeTastings(bottles,period,category),[bottles,period,category]);
@@ -17,7 +17,7 @@ export function TastingInsights({bottles,onBottle}:{bottles:Bottle[];onBottle:(b
       <option value="all">전체 주류</option>{categories.filter(c=>bottles.some(b=>b.entrySource==="manual"&&b.status!=="wishlist"&&b.category===c.value)).map(c=><option value={c.value} key={c.value}>{c.label}</option>)}
     </select></label>
     <div className="stat-grid"><div><span>시음 기록</span><strong>{stats.sessions}건</strong></div><div><span>평점 기록</span><strong>{stats.ratedSessions}건</strong></div><div><span>평가 제품</span><strong>{stats.ratedProducts}종</strong></div><div><span>제품 평균 평점</span><strong>{stats.average===undefined?"—":stats.average.toFixed(1)+"/5"}</strong></div></div>
-    <p className="intro-copy">예시와 구매 예정 제품은 제외해요. 동일 병의 시음 평균을 먼저 계산해 제품마다 같은 비중을 적용합니다. 날짜 없는 기존 평점은 전체 기간에만 포함됩니다.</p>
+    <p className="intro-copy">{trial?"가상의 시음 기록으로 분석을 체험합니다. 구매 예정 제품은 제외됩니다.":"예시와 구매 예정 제품은 제외해요."} 동일 병의 시음 평균을 먼저 계산해 제품마다 같은 비중을 적용합니다. 날짜 없는 기존 평점은 전체 기간에만 포함됩니다.</p>
     <h3>주류별 평균</h3>
     {stats.byCategory.length?stats.byCategory.map(c=><div className="taste-stat" key={c.category}><div><strong>{label(c.category)}</strong><span>{c.average.toFixed(1)}/5 · {c.count}종</span></div><progress value={c.average} max={5}/>{c.count<2&&<small>표본 적음</small>}</div>):<p>평점을 기록하면 분석이 시작됩니다.</p>}
     <h3>내가 기록한 향과 맛</h3>

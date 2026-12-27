@@ -395,3 +395,11 @@ button:disabled { opacity: .55; cursor: wait; }
 .duplicate-match { border-top:1px solid #483426; padding:12px 0; }
 .duplicate-match p { margin:6px 0; }
 .stock-quantity { margin:18px 0; }
+
+/* Isolated practice workspace: unmistakable mode banner and full-size actions. */
+.trial-banner { position: relative; z-index: 2; margin: 16px 18px 0; padding: 14px; border: 1px solid #b58755; border-radius: 14px; background: #35251a; }
+.trial-banner strong { color: #f4d6a9; font-size: 16px; }
+.trial-banner p { margin: 6px 0 12px; color: #e4d3c1; font-size: 13px; line-height: 1.55; }
+.trial-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.trial-actions .secondary-button, .trial-entry .secondary-button { min-height: 44px; }
+.trial-entry { position: relative; z-index: 2; margin: 16px 18px 0; display: flex; justify-content: flex-end; }
