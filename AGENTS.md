@@ -29,19 +29,16 @@
 - React + TypeScript + Vite
 - 기능 단위로 컴포넌트 분리
 - Mock data와 UI 분리
-- API/DB는 초기 Prototype에서 구현하지 않음
+- 웹 localStorage 및 Android IndexedDB의 기존 데이터 호환성과 백업 보존을 유지
 - 외부 이미지가 없어도 깨지지 않는 fallback 제공
 - 새로운 기능 추가 전 DESIGN.md의 제품 방향과 충돌 여부 확인
 
-## Current Task
+## Shared development (PC, mobile, Codex and automation)
 
-UI Prototype을 완성한다.
-
-필수 화면:
-1. Cabinet
-2. History / Empty Bottles
-3. Bottle Detail
-4. Add Bottle / Camera Mock
-5. Pairing Mock
-
-기능 구현보다 사용감과 시각 완성도를 우선한다.
+- Canonical integration branch: `codex/android-mvp` in `jungssunkim/wine_wisky`; Draft PR #9.
+- At session start fetch the latest remote HEAD and inspect CI, open PRs and recent commits. Never continue from an old local snapshot.
+- Use a separate working branch for concurrent substantial changes; review and integrate into the canonical branch without force-push or overwriting another session. Coordinate direct edits with hourly automation.
+- Web and Android share React source. Run npm ci, npm run build, relevant Playwright regression tests, and verify GitHub Actions for the integrated commit.
+- Keep demo workspace isolated from real data. Never commit personal backups, signing keys or credentials.
+- Web deployment must use the verified build. Do not merge main or change repository visibility merely to publish a preview.
+- Record actual commit, CI status, remaining blockers and next code location at handoff. Physical-device checks must be identified separately from emulation.
