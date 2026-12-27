@@ -66,8 +66,15 @@ async function openCdp(){
   await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
   await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  };
+ // Direct overlay inputs must launch from a real trusted touch, not from
+ // programmatic input.click() or a Capacitor Camera retry.
+ const tapFileInput=async name=>{
+  const point=await evaluate('(async()=>{const label='+JSON.stringify(name)+';const el=[...document.querySelectorAll("input[type=file]")].find(e=>e.getAttribute("aria-label")===label);if(!el||el.disabled)throw Error("Missing or disabled file input: "+label);el.scrollIntoView({block:"center",behavior:"instant"});await new Promise(requestAnimationFrame);const r=el.getBoundingClientRect();if(r.width<44||r.height<44)throw Error("File input touch target too small: "+label);const x=r.x+r.width/2,y=r.y+r.height/2;if(document.elementFromPoint(x,y)!==el)throw Error("File input is covered: "+label);return {x,y};})()');
+  await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+  await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ };
  const heading=async name=>until(async()=>await evaluate('document.querySelector("h1")?.textContent.trim()')===name,'heading '+name);
- return {evaluate,tap,heading,close:()=>ws.close()};
+ return {evaluate,tap,tapFileInput,heading,close:()=>ws.close()};
 }
 (async()=>{
  let cdp;
@@ -134,13 +141,26 @@ async function openCdp(){
   adb('shell','input','keyevent','4');await foregroundApp();await cdp.heading('사진으로 술 찾기');
   assert.equal(await cdp.evaluate('!!document.querySelector(".form-error")'),false);
   console.log('Android gallery intent opened and cancelled: '+gallery.component);
+  // Independently exercise the fallback added to the visible Android UI,
+  // even if a JS Camera bridge is unavailable or its synthetic click fails.
+  await cdp.tapFileInput('앞면 기본 카메라 촬영');
+  const directCamera=await externalActivity('Direct camera input');
+  assert(/camera|resolveractivity|chooseractivity/i.test(directCamera.component)||directCamera.activities.includes('android.media.action.IMAGE_CAPTURE'),'Unexpected direct camera activity: '+directCamera.component);
+  adb('shell','input','keyevent','4');await foregroundApp();await cdp.heading('사진으로 술 찾기');
+  await cdp.tapFileInput('앞면 기본 갤러리 선택');
+  const directGallery=await externalActivity('Direct gallery input');
+  assert(/documentsui|photopicker|media|resolveractivity|chooseractivity|gallery/i.test(directGallery.component)||/android\.intent\.action\.(GET_CONTENT|OPEN_DOCUMENT|PICK_IMAGES)/.test(directGallery.activities),'Unexpected direct gallery activity: '+directGallery.component);
+  adb('shell','input','keyevent','4');await foregroundApp();await cdp.heading('사진으로 술 찾기');
+  assert.equal(await cdp.evaluate('!!document.querySelector(".form-error")'),false);
+  console.log('Android direct camera and gallery inputs opened native activities and cancelled PASS');
+
   // Actual Android system Back must navigate one screen at a time.
   adb('shell','input','keyevent','4');await cdp.heading('새로운 한 병');
   adb('shell','input','keyevent','4');await cdp.heading('나의 술장');
   await cdp.tap('술 추가');await cdp.heading('새로운 한 병');
   await cdp.tap('사진으로 술 찾기 · 영문 라벨');await cdp.heading('사진으로 술 찾기');
   // Exercise the actual UI OCR flow, not merely manual registration.
-  const inject='(async()=>{const source=('+renderLabel.toString()+')('+JSON.stringify(cases[0])+');const blob=await (await fetch(source)).blob();const input=document.querySelector(\'input[aria-label="라벨 사진 파일"]\');const data=new DataTransfer();data.items.add(new File([blob],"wine-front.jpg",{type:"image/jpeg"}));input.files=data.files;input.dispatchEvent(new Event("change",{bubbles:true}));})()';
+  const inject='(async()=>{const source=('+renderLabel.toString()+')('+JSON.stringify(cases[0])+');const blob=await (await fetch(source)).blob();const input=document.querySelector(\'input[aria-label="앞면 기본 갤러리 선택"]\');const data=new DataTransfer();data.items.add(new File([blob],"wine-front.jpg",{type:"image/jpeg"}));input.files=data.files;input.dispatchEvent(new Event("change",{bubbles:true}));})()';
   await cdp.evaluate(inject);
   const photo=await until(()=>cdp.evaluate('document.querySelector(".scan-photo")?.getAttribute("src")'),'Android image preview');
   assert(photo.startsWith('data:image/jpeg;base64,'));
@@ -148,7 +168,7 @@ async function openCdp(){
   // Supplement the front with a real rear-label image through the UI.
   // Do not fill ABV/volume manually: OCR must provide both values.
   await cdp.evaluate('document.querySelector(".scan-back-label summary").click()');
-  const rearInject='(async()=>{const source=('+renderLabel.toString()+')('+JSON.stringify(cases[1])+');const blob=await (await fetch(source)).blob();const input=document.querySelector(\'input[aria-label="뒷면 라벨 사진 파일"]\');const data=new DataTransfer();data.items.add(new File([blob],"wine-back.jpg",{type:"image/jpeg"}));input.files=data.files;input.dispatchEvent(new Event("change",{bubbles:true}));})()';
+  const rearInject='(async()=>{const source=('+renderLabel.toString()+')('+JSON.stringify(cases[1])+');const blob=await (await fetch(source)).blob();const input=document.querySelector(\'input[aria-label="뒷면 기본 갤러리 선택"]\');const data=new DataTransfer();data.items.add(new File([blob],"wine-back.jpg",{type:"image/jpeg"}));input.files=data.files;input.dispatchEvent(new Event("change",{bubbles:true}));})()';
   await cdp.evaluate(rearInject);
   await until(()=>cdp.evaluate('!!document.querySelector(".scan-back-photo") && [...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="뒷면 라벨 읽기"&&!b.disabled)'),'rear photo and OCR button');
   await cdp.tap('앞면·뒷면 함께 읽기');

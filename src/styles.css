@@ -409,3 +409,9 @@ button:disabled { opacity: .55; cursor: wait; }
 .trial-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .trial-actions .secondary-button, .trial-entry .secondary-button { min-height: 44px; }
 .trial-entry { position: relative; z-index: 2; margin: 16px 18px 0; display: flex; justify-content: flex-end; }
+
+.photo-compact-panel { display: grid; gap: 10px; }
+.photo-compact-panel summary { min-height: 44px; padding: 12px 0; cursor: pointer; color: #d8b887; font-weight: 600; }
+.photo-compact-panel .secondary-button { width: 100%; }
+.photo-compact-panel .intro-copy, .photo-compact-panel .backup-help { margin: 8px 0; }
+.photo-compact-saving { grid-column: 1/-1; color: #dec59e; }
