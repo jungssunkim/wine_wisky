@@ -18,6 +18,7 @@ export function useDemoCabinet(): ReturnType<typeof useCabinet> & { reset: () =>
     addBottle: b => latest.current.some(v=>v.id===b.id) ? Promise.resolve(false) : commit([...latest.current,b]),
     updateBottle: b => latest.current.some(v=>v.id===b.id) ? commit(latest.current.map(v=>v.id===b.id?b:v)) : Promise.resolve(false),
     deleteBottle: id => latest.current.some(v=>v.id===id) ? commit(latest.current.filter(v=>v.id!==id)) : Promise.resolve(false),
+    removePackagedTestRecords: async () => false,
     restoreBottles: (incoming,mode) => commit(mode==="merge"?mergeBottles(latest.current,incoming):incoming),
     migratePhotos: async () => { throw new Error("사진 저장공간 정리는 실제 술장에서만 실행할 수 있어요."); },
     reset: () => { const next=createDemoBottles(); latest.current=next; setBottles(next); setError(""); }

@@ -6,13 +6,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Download, Upload } from "lucide-react";
 import type { Bottle } from "../types";
 import packagedTestBackup from "../data/packagedTestBackup.json";
+import { getPackagedTestRecords } from "../lib/packagedTestRecords";
 import { downloadText, serializeBackup, parseBackup, inspectBackup, mergeBottles, MAX_BACKUP_BYTES, MAX_BACKUP_BOTTLES } from "../lib/cabinetData";
 
-export function BackupPage({ bottles, blocked, originalData, recoveryBottles, onRestore, onMigratePhotos, onBack }: {
+export function BackupPage({ bottles, blocked, originalData, recoveryBottles, onRestore, onRemovePackagedTestRecords, onMigratePhotos, onBack }: {
   bottles: Bottle[]; blocked: boolean; originalData?: string | null; recoveryBottles?: Bottle[];
-  onRestore: (incoming: Bottle[], mode: "merge" | "replace") => Promise<boolean>; onMigratePhotos: () => Promise<number>; onBack: () => void;
+  onRestore: (incoming: Bottle[], mode: "merge" | "replace") => Promise<boolean>; onRemovePackagedTestRecords: (expected: Bottle[]) => Promise<boolean>; onMigratePhotos: () => Promise<number>; onBack: () => void;
 }) {
   const [pending, setPending] = useState<{ bottles: Bottle[]; filename: string; builtIn?: boolean } | null>(null);
+  const [testCleanup, setTestCleanup] = useState<Bottle[] | null>(null);
+  const [testCleanupAccepted, setTestCleanupAccepted] = useState(false);
+  const testRecords = useMemo(() => getPackagedTestRecords(bottles), [bottles]);
   const [mode, setMode] = useState<"merge" | "replace">(blocked ? "replace" : "merge");
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -26,7 +30,8 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
   useEffect(() => () => { request.current += 1; }, []);
   function handleBack() {
     if (busy || importInFlight.current || restoreInFlight.current || exportInFlight.current) return true;
-    if (pending) { setPending(null); setConfirmed(false); setError(""); }
+    if (testCleanup) { setTestCleanup(null); setTestCleanupAccepted(false); }
+    else if (pending) { setPending(null); setConfirmed(false); setError(""); }
     else onBack();
     return true;
   }
@@ -53,6 +58,7 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
     if (!file || importInFlight.current || restoreInFlight.current || exportInFlight.current) return;
     importInFlight.current = true;
     const token = ++request.current;
+    setTestCleanup(null); setTestCleanupAccepted(false);
     setPending(null); setConfirmed(false); setError(""); setMessage(""); setBusy(true);
     try {
       if (file.size > MAX_BACKUP_BYTES) throw new Error("20MB 이하의 백업 파일을 선택해 주세요.");
@@ -94,6 +100,30 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
       {blocked && recoveryBottles && <p className="backup-help">이전 저장본은 확인용으로만 내보냅니다. 손상된 최신 데이터는 자동 교체하거나 삭제하지 않습니다.</p>}
       <p className="backup-help">파일에는 내 사진과 메모가 포함돼요. 브라우저 데이터를 지우기 전에 파일을 보관해 주세요. 자동 동기화는 아닙니다.</p>
     </section>
+    {!blocked && testRecords.length > 0 && <section className="backup-section">
+      <h2>테스트 데이터 정리</h2>
+      <p>내장 테스트 데이터 {testRecords.length}종을 확인했습니다. 등록한 실제 술은 유지되며, 이름 또는 브랜드를 변경한 테스트 기록은 제외됩니다.</p>
+      {!testCleanup && <button className="secondary-button" disabled={busy || !!pending} onClick={() => { setTestCleanup(bottles); setTestCleanupAccepted(false); setError(""); setMessage(""); }}>테스트 데이터 정리 미리보기</button>}
+      {testCleanup && <div className="backup-preview">
+        <h3>삭제 대상 {getPackagedTestRecords(testCleanup).length}종</h3>
+        <p>아래 제품의 수량, 시음·구매 기록 및 사진 연결을 삭제합니다. 필요한 기록은 먼저 백업하세요. 저장된 실제 사진 파일을 직접 삭제하지 않습니다.</p>
+        <ul>{getPackagedTestRecords(testCleanup).map(b => <li key={b.id}>{b.name}</li>)}</ul>
+        <p>유지할 제품: {testCleanup.length - getPackagedTestRecords(testCleanup).length}종</p>
+        <label className="restore-confirm"><input type="checkbox" disabled={busy || testCleanup !== bottles} checked={testCleanupAccepted} onChange={e => setTestCleanupAccepted(e.target.checked)} /><span>위 테스트 기록만 삭제하는 것을 확인했습니다</span></label>
+        {testCleanup !== bottles && <p role="alert">술장이 변경됐습니다. 미리보기를 취소하고 다시 확인해 주세요.</p>}
+        <button className="secondary-button" disabled={busy || !!pending || !testCleanupAccepted || testCleanup !== bottles} onClick={async () => {
+          if (blocked || busy || pending || !testCleanupAccepted || testCleanup !== bottles || importInFlight.current || restoreInFlight.current || exportInFlight.current) return;
+          restoreInFlight.current = true; request.current += 1; setBusy(true); setError(""); setMessage("");
+          try {
+            if (!await onRemovePackagedTestRecords(testCleanup)) { setError("테스트 기록을 정리하지 못했어요. 기존 술장은 유지됩니다."); return; }
+            setMessage("테스트 데이터 " + getPackagedTestRecords(testCleanup).length + "종을 정리했어요.");
+            setTestCleanup(null); setTestCleanupAccepted(false);
+          } catch (e) { setError(e instanceof Error ? e.message : "테스트 기록 정리 중 오류가 발생했어요."); }
+          finally { restoreInFlight.current = false; setBusy(false); }
+        }}>확인한 테스트 데이터 삭제</button>
+        <button className="secondary-button" disabled={busy} onClick={() => { setTestCleanup(null); setTestCleanupAccepted(false); }}>정리 취소</button>
+      </div>}
+    </section>}
     <StorageHealthPanel bottles={bottles} blocked={blocked} disabled={busy}
       onMigrate={async () => {
         if (importInFlight.current || exportInFlight.current || restoreInFlight.current) throw new Error("다른 작업이 진행 중입니다.");

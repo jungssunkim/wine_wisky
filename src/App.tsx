@@ -283,7 +283,7 @@ function CabinetApp({cabinet,trial,canTry,onSwitchMode,onResetTrial}:{
   const [cabinetView,setCabinetView]=useState<CabinetView>({query:"",order:"default",category:"all",layout:"shelf",inventory:"all"});
   const [historyView,setHistoryView]=useState<HistoryView>({query:"",order:"default"});
   const [pairingView,setPairingView]=useState({food:"삼겹살",submitted:"삼겹살"});
-  const { loading,saving,bottles, recoveryBottles, storageError, storageBlocked, originalData, addBottle, updateBottle, deleteBottle, restoreBottles, migratePhotos } = cabinet;
+  const { loading,saving,bottles, recoveryBottles, storageError, storageBlocked, originalData, addBottle, updateBottle, deleteBottle, restoreBottles, removePackagedTestRecords, migratePhotos } = cabinet;
   const [screen, setScreen] = useState<Screen>({ type: "tab", tab: "cabinet" });
   const [duplicate,setDuplicate]=useState<{incoming:Bottle;matches:Bottle[]}>();
   const decision=useRef<((choice:DuplicateChoice)=>void)>();
@@ -344,7 +344,7 @@ function CabinetApp({cabinet,trial,canTry,onSwitchMode,onResetTrial}:{
           {screen.tab === "pairing" && <PairingPage view={pairingView} onView={setPairingView} bottles={bottles} onBottle={openBottle} />}
           {screen.tab === "my" && <MyPage trial={trial} bottles={bottles} onAddWish={addBottle} onBottle={openBottle} onBackup={()=>leave(()=>setScreen({type:"tab",tab:"backup"}))}/>}
           {screen.tab === "backup" && trial && <main className="page backup-page"><Header title="백업·복원" onBack={()=>setScreen({type:"tab",tab:"cabinet"})}/><section className="backup-section"><h2>실제 술장 보호</h2><p>예시 술과 가상의 시음 기록이 실제 백업에 섞이지 않도록, 파일 백업·복원 및 저장공간 정리는 실제 술장에서만 사용할 수 있습니다.</p><button className="camera-button" onClick={()=>leave(onSwitchMode)}>내 실제 술장으로 이동</button></section></main>}
-          {screen.tab === "backup" && !trial && <BackupPage bottles={bottles} blocked={storageBlocked} originalData={originalData} recoveryBottles={recoveryBottles} onRestore={restoreBottles} onMigratePhotos={migratePhotos} onBack={() => setScreen({type: "tab", tab: "cabinet"})} />}
+          {screen.tab === "backup" && !trial && <BackupPage bottles={bottles} blocked={storageBlocked} originalData={originalData} recoveryBottles={recoveryBottles} onRestore={restoreBottles} onRemovePackagedTestRecords={removePackagedTestRecords} onMigratePhotos={migratePhotos} onBack={() => setScreen({type: "tab", tab: "cabinet"})} />}
           <BottomNav active={activeTab} onChange={(tab) => leave(()=>setScreen({ type: "tab", tab }))} />
         </>
       )}

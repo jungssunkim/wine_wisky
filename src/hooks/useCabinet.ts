@@ -5,6 +5,7 @@ import { bottles as initialBottles } from "../data/mockBottles";
 import { isBottle, isImportable, mergeBottles, MAX_BACKUP_BOTTLES } from "../lib/cabinetData";
 import { readNativeSnapshot, readPreviousNativeSnapshot, listPreservedNativeRecoveryKeys, restoreBlockedNativeSnapshot, writeNativeSnapshot, migrateNativeSnapshotPhotos, validateSnapshot, type StoredCabinet } from "../lib/nativeStore";
 import type { Bottle } from "../types";
+import { isPackagedTestRecord } from "../lib/packagedTestRecords";
 
 export const STORAGE_KEY = "wine-wisky:cabinet:v1";
 export const RECOVERY_KEY = "wine-wisky:recovery:v1";
@@ -88,6 +89,14 @@ export function useCabinet() {
     addBottle: (bottle: Bottle) => snapshot.bottles.some(b => b.id === bottle.id) ? Promise.resolve(false) : commit([...snapshot.bottles, bottle]),
     deleteBottle: async (id: string) => snapshot.bottles.some(b => b.id === id) && await commit(snapshot.bottles.filter(b => b.id !== id)),
     updateBottle: (bottle: Bottle) => snapshot.bottles.some(b => b.id === bottle.id) ? commit(snapshot.bottles.map(b => b.id === bottle.id ? bottle : b)) : Promise.resolve(false),
+    removePackagedTestRecords: async (expected: Bottle[]): Promise<boolean> => {
+      // Never use the recovery/replace pathway for test cleanup. Reject a stale
+      // preview, even if the new cabinet happens to have the same record count.
+      if (snapshot.blocked || snapshot.bottles !== expected ||
+          (native && current.current?.bottles !== expected)) return false;
+      const next = expected.filter(b => !isPackagedTestRecord(b));
+      return next.length < expected.length && await commit(next);
+    },
     restoreBottles: async (incoming: Bottle[], mode: "merge" | "replace") => {
       if (snapshot.blocked && mode !== "replace") return false;
       return commit(mode === "merge" ? mergeBottles(snapshot.bottles, incoming) : incoming, mode === "replace");
