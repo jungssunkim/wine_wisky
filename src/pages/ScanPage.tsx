@@ -14,6 +14,7 @@ import { readSmartLabel, hasNativeLabelOcr, formatLabelOcrReport } from "../lib/
 import type { NumericLabelConflict } from "../lib/labelFields";
 import { makeScanDraft, matchProducts, productCatalog, type CatalogProduct } from "../data/productCatalog";
 import { BottleEditor } from "../components/BottleEditor";
+import { SystemPhotoPicker } from "../components/SystemPhotoPicker";
 import { matchSavedLabels, makeSavedLabelDraft } from "../lib/savedLabelMatch";
 
 export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottle) => Promise<boolean>; onBack: () => void; bottles?: Bottle[]}) {
@@ -89,8 +90,12 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
     if (!input) { setError("사진 선택기를 열지 못했어요. 다시 시도해 주세요."); return; }
     // Android may not dispatch change when the same photo is selected twice.
     // Reset before opening, not after a pending decode, to support retries.
-    input.value = "";
-    input.click();
+    try {
+      input.value = "";
+      input.click();
+    } catch {
+      setError("사진 선택기를 열지 못했어요. 안드로이드에서는 기본 카메라·갤러리 직접 선택을 이용해 주세요.");
+    }
   }
   // A dropped image uses the same validation and registration path as camera/gallery.
   // Do not intercept non-file drops (such as a link or selected text).
@@ -232,6 +237,12 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       setNativeFallback({source,side});
       setMessage(side === "back" ? (source === "CAMERA" ? "뒷면 촬영을 열지 못했어요. 뒷면 라벨 촬영 버튼으로 계속할 수 있어요." : "뒷면 앨범을 열지 못했어요. 뒷면 사진 선택 버튼으로 계속할 수 있어요.") : (source === "CAMERA" ? "네이티브 촬영을 열지 못했어요. 위 라벨 촬영 또는 사진 선택 버튼으로 계속할 수 있어요." : "네이티브 앨범을 열지 못했어요. 위 라벨 사진 선택 버튼으로 계속할 수 있어요."));
     } finally { if (!handedOff && token === generation.current) setBusy(false); }
+  }
+  function selectDirectGallery(files: File[], side: "front"|"back") {
+    if (busy) return;
+    if (files.length === 2) void selectPhotoPair(files[0], files[1]);
+    else if (files.length === 1) void selectPhoto(files[0], side);
+    else if (files.length > 2) setError("앞면·뒷면 사진은 최대 두 장까지 선택해 주세요.");
   }
   async function selectPhotoPair(front: File, rear: File) {
     const token = ++generation.current;
@@ -520,6 +531,10 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("CAMERA")}><Camera size={18} />라벨 촬영</button>
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={() => openFilePicker(album.current)}><ImagePlus size={18} />앞면·뒷면 사진 2장 선택</button>
+      {isNativeAndroid() && <>
+        <SystemPhotoPicker label="기본 카메라로 직접 촬영" inputLabel="앞면 기본 카메라 촬영" capture disabled={busy} onFiles={files=>void selectPhoto(files[0])} onCancel={onPickerCancel} />
+        <SystemPhotoPicker label="기본 갤러리에서 직접 선택" inputLabel="앞면 기본 갤러리 선택" multiple disabled={busy} onFiles={files=>selectDirectGallery(files,"front")} onCancel={onPickerCancel} />
+      </>}
       {hasInstalledNativeCamera() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS")}>안드로이드 앨범으로 다시 시도</button></>}
     </div>
     <p className="backup-help">사진 2장을 선택하면 첫 번째는 앞면, 두 번째는 뒷면으로 등록합니다. 두 사진 모두 확인된 뒤 적용하며 기존 사진은 실패 시 유지됩니다.</p>
@@ -599,6 +614,10 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       <div className="photo-actions" onDragOver={allowLabelDrop} onDrop={event => dropLabelPhoto(event, "back")} onPaste={event => pasteLabelPhoto(event, "back")} tabIndex={0} aria-label="뒷면 사진 파일 놓기 또는 이미지 붙여넣기">
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backCamera.current)}>뒷면 라벨 촬영</button>
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backAlbum.current)}>뒷면 사진 선택</button>
+        {isNativeAndroid() && <>
+          <SystemPhotoPicker label="뒷면 기본 카메라로 직접 촬영" inputLabel="뒷면 기본 카메라 촬영" capture disabled={busy} onFiles={files=>void selectPhoto(files[0],"back")} onCancel={onPickerCancel} />
+          <SystemPhotoPicker label="뒷면 기본 갤러리에서 직접 선택" inputLabel="뒷면 기본 갤러리 선택" multiple disabled={busy} onFiles={files=>selectDirectGallery(files,"back")} onCancel={onPickerCancel} />
+        </>}
         {hasInstalledNativeCamera() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA", "back")}>안드로이드 뒷면 촬영 재시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS", "back")}>안드로이드 뒷면 앨범 재시도</button></>}
       </div>
       {!photo && backPhoto && <button type="button" className="camera-button scan-read" disabled={busy} onClick={useRearAsFront}>뒷면 사진을 대표 사진으로 사용</button>}

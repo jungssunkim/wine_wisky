@@ -37,7 +37,7 @@ See BENCHMARK.md for independent feature priorities. The existing commercial app
 19 category IDs, optional style, ingredients, storage, label date and makgeolli pasteurization. Older v1 backups import into this version; backups with new categories may not import into older releases. No expiry alerts or new automatic product recognition yet.
 
 ## Native photo and backups
-Android builds require Camera, Filesystem and Share in the generated plugin registry and APK assets. The camera file input uses image/* with capture=environment, as required by Capacitor's Android capture path. Photos are validated/resized on-device. No broad media-storage permissions are requested. Backups use native cache/share where available. Physical tests remain required; storage is local to the device, not cloud-synced.
+Android builds require Camera, Filesystem and Share in the generated plugin registry and APK assets. The camera file input uses image/* with capture=environment, as required by Capacitor's Android capture path. Manual registration and front/rear label scanning also expose directly tappable system camera and gallery inputs, independent of synthetic picker clicks and the Camera bridge. After a native capture or gallery failure, that source stays on the system-picker path in the current editor until an explicit native retry succeeds. Cancelled or invalid selections preserve the existing draft. Photos are validated/resized on-device. No broad media-storage permissions are requested. Backups use native cache/share where available. Physical tests remain required; storage is local to the device, not cloud-synced.
 
 ## Stable APK updates (optional owner configuration)
 

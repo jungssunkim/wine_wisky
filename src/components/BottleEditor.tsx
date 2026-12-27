@@ -10,6 +10,7 @@ import { categories } from "../data/categories";
 import { prepareBottlePhoto } from "../lib/bottlePhoto";
 import { isNativeAndroid, hasInstalledNativeCamera, nativePhoto } from "../lib/nativeBridge";
 import { BottleFigure } from "./BottleFigure";
+import { SystemPhotoPicker } from "./SystemPhotoPicker";
 
 export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCancel }: {
   initial?: Bottle; seed?: Bottle; saveDisabled?: boolean; onSave: (bottle: Bottle) => Promise<boolean>; onCancel: () => void;
@@ -50,6 +51,9 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
   const savingRef = useRef(false);
   const [error, setError] = useState("");
   const [fallbackSource, setFallbackSource] = useState<"CAMERA"|"PHOTOS">();
+  // Remember each failed native source for this editor session; alternating
+  // camera/gallery or cancelling a fallback must not accidentally retry it.
+  const failedNativeSources = useRef(new Set<"CAMERA"|"PHOTOS">());
   const cameraRef = useRef<HTMLInputElement>(null);
   const albumRef = useRef<HTMLInputElement>(null);
   const request = useRef(0);
@@ -128,12 +132,13 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
     // After a failed native attempt, the next tap on the primary button must
     // actually open the system picker instead of retrying the broken bridge.
     // The separately labelled native retry controls remain explicit opt-ins.
-    if (!forceNative && fallbackSource === source) { pickPhoto(source); return; }
+    if (!forceNative && failedNativeSources.current.has(source)) { pickPhoto(source); return; }
     const token=++request.current;
     setBusy(true);setError("");setFallbackSource(undefined);
     try {
       const file=await nativePhoto(source);
       if(request.current!==token)return;
+      failedNativeSources.current.delete(source);
       if(!file)return; // Android picker cancelled: preserve the existing photo.
       const result=await prepareBottlePhoto(file);
       if(request.current===token){setReplacedPhoto(photo ? {photo,original:originalPhoto} : undefined);setPhoto(result);setOriginalPhoto(undefined);setRemovedPhoto(undefined);setCutout(undefined);}
@@ -144,6 +149,7 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
         // Android system picker without relying on the Capacitor bridge.
         const detail=e instanceof Error ? e.message : "";
         const reason=detail && !/^(?:Error|Unknown error)$/i.test(detail) ? detail+" " : "";
+        failedNativeSources.current.add(source);
         setFallbackSource(source);
         setError(reason+(source==="CAMERA"
           ?"기본 사진 촬영 또는 사진 선택 버튼으로 다시 시도해 주세요."
@@ -230,14 +236,17 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       {busy && <button type="button" className="secondary-button" onClick={() => { request.current += 1; setBusy(false); setFallbackSource(undefined); setError("사진 처리를 취소했어요. 기존 사진은 그대로 유지됩니다."); }}>사진 처리 취소</button>}
       <button type="button" className="secondary-button" disabled={busy} onClick={() => { if (isNativeAndroid() && hasInstalledNativeCamera()) void retryNativePhoto("CAMERA"); else pickPhoto("CAMERA"); }}>사진 촬영</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={() => { if (isNativeAndroid() && hasInstalledNativeCamera()) void retryNativePhoto("PHOTOS"); else pickPhoto("PHOTOS"); }}>사진 선택</button>
-      {isNativeAndroid() && <label className="secondary-button" style={{display:"inline-block",position:"relative",overflow:"hidden",cursor:"pointer"}}>기본 갤러리에서 직접 선택<input type="file" aria-label="안드로이드 기본 갤러리 사진 선택" disabled={busy || saving} accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif" style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}} onChange={e=>{void selectPhoto(e.target.files?.[0]);e.target.value="";}} /></label>}
+      {isNativeAndroid() && <>
+        <SystemPhotoPicker label="기본 카메라로 직접 촬영" inputLabel="안드로이드 기본 카메라 촬영" capture disabled={busy || saving} onFiles={files=>void selectPhoto(files[0])} onCancel={()=>void selectPhoto()} />
+        <SystemPhotoPicker label="기본 갤러리에서 직접 선택" inputLabel="안드로이드 기본 갤러리 사진 선택" disabled={busy || saving} onFiles={files=>void selectPhoto(files[0])} onCancel={()=>void selectPhoto()} />
+      </>}
       <div className="photo-drop-target" role="group" aria-label="술병 사진 붙여넣기 또는 끌어놓기"
         onDragOver={e=>{if(!busy){e.preventDefault();e.dataTransfer.dropEffect="copy";}}}
         onDrop={e=>{e.preventDefault();if(busy)return;const files=Array.from(e.dataTransfer.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name))??files.find(f=>!f.type||f.type==="application/octet-stream");if(file)void selectPhoto(file);else setError("JPG·PNG·WebP·HEIC/HEIF 사진 파일을 끌어놓아 주세요.");}}
         onPaste={e=>{if(busy)return;const files=Array.from(e.clipboardData.files??[]);const file=files.find(f=>f.type.startsWith("image/")||/\.(?:jpe?g|png|webp|heic|heif)$/i.test(f.name))??files.find(f=>!f.type||f.type==="application/octet-stream");if(file){e.preventDefault();void selectPhoto(file);}}}
         tabIndex={0}>PC에서는 사진을 끌어놓거나, 이 영역을 선택한 뒤 Ctrl+V로 붙여넣을 수 있어요.</div>
       {isNativeAndroid() && hasInstalledNativeCamera() && <>
-        <p className="photo-native-help">안드로이드 카메라가 열리지 않으면 위의 기본 사진 촬영·사진 선택을 이용할 수 있어요. 선택한 사진과 작성 중인 내용은 유지됩니다.</p>
+        <p className="photo-native-help">안드로이드 카메라가 열리지 않으면 위의 기본 카메라·갤러리 직접 선택을 이용할 수 있어요. 선택한 사진과 작성 중인 내용은 유지됩니다.</p>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("CAMERA", true)}>네이티브 촬영 다시 시도</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void retryNativePhoto("PHOTOS", true)}>네이티브 앨범 다시 시도</button>
       </>}
