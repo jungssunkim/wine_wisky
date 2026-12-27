@@ -237,8 +237,8 @@ export function BottleEditor({ initial, seed, saveDisabled = false, onSave, onCa
       <button type="button" className="secondary-button" disabled={busy} onClick={() => { if (isNativeAndroid() && hasInstalledNativeCamera()) void retryNativePhoto("CAMERA"); else pickPhoto("CAMERA"); }}>사진 촬영</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={() => { if (isNativeAndroid() && hasInstalledNativeCamera()) void retryNativePhoto("PHOTOS"); else pickPhoto("PHOTOS"); }}>사진 선택</button>
       {isNativeAndroid() && <>
-        <SystemPhotoPicker label="기본 카메라로 직접 촬영" inputLabel="안드로이드 기본 카메라 촬영" capture disabled={busy || saving} onFiles={files=>void selectPhoto(files[0])} onCancel={()=>void selectPhoto()} />
-        <SystemPhotoPicker label="기본 갤러리에서 직접 선택" inputLabel="안드로이드 기본 갤러리 사진 선택" disabled={busy || saving} onFiles={files=>void selectPhoto(files[0])} onCancel={()=>void selectPhoto()} />
+        <SystemPhotoPicker label="기본 카메라로 직접 촬영" inputLabel="안드로이드 기본 카메라 촬영" capture disabled={busy || saving} onFiles={files=>void selectPhoto(files[0])} onDismiss={()=>void selectPhoto()} />
+        <SystemPhotoPicker label="기본 갤러리에서 직접 선택" inputLabel="안드로이드 기본 갤러리 사진 선택" disabled={busy || saving} onFiles={files=>void selectPhoto(files[0])} onDismiss={()=>void selectPhoto()} />
       </>}
       <div className="photo-drop-target" role="group" aria-label="술병 사진 붙여넣기 또는 끌어놓기"
         onDragOver={e=>{if(!busy){e.preventDefault();e.dataTransfer.dropEffect="copy";}}}

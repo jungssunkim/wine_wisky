@@ -532,8 +532,8 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
       <button className="secondary-button" disabled={busy} onClick={() => pickPhoto("PHOTOS")}><ImagePlus size={18} />라벨 사진 선택</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={() => openFilePicker(album.current)}><ImagePlus size={18} />앞면·뒷면 사진 2장 선택</button>
       {isNativeAndroid() && <>
-        <SystemPhotoPicker label="기본 카메라로 직접 촬영" inputLabel="앞면 기본 카메라 촬영" capture disabled={busy} onFiles={files=>void selectPhoto(files[0])} onCancel={onPickerCancel} />
-        <SystemPhotoPicker label="기본 갤러리에서 직접 선택" inputLabel="앞면 기본 갤러리 선택" multiple disabled={busy} onFiles={files=>selectDirectGallery(files,"front")} onCancel={onPickerCancel} />
+        <SystemPhotoPicker label="기본 카메라로 직접 촬영" inputLabel="앞면 기본 카메라 촬영" capture disabled={busy} onFiles={files=>void selectPhoto(files[0])} onDismiss={onPickerCancel} />
+        <SystemPhotoPicker label="기본 갤러리에서 직접 선택" inputLabel="앞면 기본 갤러리 선택" multiple disabled={busy} onFiles={files=>selectDirectGallery(files,"front")} onDismiss={onPickerCancel} />
       </>}
       {hasInstalledNativeCamera() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA")}>안드로이드 카메라로 다시 시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS")}>안드로이드 앨범으로 다시 시도</button></>}
     </div>
@@ -615,8 +615,8 @@ export function ScanPage({onSave, onBack, bottles = []}: {onSave: (bottle: Bottl
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backCamera.current)}>뒷면 라벨 촬영</button>
         <button className="secondary-button" disabled={busy} onClick={() => openFilePicker(backAlbum.current)}>뒷면 사진 선택</button>
         {isNativeAndroid() && <>
-          <SystemPhotoPicker label="뒷면 기본 카메라로 직접 촬영" inputLabel="뒷면 기본 카메라 촬영" capture disabled={busy} onFiles={files=>void selectPhoto(files[0],"back")} onCancel={onPickerCancel} />
-          <SystemPhotoPicker label="뒷면 기본 갤러리에서 직접 선택" inputLabel="뒷면 기본 갤러리 선택" multiple disabled={busy} onFiles={files=>selectDirectGallery(files,"back")} onCancel={onPickerCancel} />
+          <SystemPhotoPicker label="뒷면 기본 카메라로 직접 촬영" inputLabel="뒷면 기본 카메라 촬영" capture disabled={busy} onFiles={files=>void selectPhoto(files[0],"back")} onDismiss={onPickerCancel} />
+          <SystemPhotoPicker label="뒷면 기본 갤러리에서 직접 선택" inputLabel="뒷면 기본 갤러리 선택" multiple disabled={busy} onFiles={files=>selectDirectGallery(files,"back")} onDismiss={onPickerCancel} />
         </>}
         {hasInstalledNativeCamera() && <><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("CAMERA", "back")}>안드로이드 뒷면 촬영 재시도</button><button className="secondary-button" disabled={busy} onClick={() => void tryNativePhoto("PHOTOS", "back")}>안드로이드 뒷면 앨범 재시도</button></>}
       </div>
