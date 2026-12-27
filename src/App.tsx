@@ -264,9 +264,9 @@ function CabinetWorkspace() {
   const [mode,setMode] = useState<"actual"|"trial"|undefined>(() => {
     try { return localStorage.getItem(TRIAL_DISMISSED)==="yes"?"actual":undefined; } catch { return undefined; }
   });
-  const canTry = isNativeAndroid();
-  const inTrial = canTry && !actual.loading && !actual.saving && !actual.storageBlocked &&
-    (mode==="trial" || (mode===undefined && (false)));
+  // Both browser and Android use the same isolated, opt-in demo workspace.
+  const canTry = !actual.loading && !actual.saving && !actual.storageBlocked;
+  const inTrial = canTry && mode==="trial";
   function switchMode() {
     if (inTrial) {
       try { localStorage.setItem(TRIAL_DISMISSED,"yes"); } catch { /* Selection still works for this session. */ }
