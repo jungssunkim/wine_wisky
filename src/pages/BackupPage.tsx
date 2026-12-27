@@ -5,13 +5,14 @@ import { shareBackup, shareUnreadableRecovery } from "../lib/nativeBridge";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Download, Upload } from "lucide-react";
 import type { Bottle } from "../types";
+import packagedTestBackup from "../data/packagedTestBackup.json";
 import { downloadText, serializeBackup, parseBackup, inspectBackup, mergeBottles, MAX_BACKUP_BYTES, MAX_BACKUP_BOTTLES } from "../lib/cabinetData";
 
 export function BackupPage({ bottles, blocked, originalData, recoveryBottles, onRestore, onMigratePhotos, onBack }: {
   bottles: Bottle[]; blocked: boolean; originalData?: string | null; recoveryBottles?: Bottle[];
   onRestore: (incoming: Bottle[], mode: "merge" | "replace") => Promise<boolean>; onMigratePhotos: () => Promise<number>; onBack: () => void;
 }) {
-  const [pending, setPending] = useState<{ bottles: Bottle[]; filename: string } | null>(null);
+  const [pending, setPending] = useState<{ bottles: Bottle[]; filename: string; builtIn?: boolean } | null>(null);
   const [mode, setMode] = useState<"merge" | "replace">(blocked ? "replace" : "merge");
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -47,7 +48,8 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
   const pendingPhotos = pending?.bottles.reduce((count, bottle) => count + Number(!!bottle.bottleImageUrl) + Number(!!bottle.originalBottleImageUrl), 0) ?? 0;
   const pendingStatuses = pending?.bottles.reduce((counts, bottle) => { counts[bottle.status] = (counts[bottle.status] ?? 0) + 1; return counts; }, {} as Record<string, number>) ?? {};
   const statusLabel = (status: Bottle["status"]) => status === "owned" ? "보유" : status === "finished" ? "완병" : status === "wishlist" ? "위시리스트" : status;
-  async function chooseFile(file?: File) {
+  async function chooseFile(file?: File, builtIn = false) {
+    if (builtIn && (blocked || bottles.length !== 0)) return;
     if (!file || importInFlight.current || restoreInFlight.current || exportInFlight.current) return;
     importInFlight.current = true;
     const token = ++request.current;
@@ -55,7 +57,7 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
     try {
       if (file.size > MAX_BACKUP_BYTES) throw new Error("20MB 이하의 백업 파일을 선택해 주세요.");
       const parsed = parseBackup(await file.text());
-      if (request.current === token) { setPending({ bottles: parsed, filename: file.name }); setMode(blocked ? "replace" : "merge"); }
+      if (request.current === token) { setPending({ bottles: parsed, filename: file.name, builtIn }); setMode(builtIn ? "merge" : blocked ? "replace" : "merge"); }
     } catch (e) {
       if (request.current === token) setError(e instanceof Error ? e.message : "파일을 읽지 못했어요.");
     } finally {
@@ -120,6 +122,11 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
       <input hidden type="file" accept=".json,application/json" aria-label="술장 백업 파일" ref={fileRef} onChange={e => { void chooseFile(e.target.files?.[0]); e.target.value = ""; }} />
       <button className="secondary-button" disabled={busy} onClick={() => fileRef.current?.click()}><Upload size={18} />백업 파일 선택</button>
       <p className="backup-help">이 앱의 JSON 백업 파일 · 최대 20MB / 1,000병. 파일은 기기 안에서만 읽습니다. 웹에서는 기기 저장 공간에 따라 더 작은 한도가 적용될 수 있어요.</p>
+      {!blocked && bottles.length === 0 && <div className="backup-section">
+        <h3>설치에 포함된 테스트 데이터</h3>
+        <p>보유 8종 12병, 완병 2종, 구매 예정 1종, 시음 13건의 가상 기록입니다. 인터넷이나 별도 파일 다운로드 없이 사용할 수 있어요. 복원하면 실제 술장에 저장되므로 테스트용 빈 술장에서만 사용할 수 있습니다.</p>
+        <button className="secondary-button" disabled={busy} onClick={() => void chooseFile(new File([JSON.stringify(packagedTestBackup)], "내장-테스트-데이터.json", {type:"application/json"}), true)}>내장 테스트 데이터 불러오기</button>
+      </div>}
       {busy && <p role="status">파일을 확인하고 있어요…</p>}
       {pending && <div className="backup-preview">
         <h3>복원 미리보기</h3>
@@ -128,17 +135,17 @@ export function BackupPage({ bottles, blocked, originalData, recoveryBottles, on
         <p>상태별 {Object.entries(pendingStatuses).map(([status, count]) => `${statusLabel(status as Bottle["status"])} ${count}병`).join(" · ")}</p>
         <ul>{pending.bottles.slice(0, 5).map(b => <li key={b.id}>{b.name} <span>{statusLabel(b.status)}</span></li>)}</ul>
         {pending.bottles.length > 5 && <p>외 {pending.bottles.length - 5}병</p>}
-        <fieldset className="restore-options"><legend>복원 방법</legend>
+        {pending.builtIn ? <p role="note">테스트 데이터는 빈 술장에만 추가됩니다. 실제 기록이 있는 술장에는 덮어쓰지 않습니다.</p> : <fieldset className="restore-options"><legend>복원 방법</legend>
           <label><input type="radio" name="restore-mode" value="merge" checked={mode === "merge"} disabled={blocked} onChange={() => { setMode("merge"); setConfirmed(false); }} /><span>현재 술장에 추가</span></label>
           <label><input type="radio" name="restore-mode" value="replace" checked={mode === "replace"} onChange={() => { setMode("replace"); setConfirmed(false); }} /><span>백업 내용으로 교체</span></label>
-        </fieldset>
+        </fieldset>}
         {mode === "merge" ? <p>새로 추가 {additions}병 · 같은 ID {duplicates}병은 현재 기록을 유지합니다.</p> : <p>{blocked ? "읽지 못한 기존 데이터의 원본을 이 브라우저에 별도 보관한 뒤 교체합니다." : "현재 술장 전체를 파일 속 " + pending.bottles.length + "병으로 교체합니다. 파일에 없는 병은 없어집니다."}</p>}
         <p role="status">복원 후 예상: 전체 {afterRestore.length}병 · 보유 {afterOwned}병 · 위시리스트 {afterWishlist}병 · 완병 {afterFinished}병</p>
         {mode === "replace" && <label className="restore-confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>현재 데이터가 교체되는 것을 확인했습니다</span></label>}
         {tooMany && <p className="form-error">추가하면 1,000병을 초과합니다. 더 작은 백업 파일을 선택해 주세요.</p>}
         {restoreInvalid && <p className="form-error" role="alert">복원 후 전체 술장을 백업할 수 없습니다. {restoreCheck?.reason}</p>}
-        <button className="camera-button" disabled={busy || tooMany || restoreInvalid || (mode === "replace" && !confirmed) || (mode === "merge" && additions === 0)} onClick={async () => {
-          if (restoreInvalid || tooMany) return;
+        <button className="camera-button" disabled={busy || tooMany || restoreInvalid || (pending.builtIn && (blocked || bottles.length !== 0 || mode !== "merge")) || (mode === "replace" && !confirmed) || (mode === "merge" && additions === 0)} onClick={async () => {
+          if (restoreInvalid || tooMany || (pending.builtIn && (blocked || bottles.length !== 0 || mode !== "merge"))) return;
           if (importInFlight.current || restoreInFlight.current || exportInFlight.current || busy) return;
           restoreInFlight.current = true;
           // Invalidate any pending asynchronous file read before changing the cabinet.
