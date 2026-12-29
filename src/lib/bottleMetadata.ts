@@ -1,4 +1,4 @@
-import type { PurchasePriceEntry } from "../types";
+import type { PurchasePriceEntry, BottleCompletion } from "../types";
 import { validBarcode } from "./barcode";
 export function isPurchaseDate(value: unknown): boolean {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -12,6 +12,7 @@ export function validMetadata(value: unknown): boolean {
     && (b.purchaseDate === undefined || isPurchaseDate(b.purchaseDate))
     && (b.purchasePlace === undefined || typeof b.purchasePlace === "string" && b.purchasePlace.length <= 100)
     && (b.purchaseHistory === undefined || (Array.isArray(b.purchaseHistory) && b.purchaseHistory.length <= 100 && Array.from(b.purchaseHistory).every(validPurchasePrice) && new Set(b.purchaseHistory.map(p => p.id)).size === b.purchaseHistory.length))
+    && (b.completionHistory === undefined || (Array.isArray(b.completionHistory) && b.completionHistory.length <= 999 && Array.from(b.completionHistory).every(validCompletion) && new Set(b.completionHistory.map(c => c.id)).size === b.completionHistory.length))
     && (b.ageYears === undefined || typeof b.ageYears === "number" && Number.isInteger(b.ageYears) && b.ageYears >= 0 && b.ageYears <= 200)
     && (b.quantity === undefined || (typeof b.quantity === "number" && Number.isInteger(b.quantity) && b.quantity >= 0 && b.quantity <= 999))
     && (b.openedAt === undefined || isPurchaseDate(b.openedAt))
@@ -41,4 +42,12 @@ export function validPurchasePrice(value: unknown): value is PurchasePriceEntry 
     isPurchaseDate(p.date) && typeof p.price === "number" && Number.isInteger(p.price) && p.price >= 0 && p.price <= 1000000000 &&
     typeof p.volumeMl === "number" && Number.isInteger(p.volumeMl) && p.volumeMl >= 1 && p.volumeMl <= 100000 &&
     (p.place === undefined || typeof p.place === "string" && p.place.length <= 100);
+}
+
+export function validCompletion(value: unknown): value is BottleCompletion {
+  if (!value || typeof value !== "object") return false;
+  const c = value as Record<string, unknown>;
+  return typeof c.id === "string" && c.id.length > 0 && c.id.length <= 200
+    && isPurchaseDate(c.date) && (c.openedAt === undefined || (isPurchaseDate(c.openedAt) && String(c.openedAt) <= String(c.date)))
+    && typeof c.volumeMl === "number" && Number.isInteger(c.volumeMl) && c.volumeMl >= 1 && c.volumeMl <= 100000;
 }

@@ -56,6 +56,7 @@ function cleanBottle(b: Bottle): Bottle {
     status: b.status, note: b.note, pairings: [...b.pairings],
     shape: b.shape, tone: b.tone, rating: b.rating,
     finishedAt: b.finishedAt, tastingNote: b.tastingNote,
+    completionHistory: b.completionHistory?.map(c => ({id:c.id,date:c.date,openedAt:c.openedAt,volumeMl:c.volumeMl})),
     bottleImageUrl: b.bottleImageUrl, originalBottleImageUrl: b.originalBottleImageUrl, priceIsUnknown: b.priceIsUnknown, entrySource: b.entrySource,
     purchaseDate: b.purchaseDate, purchasePlace: b.purchasePlace,
     purchaseHistory: b.purchaseHistory?.map(p => ({id:p.id,date:p.date,price:p.price,volumeMl:p.volumeMl,place:p.place})), ageYears: b.ageYears, vintage: b.vintage,
@@ -73,8 +74,8 @@ export function parseBackup(text: string): Bottle[] {
   catch { throw new Error("백업 파일을 읽을 수 없어요. 올바른 JSON 파일인지 확인해 주세요."); }
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("술장 백업 파일이 아닙니다.");
   const d = data as Record<string, unknown>;
-  if (d.version !== 1 && d.version !== 2) throw new Error("지원하지 않는 백업 버전입니다. 버전 1 또는 2 파일을 선택해 주세요.");
-  if (d.version === 2 && d.format !== "wine-wisky-cabinet") throw new Error("술장 백업 파일이 아닙니다.");
+  if (d.version !== 1 && d.version !== 2 && d.version !== 3) throw new Error("지원하지 않는 백업 버전입니다. 버전 1, 2 또는 3 파일을 선택해 주세요.");
+  if ((d.version === 2 || d.version === 3) && d.format !== "wine-wisky-cabinet") throw new Error("술장 백업 파일이 아닙니다.");
   if (d.format !== undefined && d.format !== "wine-wisky-cabinet") throw new Error("다른 앱의 백업 파일입니다.");
   if (!Array.isArray(d.bottles) || d.bottles.length > MAX_BACKUP_BOTTLES || !d.bottles.every(isImportable)) {
     throw new Error("술 정보가 올바르지 않거나 1,000병을 초과한 파일입니다. 기존 술장은 변경하지 않았어요.");
@@ -85,9 +86,9 @@ export function parseBackup(text: string): Bottle[] {
 }
 
 function backupText(bottles: Bottle[]): string {
-  // Older app builds cannot understand purchaseHistory: fail closed on import
-  // instead of letting them silently discard the new fields.
-  const version = bottles.some(b => b.purchaseHistory?.length) ? 2 : 1;
+  // Older app builds cannot understand completionHistory or purchaseHistory.
+  // Use a newer portable backup version so they cannot silently discard them.
+  const version = bottles.some(b => b.completionHistory?.length) ? 3 : bottles.some(b => b.purchaseHistory?.length) ? 2 : 1;
   return JSON.stringify({ format: "wine-wisky-cabinet", version, exportedAt: new Date().toISOString(), bottles: bottles.map(cleanBottle) }, null, 2);
 }
 

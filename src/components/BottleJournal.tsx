@@ -1,3 +1,4 @@
+import { completeOneBottle } from "../lib/bottleLifecycle";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { useState, useRef } from "react";
@@ -16,7 +17,7 @@ export function BottleJournal({ bottle, onUpdate }: { bottle: Bottle; onUpdate: 
   const [deleteId,setDeleteId]=useState<string>();
   const baseline=useRef(JSON.stringify([rating,note,flavors,serving,date]));
   const draftKey=JSON.stringify([rating,note,flavors,serving,date]);
-  useUnsavedChanges(draftKey!==baseline.current || !!editId);
+  useUnsavedChanges(draftKey!==baseline.current || !!editId || confirmFinish);
   useAndroidBack(30,()=>{
     if(deleteId){setDeleteId(undefined);return true;}
     if(confirmFinish){setConfirmFinish(false);return true;}
@@ -58,15 +59,15 @@ export function BottleJournal({ bottle, onUpdate }: { bottle: Bottle; onUpdate: 
     const latest = tastings?.[tastings.length - 1];
     const updated = entry ? { ...bottle, tastings, rating: latest?.rating, tastingNote: latest?.note } : bottle;
     setMessage("");
-    const today = new Date();
-    const finishedAt = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join(".");
     const finished = bottle.status === "owned";
-    if(finished&&(bottle.quantity??1)>1){if(await onUpdate({...updated,quantity:(bottle.quantity??1)-1,remainingMl:undefined,openedAt:undefined})){if(hasDraft)resetDraft();setConfirmFinish(false);setMessage("한 병을 차감했어요. 남은 병은 술장에 유지됩니다.");}return;}
-    if (await onUpdate({ ...updated, status: finished ? "finished" : "owned", finishedAt: finished ? finishedAt : undefined, remainingMl: finished ? 0 : undefined, quantity:finished?0:1 })) {
+    const next = finished ? completeOneBottle(updated,crypto.randomUUID()) :
+      {...updated,status:"owned" as const,finishedAt:undefined,openedAt:undefined,remainingMl:undefined,quantity:1};
+    if (!next) {setMessage("현재 재고 또는 개봉일을 확인해 주세요.");return;}
+    if (await onUpdate(next)) {
       if(hasDraft)resetDraft();
       setConfirmFinish(false);
-      setMessage(finished ? "빈 병 기록에 남겼어요." : "보유 술장으로 되돌렸어요.");
-    }
+      setMessage(finished ? next.status==="owned"?"한 병을 차감했어요. 남은 병은 술장에 유지됩니다.":"빈 병 기록에 남겼어요." : "보유 술장으로 되돌렸어요.");
+    } else setMessage("저장하지 못했어요. 기존 기록은 유지됩니다.");
   }
   return <section className="detail-section journal">
     <span className="eyebrow">MY TASTING JOURNAL</span>

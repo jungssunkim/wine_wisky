@@ -1,5 +1,7 @@
 import { DuplicateReview, type DuplicateChoice } from "./components/DuplicateReview";
 import { StockQuantity } from "./components/StockQuantity";
+import { BottleLifecycle } from "./components/BottleLifecycle";
+import { hasCompletionHistory, latestCompletionDate } from "./lib/bottleLifecycle";
 import { duplicateCandidates, mergeAdditionalPurchase } from "./lib/duplicateBottle";
 import { PurchaseHistory } from "./components/PurchaseHistory";
 import { AndroidBackProvider, useAndroidBack } from "./hooks/useAndroidBack";
@@ -117,7 +119,7 @@ function HistoryPage({ onBottle, bottles,view,onView }: { onBottle: (bottle: Bot
   const {query,order}=view;
   const setQuery=(query:string)=>onView({...view,query});
   const setOrder=(order:SortOrder)=>onView({...view,order});
-  const allFinished = bottles.filter(b => b.status === "finished");
+  const allFinished = bottles.filter(hasCompletionHistory);
   const finished = sortBottles(allFinished.filter(b => matchesBottle(b, query)), order);
   return (
     <main className="page">
@@ -133,7 +135,8 @@ function HistoryPage({ onBottle, bottles,view,onView }: { onBottle: (bottle: Bot
             <BottleFigure bottle={bottle} empty onClick={() => onBottle(bottle)} />
             <div className="empty-meta">
               <strong>{bottle.name}</strong>
-              <span>{bottle.finishedAt}</span>
+              <span>{latestCompletionDate(bottle) ?? bottle.finishedAt}</span>
+              {!!bottle.completionHistory?.length && <span>완병 기록 {bottle.completionHistory.length}병{bottle.status === "owned" ? " · 현재 보유 "+(bottle.quantity??1)+"병" : ""}</span>}
               {bottle.rating !== undefined && <span>★ {bottle.rating.toFixed(1)}</span>}
             </div>
           </div>
@@ -204,7 +207,7 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
           <div><dt>빈티지</dt><dd>{bottle.vintage ?? "미입력"}</dd></div>
         </dl>
       </section>
-      {bottle.entrySource === "manual" && bottle.status !== "wishlist" && <PurchaseHistory key={bottle.id} bottle={bottle} onUpdate={onUpdate} />}
+      {bottle.entrySource === "manual" && bottle.status !== "wishlist" && <PurchaseHistory key={"purchase-"+bottle.id} bottle={bottle} onUpdate={onUpdate} />}
       {(bottle.style || bottle.ingredients || bottle.storageMethod || bottle.bestBefore || bottle.pasteurization) && <section className="detail-section">
         <span className="eyebrow">주류별 정보</span>
         <dl className="purchase-details">
@@ -217,6 +220,7 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
       </section>}
       {(bottle.openedAt || bottle.remainingMl !== undefined) && <section className="detail-section"><span className="eyebrow">개봉 및 잔량</span><dl className="purchase-details"><div><dt>개봉일</dt><dd>{bottle.openedAt ?? "미입력"}</dd></div><div><dt>남은 용량</dt><dd>{bottle.remainingMl === undefined ? "미입력" : bottle.remainingMl + " ml / " + bottle.volumeMl + " ml"}</dd></div></dl></section>}
       {bottle.status === "owned" && <StockQuantity bottle={bottle} onUpdate={onUpdate}/>}
+      {(bottle.status === "owned" || !!bottle.completionHistory?.length) && <BottleLifecycle key={"lifecycle-"+bottle.id} bottle={bottle} onUpdate={onUpdate} />}
       {bottle.status === "owned" && <section className="detail-section" aria-label="빠른 잔량 기록">
         <span className="eyebrow">QUICK POUR</span>
         <h2>한 잔 기록</h2>
@@ -233,7 +237,7 @@ function DetailPage({ bottle, onBack, onUpdate, onDelete }: { bottle: Bottle; on
       {bottle.status==="wishlist" && <p className="intro-copy">구매 예정 항목입니다. 도수·용량은 등록용 기본값일 수 있으니 구매 시 실제 라벨을 확인하세요.</p>}
       {bottle.barcode&&<section className="detail-section"><h2>제품 바코드</h2><p>{bottle.barcode}</p></section>}
       <DeleteBottle name={bottle.name} onDelete={onDelete} />
-      {bottle.status !== "wishlist" && <BottleJournal key={bottle.id} bottle={bottle} onUpdate={onUpdate} />}
+      {bottle.status !== "wishlist" && <BottleJournal key={"journal-"+bottle.id} bottle={bottle} onUpdate={onUpdate} />}
       {bottle.status === "wishlist" && <button className="camera-button" onClick={()=>setEditing(true)}>구매 등록 · 정보 확인</button>}
       <section className="detail-section source-preview">
         <span className="eyebrow">PRODUCT SOURCES</span>

@@ -39,6 +39,14 @@ export interface PurchasePriceEntry {
   place?: string;
 }
 
+/** A completed physical bottle within a product's sequential inventory. */
+export interface BottleCompletion {
+  id: string;
+  date: string;
+  openedAt?: string;
+  volumeMl: number;
+}
+
 export interface Bottle {
   id: string;
   name: string;
@@ -57,6 +65,7 @@ export interface Bottle {
   tone: "amber" | "ruby" | "clear" | "green" | "dark";
   rating?: number;
   finishedAt?: string;
+  completionHistory?: BottleCompletion[];
   purchaseDate?: string;
   purchasePlace?: string;
   purchaseHistory?: PurchasePriceEntry[];
