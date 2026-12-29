@@ -32,6 +32,41 @@ export function analyzeTastings(bottles:Bottle[], period:TastingPeriod, category
     if(period==="all"&&!bottle.tastings?.length&&bottle.rating!==undefined)ratings.push(bottle.rating);
     if(ratings.length)perProduct.push({bottle,ratings:ratings.length,average:ratings.reduce((s,n)=>s+n,0)/ratings.length});
   }
+  // Bounded calendar-month timeline: at most six months, including empty
+  // months. Existing period/category filters apply, and partial months are
+  // labeled with exact date ranges. Legacy undated ratings cannot enter it.
+  const currentMonth=new Date(today+"T12:00:00");
+  currentMonth.setDate(1);
+  const oldestMonth=new Date(currentMonth);
+  oldestMonth.setMonth(oldestMonth.getMonth()-5);
+  const timelineStart=lower>localDay(oldestMonth)?lower:localDay(oldestMonth);
+  const months:Array<{month:string;start:string;end:string;sessions:number;ratedProducts:number;average:number|undefined}>=[];
+  const monthlyEntries=new Map<string,{sessions:number;ratings:Map<string,{sum:number;count:number}>}>();
+  for(const {bottle,tasting} of entries) {
+    if(tasting.date<timelineStart)continue;
+    const key=tasting.date.slice(0,7);
+    const group=monthlyEntries.get(key)??{sessions:0,ratings:new Map()};
+    group.sessions++;
+    if(tasting.rating!==undefined){
+      const rating=group.ratings.get(bottle.id)??{sum:0,count:0};
+      rating.sum+=tasting.rating;rating.count++;
+      group.ratings.set(bottle.id,rating);
+    }
+    monthlyEntries.set(key,group);
+  }
+  for(const cursor=new Date(oldestMonth);cursor<=currentMonth;cursor.setMonth(cursor.getMonth()+1)){
+    const monthStart=localDay(cursor);
+    const last=new Date(cursor);last.setMonth(last.getMonth()+1);last.setDate(0);
+    const monthEnd=localDay(last);
+    if(monthEnd<timelineStart)continue;
+    const month=monthStart.slice(0,7);
+    const group=monthlyEntries.get(month);
+    const means=group?[...group.ratings.values()].map(r=>r.sum/r.count):[];
+    months.push({month,start:monthStart<timelineStart?timelineStart:monthStart,end:monthEnd>today?today:monthEnd,
+      sessions:group?.sessions??0,ratedProducts:means.length,
+      average:means.length?means.reduce((sum,n)=>sum+n,0)/means.length:undefined});
+  }
+  const history=entries.sort((a,b)=>b.tasting.date.localeCompare(a.tasting.date)||a.bottle.name.localeCompare(b.bottle.name,"ko")||a.tasting.id.localeCompare(b.tasting.id));
   const byCategory=new Map<string,number[]>();
   for(const p of perProduct){const old=byCategory.get(p.bottle.category)??[];old.push(p.average);byCategory.set(p.bottle.category,old);}
   const flavors=[...flavorMap].map(([tag,{sessions,byProduct}])=>{
@@ -39,6 +74,7 @@ export function analyzeTastings(bottles:Bottle[], period:TastingPeriod, category
     return {tag,sessions,ratedProducts:means.length,average:means.length?means.reduce((s,n)=>s+n,0)/means.length:undefined};
   }).sort((a,b)=>b.sessions-a.sessions||a.tag.localeCompare(b.tag,"ko"));
   return {
+    months, history,
     sessions:entries.length,
     ratedSessions:entries.filter(e=>e.tasting.rating!==undefined).length,
     tastedProducts:new Set(entries.map(e=>e.bottle.id)).size,
@@ -47,7 +83,7 @@ export function analyzeTastings(bottles:Bottle[], period:TastingPeriod, category
     byCategory:[...byCategory].map(([category,ratings])=>({category,count:ratings.length,average:ratings.reduce((s,n)=>s+n,0)/ratings.length})).sort((a,b)=>b.average-a.average||b.count-a.count),
     flavors,
     top:perProduct.sort((a,b)=>b.average-a.average||b.ratings-a.ratings||a.bottle.name.localeCompare(b.bottle.name,"ko")).slice(0,5),
-    recent:entries.sort((a,b)=>b.tasting.date.localeCompare(a.tasting.date)||a.bottle.name.localeCompare(b.bottle.name,"ko")).slice(0,5),
+    recent:history.slice(0,5),
     // Suggestions use all-time evidence, not filters hiding data. Exclude
     // future dates so mistyped future observations cannot influence picks.
     picks:tasteProfile(bottles.map(b=>b.tastings?.length?{...b,tastings:b.tastings.filter(t=>t.date<=today),rating:undefined}:b)).picks
