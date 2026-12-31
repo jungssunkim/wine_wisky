@@ -1,0 +1,11 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const source = fs.readFileSync("src/pages/ScanPage.tsx", "utf8");
+assert.match(source, /const \[removedBack, setRemovedBack\] = useState/);
+assert.match(source, /setRemovedBack\(\{photo:backPhoto,ocr:backOcrSource\.current,text:backText,searched\}\)/, "removal snapshots rear photo, OCR source, text and search state");
+assert.match(source, /뒷면 정보 제거 취소 · 사진과 글자 복원/);
+for (const step of ["setBackPhoto(removedBack.photo)", "backOcrSource.current = removedBack.ocr", "setBackText(removedBack.text)", "setSearched(removedBack.searched)", "setRemovedBack(undefined)"]) assert.ok(source.includes(step), "missing undo operation: "+step);
+assert.match(source, /setRemovedBack\(undefined\);\s*backOcrSource\.current = prepared\.ocrSource/, "new rear selection invalidates stale undo");
+assert.match(source, /setBackPhoto\(undefined\); setRemovedBack\(undefined\); backOcrSource\.current = undefined/, "new front selection invalidates stale rear undo");
+assert.match(source, /disabled=\{busy\} onClick=\{\(\) => \{ setBackPhoto\(removedBack\.photo\)/, "undo disabled during processing");
+console.log("rear label removal undo regression PASS");

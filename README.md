@@ -61,11 +61,15 @@ English OCR and the bounded product catalogue are available as described below. 
 
 Run `npm run test:manual` with the dev server running to verify registration, photo processing, editing/cancel, invalid uploads, storage errors, reload persistence, history and pairing at all four mobile widths. Actions runs all three browser suites.
 
+## Purchase price history
+
+Manually registered bottles can keep up to 100 past purchase-price records (date, KRW price per bottle, historical volume, optional shop). These records are editable and included in backups. The MY page compares recorded prices per 100 ml and filters by category, name or shop. Past prices do not change inventory, current bottle price, current market price, or represent lifetime spending. Missing prices and demo or wishlist records are excluded from the overview.
+
 ## Backup and restore
 
 Open **백업·복원** next to the cabinet's local-save notice. **백업 파일 저장** downloads a versioned JSON file containing photos, product information, ratings, tasting notes and finished status. Keep this file outside the browser before clearing site data or switching devices; this is not automatic cloud sync.
 
-Import first validates and previews a file. The default mode adds new bottle IDs and preserves current records for matching IDs. Reimporting the same backup does not duplicate bottles. Replacement restores exactly the file contents, including an empty collection, and requires explicit confirmation. The app supports up to 1,000 bottles and 10MB backup files; actual browser storage may fill sooner.
+Import first validates and previews a file. The default mode adds new bottle IDs and preserves current records for matching IDs. Reimporting the same backup does not duplicate bottles. Replacement restores exactly the file contents, including an empty collection, and requires explicit confirmation. The app supports up to 1,000 bottles and 20 MiB backup files; actual browser storage may fill sooner. Android stages large files in small chunks and verifies the written byte count before sharing. Backups containing purchase history use portable version 2, which older app versions reject rather than losing fields; this app reads versions 1 and 2. Older app versions also reject files over 10 MiB.
 
 Malformed/unsupported files, invalid records, duplicate IDs and external image URLs are rejected before writes. A failed storage write leaves the original collection unchanged. If stored data is unreadable, export its exact original text or recover from a valid backup using confirmed replacement. The unreadable original is copied to `wine-wisky:recovery:v1` before recovery; if that copy or replacement fails, the original remains intact. Writes also refuse to overwrite data changed by another tab: reload before retrying.
 
@@ -98,3 +102,8 @@ This address is not proof of a successful deployment; check the deploy job's env
 The website code and bundled demo bottles are public. Personal bottle photos, notes and purchase information remain in that browser's localStorage and are not included in deployments. Browser/device/domain changes do not transfer the collection: export a backup on the old origin and import it on the new one.
 
 Final physical-phone review: open the successful deployment URL, register a photo, edit purchase information, save a tasting note, mark a bottle finished, search History, verify pairing, then export a backup. Use an expendable test bottle to review permanent deletion. Real photo OCR accuracy and the device camera picker still require physical-phone testing.
+
+
+## Collection maintenance and tasting insights
+
+In Backup → Storage status, review unused photo candidates and explicitly confirm the external backup before removal (Android with Web Locks only). Current/previous and recovery snapshots are preserved. The MY page includes all-time, 30-day and 90-day tasting statistics, equal product-weighted ratings, flavor sample counts and recent notes. Registration checks a manually recorded product's name/barcode and matching volume, ABV, category, age and vintage; no automatic merge occurs. Opting to add quantity preserves the existing open bottle and its records, while a separate registration preserves the new draft's details.

@@ -24,7 +24,7 @@ export function BottleFigure({ bottle, empty = false, onClick }: {
           {empty && <div className="empty-line" />}
         </div>
       </div>}
-      <span className="bottle-name">{bottle.shortName}</span>
+      <span className="bottle-name">{bottle.shortName}{(bottle.quantity??1)>1 && bottle.status==="owned" ? " ×"+bottle.quantity : ""}</span>
     </Tag>
   );
 }

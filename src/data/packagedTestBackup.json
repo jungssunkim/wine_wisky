@@ -1,0 +1,475 @@
+{
+  "format": "wine-wisky-cabinet",
+  "version": 2,
+  "exportedAt": "2026-12-27T06:37:31.013Z",
+  "bottles": [
+    {
+      "id": "qa-import-20261227-01",
+      "name": "[테스트] 오크 싱글몰트 12년",
+      "shortName": "테스트 오크 싱글몰트 12년",
+      "brand": "테스트 오크 증류소",
+      "category": "whisky",
+      "country": "스코틀랜드",
+      "abv": 40,
+      "volumeMl": 700,
+      "price": 99000,
+      "status": "owned",
+      "note": "가상의 기능 점검용 제품 및 가격입니다.",
+      "pairings": [
+        "스테이크",
+        "치즈"
+      ],
+      "shape": "classic",
+      "tone": "amber",
+      "rating": 4.5,
+      "entrySource": "manual",
+      "purchaseDate": "2026-09-18",
+      "purchasePlace": "테스트 주류점 A",
+      "purchaseHistory": [
+        {
+          "id": "qa-import-20261227-01-p1",
+          "date": "2026-07-20",
+          "price": 109000,
+          "volumeMl": 700,
+          "place": "테스트 주류점 A"
+        },
+        {
+          "id": "qa-import-20261227-01-p2",
+          "date": "2026-08-19",
+          "price": 92000,
+          "volumeMl": 700,
+          "place": "테스트 주류점 B"
+        }
+      ],
+      "ageYears": 12,
+      "openedAt": "2026-12-06",
+      "remainingMl": 390,
+      "quantity": 3,
+      "favorite": true,
+      "tastings": [
+        {
+          "id": "qa-import-20261227-01-t0",
+          "date": "2026-12-24",
+          "rating": 4.5,
+          "note": "테스트 시음 기록: 꿀, 바닐라, 오크",
+          "flavors": [
+            "꿀",
+            "바닐라",
+            "오크"
+          ],
+          "serving": "니트"
+        },
+        {
+          "id": "qa-import-20261227-01-t1",
+          "date": "2026-11-17",
+          "rating": 4.2,
+          "note": "테스트 시음 기록: 꿀, 바닐라, 오크",
+          "flavors": [
+            "꿀",
+            "바닐라",
+            "오크"
+          ],
+          "serving": "니트"
+        }
+      ]
+    },
+    {
+      "id": "qa-import-20261227-02",
+      "name": "[테스트] 스모크 블렌디드 12년",
+      "shortName": "테스트 스모크 블렌디드 12년",
+      "brand": "테스트 스모크 증류소",
+      "category": "whisky",
+      "country": "스코틀랜드",
+      "abv": 40,
+      "volumeMl": 700,
+      "price": 46000,
+      "status": "owned",
+      "note": "가상의 기능 점검용 제품 및 가격입니다.",
+      "pairings": [
+        "삼겹살",
+        "훈제 연어"
+      ],
+      "shape": "classic",
+      "tone": "amber",
+      "rating": 4,
+      "entrySource": "manual",
+      "purchaseDate": "2026-09-23",
+      "purchasePlace": "테스트 주류점 B",
+      "ageYears": 12,
+      "openedAt": "2026-12-10",
+      "remainingMl": 125,
+      "quantity": 2,
+      "favorite": true,
+      "tastings": [
+        {
+          "id": "qa-import-20261227-02-t0",
+          "date": "2026-12-22",
+          "rating": 4,
+          "note": "테스트 시음 기록: 스모키, 오크",
+          "flavors": [
+            "스모키",
+            "오크"
+          ],
+          "serving": "니트"
+        },
+        {
+          "id": "qa-import-20261227-02-t1",
+          "date": "2026-11-12",
+          "rating": 4.3,
+          "note": "테스트 시음 기록: 스모키, 오크",
+          "flavors": [
+            "스모키",
+            "오크"
+          ],
+          "serving": "니트"
+        }
+      ]
+    },
+    {
+      "id": "qa-import-20261227-03",
+      "name": "[테스트] 루비 레드 2022",
+      "shortName": "테스트 루비 레드 2022",
+      "brand": "테스트 루비 와이너리",
+      "category": "wine",
+      "country": "이탈리아",
+      "abv": 13.5,
+      "volumeMl": 750,
+      "price": 52000,
+      "status": "owned",
+      "note": "가상의 기능 점검용 제품 및 가격입니다.",
+      "pairings": [
+        "목살",
+        "파스타"
+      ],
+      "shape": "wine",
+      "tone": "ruby",
+      "rating": 4.2,
+      "entrySource": "manual",
+      "purchaseDate": "2026-09-28",
+      "purchasePlace": "테스트 주류점 A",
+      "purchaseHistory": [
+        {
+          "id": "qa-import-20261227-03-p1",
+          "date": "2026-07-30",
+          "price": 48000,
+          "volumeMl": 750,
+          "place": "테스트 와인숍"
+        }
+      ],
+      "vintage": 2022,
+      "quantity": 1,
+      "tastings": [
+        {
+          "id": "qa-import-20261227-03-t0",
+          "date": "2026-12-20",
+          "rating": 4.2,
+          "note": "테스트 시음 기록: 과일, 탄닌",
+          "flavors": [
+            "과일",
+            "탄닌"
+          ],
+          "serving": "스트레이트"
+        },
+        {
+          "id": "qa-import-20261227-03-t1",
+          "date": "2026-11-07",
+          "rating": 4.1,
+          "note": "테스트 시음 기록: 과일, 탄닌",
+          "flavors": [
+            "과일",
+            "탄닌"
+          ],
+          "serving": "스트레이트"
+        }
+      ]
+    },
+    {
+      "id": "qa-import-20261227-04",
+      "name": "[테스트] 시트러스 화이트 2025",
+      "shortName": "테스트 시트러스 화이트 2025",
+      "brand": "테스트 시트러스 와이너리",
+      "category": "wine",
+      "country": "뉴질랜드",
+      "abv": 12.5,
+      "volumeMl": 750,
+      "price": 33000,
+      "status": "owned",
+      "note": "가상의 기능 점검용 제품 및 가격입니다.",
+      "pairings": [
+        "새우",
+        "생선"
+      ],
+      "shape": "wine",
+      "tone": "green",
+      "rating": 4.1,
+      "entrySource": "manual",
+      "purchaseDate": "2026-10-03",
+      "purchasePlace": "테스트 주류점 B",
+      "vintage": 2025,
+      "quantity": 1,
+      "tastings": [
+        {
+          "id": "qa-import-20261227-04-t0",
+          "date": "2026-12-18",
+          "rating": 4.1,
+          "note": "테스트 시음 기록: 과일, 산미",
+          "flavors": [
+            "과일",
+            "산미"
+          ],
+          "serving": "스트레이트"
+        },
+        {
+          "id": "qa-import-20261227-04-t1",
+          "date": "2026-11-02",
+          "rating": 4.3,
+          "note": "테스트 시음 기록: 과일, 산미",
+          "flavors": [
+            "과일",
+            "산미"
+          ],
+          "serving": "스트레이트"
+        }
+      ]
+    },
+    {
+      "id": "qa-import-20261227-05",
+      "name": "[테스트] 은빛 준마이 다이긴조",
+      "shortName": "테스트 은빛 준마이 다이긴조",
+      "brand": "테스트 은빛 양조장",
+      "category": "sake",
+      "country": "일본",
+      "abv": 16,
+      "volumeMl": 720,
+      "price": 59000,
+      "status": "owned",
+      "note": "가상의 기능 점검용 제품 및 가격입니다.",
+      "pairings": [
+        "회",
+        "초밥"
+      ],
+      "shape": "sake",
+      "tone": "clear",
+      "rating": 4.4,
+      "entrySource": "manual",
+      "purchaseDate": "2026-10-08",
+      "purchasePlace": "테스트 주류점 A",
+      "quantity": 1,
+      "tastings": [
+        {
+          "id": "qa-import-20261227-05-t0",
+          "date": "2026-12-16",
+          "rating": 4.4,
+          "note": "테스트 시음 기록: 과일, 쌀",
+          "flavors": [
+            "과일",
+            "쌀"
+          ],
+          "serving": "스트레이트"
+        }
+      ]
+    },
+    {
+      "id": "qa-import-20261227-06",
+      "name": "[테스트] 구름 향형 백주",
+      "shortName": "테스트 구름 향형 백주",
+      "brand": "테스트 구름 증류소",
+      "category": "baijiu",
+      "country": "중국",
+      "abv": 53,
+      "volumeMl": 500,
+      "price": 120000,
+      "status": "owned",
+      "note": "가상의 기능 점검용 제품 및 가격입니다.",
+      "pairings": [
+        "중식",
+        "장육"
+      ],
+      "shape": "short",
+      "tone": "clear",
+      "rating": 4.3,
+      "entrySource": "manual",
+      "purchaseDate": "2026-10-13",
+      "purchasePlace": "테스트 주류점 B",
+      "quantity": 1,
+      "tastings": [
+        {
+          "id": "qa-import-20261227-06-t0",
+          "date": "2026-12-14",
+          "rating": 4.3,
+          "note": "테스트 시음 기록: 곡물, 과일",
+          "flavors": [
+            "곡물",
+            "과일"
+          ],
+          "serving": "스트레이트"
+        }
+      ]
+    },
+    {
+      "id": "qa-import-20261227-07",
+      "name": "[테스트] 밤빛 쌀 막걸리",
+      "shortName": "테스트 밤빛 쌀 막걸리",
+      "brand": "테스트 밤빛 양조장",
+      "category": "makgeolli",
+      "country": "대한민국",
+      "abv": 6,
+      "volumeMl": 750,
+      "price": 4500,
+      "status": "owned",
+      "note": "가상의 기능 점검용 제품 및 가격입니다.",
+      "pairings": [
+        "전",
+        "김치전"
+      ],
+      "shape": "sake",
+      "tone": "clear",
+      "rating": 4.1,
+      "entrySource": "manual",
+      "purchaseDate": "2026-12-24",
+      "purchasePlace": "테스트 주류점 A",
+      "openedAt": "2026-12-25",
+      "remainingMl": 300,
+      "quantity": 2,
+      "tastings": [
+        {
+          "id": "qa-import-20261227-07-t0",
+          "date": "2026-12-25",
+          "rating": 4.1,
+          "note": "테스트 시음 기록: 쌀, 산미, 탄산",
+          "flavors": [
+            "쌀",
+            "산미",
+            "탄산"
+          ],
+          "serving": "스트레이트"
+        }
+      ],
+      "ingredients": "쌀",
+      "storageMethod": "냉장",
+      "bestBefore": "2027-01-01",
+      "pasteurization": "unpasteurized"
+    },
+    {
+      "id": "qa-import-20261227-08",
+      "name": "[테스트] 포레스트 드라이 진",
+      "shortName": "테스트 포레스트 드라이 진",
+      "brand": "테스트 포레스트 증류소",
+      "category": "gin",
+      "country": "대한민국",
+      "abv": 42,
+      "volumeMl": 700,
+      "price": 45000,
+      "status": "owned",
+      "note": "가상의 기능 점검용 제품 및 가격입니다.",
+      "pairings": [
+        "치즈",
+        "해산물"
+      ],
+      "shape": "tall",
+      "tone": "clear",
+      "entrySource": "manual",
+      "purchaseDate": "2026-10-23",
+      "purchasePlace": "테스트 주류점 B",
+      "quantity": 1
+    },
+    {
+      "id": "qa-import-20261227-09",
+      "name": "[테스트] 셰리 싱글몰트 12년",
+      "shortName": "테스트 셰리 싱글몰트 12년",
+      "brand": "테스트 셰리 증류소",
+      "category": "whisky",
+      "country": "스코틀랜드",
+      "abv": 43,
+      "volumeMl": 700,
+      "price": 139000,
+      "status": "finished",
+      "note": "가상의 기능 점검용 제품 및 가격입니다.",
+      "pairings": [
+        "다크 초콜릿"
+      ],
+      "shape": "classic",
+      "tone": "amber",
+      "rating": 4.6,
+      "finishedAt": "2026-12-16",
+      "entrySource": "manual",
+      "purchaseDate": "2026-10-28",
+      "purchasePlace": "테스트 주류점 A",
+      "ageYears": 12,
+      "remainingMl": 0,
+      "quantity": 0,
+      "tastings": [
+        {
+          "id": "qa-import-20261227-09-t0",
+          "date": "2026-12-08",
+          "rating": 4.6,
+          "note": "테스트 시음 기록: 건과일, 오크",
+          "flavors": [
+            "건과일",
+            "오크"
+          ],
+          "serving": "니트"
+        }
+      ]
+    },
+    {
+      "id": "qa-import-20261227-10",
+      "name": "[테스트] 미네랄 샤르도네 2022",
+      "shortName": "테스트 미네랄 샤르도네 2022",
+      "brand": "테스트 미네랄 와이너리",
+      "category": "wine",
+      "country": "프랑스",
+      "abv": 13,
+      "volumeMl": 750,
+      "price": 78000,
+      "status": "finished",
+      "note": "가상의 기능 점검용 제품 및 가격입니다.",
+      "pairings": [
+        "굴",
+        "조개"
+      ],
+      "shape": "wine",
+      "tone": "green",
+      "rating": 4.5,
+      "finishedAt": "2026-12-15",
+      "entrySource": "manual",
+      "purchaseDate": "2026-11-02",
+      "purchasePlace": "테스트 주류점 B",
+      "vintage": 2022,
+      "remainingMl": 0,
+      "quantity": 0,
+      "tastings": [
+        {
+          "id": "qa-import-20261227-10-t0",
+          "date": "2026-12-06",
+          "rating": 4.5,
+          "note": "테스트 시음 기록: 산미, 미네랄",
+          "flavors": [
+            "산미",
+            "미네랄"
+          ],
+          "serving": "스트레이트"
+        }
+      ]
+    },
+    {
+      "id": "qa-import-20261227-11",
+      "name": "[테스트] 프리미엄 싱글몰트 18년",
+      "shortName": "테스트 프리미엄 싱글몰트 18년",
+      "brand": "테스트 증류소",
+      "category": "whisky",
+      "country": "스코틀랜드",
+      "abv": 0,
+      "volumeMl": 700,
+      "price": 0,
+      "status": "wishlist",
+      "note": "가상의 기능 점검용 제품 및 가격입니다.",
+      "pairings": [],
+      "shape": "classic",
+      "tone": "amber",
+      "priceIsUnknown": true,
+      "entrySource": "manual",
+      "quantity": 0
+    }
+  ]
+}

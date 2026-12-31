@@ -1,0 +1,78 @@
+const fs=require("node:fs");
+const assertGuard=require("node:assert/strict");
+// Quick pour must preserve the existing bottle, record an opening date, and
+// clamp at zero instead of producing negative remaining volume.
+const detail=fs.readFileSync("src/App.tsx","utf8");
+const pour=detail.slice(detail.indexOf("async function recordPour("),detail.indexOf("  useAndroidBack(10",detail.indexOf("async function recordPour(")));
+assertGuard.match(pour,/pourSaving \|\| bottle\.status !== "owned"/);
+assertGuard.match(pour,/remainingMl: Math\.max\(0, remaining - ml\)/);
+assertGuard.match(pour,/openedAt: bottle\.openedAt \|\| new Date\(\)/);
+assertGuard.match(pour,/finally \{ setPourSaving\(false\); \}/);
+assertGuard.match(detail,/onClick=\{\(\) => void recordPour\(30\)\}/);
+assertGuard.match(detail,/onClick=\{\(\) => void recordPour\(50\)\}/);
+assertGuard.match(detail,/bottle\.status === "owned" && <section className="detail-section" aria-label="빠른 잔량 기록"/);
+assertGuard.equal(Math.max(0, 25-50),0);
+assertGuard.equal(Math.max(0, 700-30),670);
+console.log("quick pour safety and UI regression PASS");
+const hook=fs.readFileSync("src/hooks/useCabinet.ts","utf8");
+assertGuard.match(hook,/addBottle:.*snapshot\.bottles\.some\(b => b\.id === bottle\.id\).*Promise\.resolve\(false\)/);
+assertGuard.match(hook,/updateBottle:.*snapshot\.bottles\.some\(b => b\.id === bottle\.id\).*Promise\.resolve\(false\)/);
+const {chromium}=require('@playwright/test');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ try {
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  await page.goto("http://127.0.0.1:5173");
+  const result=await page.evaluate(async()=>{
+   const {parseBackup,serializeBackup,isImportable}=await import("/src/lib/cabinetData.ts");
+   const {completeOneBottle,openNextBottle}=await import("/src/lib/bottleLifecycle.ts");
+   const {bottles}=await import("/src/data/mockBottles.ts");
+   const b={...bottles[0],id:"qa-lifecycle",name:"병별 재고 QA",shortName:"병별 재고 QA",entrySource:"manual",status:"owned",quantity:2,remainingMl:0,openedAt:"2025-01-01",purchaseHistory:[{id:"p",date:"2025-01-01",price:50000,volumeMl:bottles[0].volumeMl}],tastings:[{id:"t",date:"2025-01-02",note:"유지해야 할 기록",flavors:[],rating:4}]};
+   const next=completeOneBottle(b,"first","2025-01-03");
+   const opened=openNextBottle(next,"2025-01-04");
+   const last=completeOneBottle(opened,"second","2025-01-05");
+   const backup=serializeBackup([last]);
+   const recovered=parseBackup(backup)[0];
+   localStorage.setItem("wine-wisky:cabinet:v1",JSON.stringify({version:1,bottles:[b]}));
+   return {quantity:parseBackup(serializeBackup([b]))[0].quantity,invalid:!isImportable({...b,quantity:-1})&&!isImportable({...b,quantity:1.5}),next:[next.quantity,next.status,next.remainingMl??null,next.openedAt??null],opened:[opened.quantity,opened.remainingMl,opened.openedAt],last:[last.quantity,last.status,last.remainingMl,last.finishedAt],version:JSON.parse(backup).version,history:recovered.completionHistory.map(x=>x.date),journal:recovered.tastings[0].note,price:recovered.purchaseHistory[0].price,invalidHistory:!isImportable({...last,completionHistory:[last.completionHistory[0],last.completionHistory[0]]}),blocked:!completeOneBottle(last,"third","2025-01-06")&&!openNextBottle(b,"2025-01-03")};
+  });
+  assert.deepEqual(result,{quantity:2,invalid:true,next:[1,"owned",null,null],opened:[1,700,"2025-01-04"],last:[0,"finished",0,"2025-01-05"],version:3,history:["2025-01-03","2025-01-05"],journal:"유지해야 할 기록",price:50000,invalidHistory:true,blocked:true});
+  await page.reload();
+  await page.getByRole("button",{name:"병별 재고 QA",exact:true}).click();
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("wine-wisky:cabinet:v1")).bottles[0]);
+  const before=await read();
+  await page.getByRole("button",{name:"현재 병 1병 완병 처리",exact:true}).click();
+  assert.deepEqual(await read(),before);
+  await page.getByRole("button",{name:"병별 관리 취소",exact:true}).click();
+  assert.deepEqual(await read(),before);
+  await page.getByRole("button",{name:"현재 병 1병 완병 처리",exact:true}).click();
+  await page.getByRole("button",{name:"확인하고 1병 완병 처리",exact:true}).click();
+  await page.getByRole("heading",{name:"완병 이력 · 1병",exact:true}).waitFor();
+  await page.getByText("한 병 완병 기록을 저장했어요.",{exact:true}).waitFor();
+  assert.equal((await read()).quantity,1);
+  assert.equal((await read()).remainingMl,undefined);
+  assert.equal(await page.getByRole("region",{name:"병별 재고 관리",exact:true}).count(),1);
+  await page.getByRole("button",{name:"뒤로",exact:true}).click();
+  await page.getByRole("button",{name:"기록",exact:true}).click();
+  await page.getByText("완병 기록 1병 · 현재 보유 1병",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"병별 재고 QA",exact:true}).click();
+  await page.getByRole("button",{name:"새 병 개봉 기록",exact:true}).click();
+  await page.getByRole("button",{name:"확인하고 개봉 기록",exact:true}).click();
+  await page.getByText("개봉 기록을 저장했어요.",{exact:true}).waitFor();
+  assert.equal((await read()).remainingMl,700);
+  await page.getByRole("button",{name:"현재 병 1병 완병 처리",exact:true}).click();
+  await page.getByRole("button",{name:"확인하고 1병 완병 처리",exact:true}).click();
+  await page.getByRole("heading",{name:"완병 이력 · 2병",exact:true}).waitFor();
+  await page.getByText("한 병 완병 기록을 저장했어요.",{exact:true}).waitFor();
+  assert.equal((await read()).quantity,0);
+  assert.equal((await read()).status,"finished");
+  assert.equal((await read()).tastings[0].note,"유지해야 할 기록");
+  await page.reload();await page.getByRole("button",{name:"기록",exact:true}).click();
+  await page.getByRole("button",{name:"병별 재고 QA",exact:true}).click();
+  await page.getByRole("heading",{name:"완병 이력 · 2병",exact:true}).waitFor();
+  assert.equal(await page.getByRole("button",{name:"현재 병 1병 완병 처리",exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  console.log("Sequential bottle completion, cancellation, opening, history, backup v3 and retained journal PASS");
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1)});

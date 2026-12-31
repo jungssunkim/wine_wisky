@@ -1,0 +1,10 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const editor = fs.readFileSync("src/components/BottleEditor.tsx", "utf8");
+const rotate = editor.slice(editor.indexOf("async function rotateBottlePhoto("), editor.indexOf("async function previewCutout("));
+assert.ok(rotate.startsWith("async function rotateBottlePhoto("), "rotation handler must exist");
+assert.match(rotate, /setReplacedPhoto\(\{photo, original: originalPhoto\}\)/, "previous preview remains undoable");
+assert.match(rotate, /setPhoto\(rotated\);\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*setOriginalPhoto\(originalPhoto \?\? photo\)/, "rotation preserves the first unrotated original");
+assert.doesNotMatch(rotate, /setPhoto\(rotated\);\s*setOriginalPhoto\(undefined\)/, "rotation must not discard the original");
+assert.match(editor, /원본 사진 복원/, "restore original action remains visible");
+console.log("Photo rotation original restore PASS");

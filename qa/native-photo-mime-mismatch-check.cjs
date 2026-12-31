@@ -1,0 +1,13 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const source = fs.readFileSync("src/lib/nativeBridge.ts", "utf8");
+const start = source.indexOf(" const format=photo.format?.toLowerCase();");
+const end = source.indexOf(" return new File([blob]", start);
+assert.ok(start >= 0 && end > start, "native camera MIME handling exists");
+const handler = source.slice(start,end);
+assert.match(handler, /const signatureMime=jpeg\?"image\/jpeg":png\?"image\/png":webp\?"image\/webp":heic\?"image\/heic":undefined/, "signature chooses actual format");
+assert.match(handler, /if\(!signatureMime\)throw/, "reject unrecognized bytes");
+assert.match(handler, /const normalizedMime=signatureMime/, "metadata cannot mislabel actual image bytes");
+assert.doesNotMatch(handler, /responseType!==mime\)throw/, "stale provider MIME does not reject verified photos");
+assert.match(source, /return new File\(\[blob\]/, "verified image still reaches registration");
+console.log("native camera MIME mismatch fallback PASS");
